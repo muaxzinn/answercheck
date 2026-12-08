@@ -42,6 +42,7 @@ import {
   type StudentLocalDB,
   type Subject,
 } from '@/types/domain';
+import { AnalyticsView } from './AnalyticsView';
 import { AppShell, type ShellTab } from './AppShell';
 import { CatalogView } from './CatalogView';
 import { CreateSheetModal } from './CreateSheetModal';
@@ -375,6 +376,18 @@ export function AnswerCheckApp() {
     [db.subjects]
   );
 
+  const totalMistakesCount = useMemo(() => {
+    let wrong = 0;
+    for (const s of db.subjects) {
+      for (const c of s.chapters) {
+        for (const q of c.questions) {
+          if (q.grade === "wrong") wrong++;
+        }
+      }
+    }
+    return wrong;
+  }, [db.subjects]);
+
   // ============================================================================
   // Gate States: Loading / Maintenance / Access Key Lock Screen
   // ============================================================================
@@ -623,7 +636,9 @@ export function AnswerCheckApp() {
         ? 'คลังของฉัน'
         : shellTab === 'catalog'
           ? 'คลังหนังสือกลาง'
-          : 'ตั้งค่า & แคช';
+          : shellTab === 'analytics'
+            ? 'สถิติ & ซ่อมข้อผิด'
+            : 'ตั้งค่า & แคช';
 
   const shellSubtitle =
     route.kind === 'subject' && currentSubject
@@ -633,7 +648,9 @@ export function AnswerCheckApp() {
         ? session.siteSettings.appTagline
         : shellTab === 'catalog'
           ? 'หนังสือมาตรฐานที่ผู้ดูแลระบบอัปเดตให้พร้อมบทเรียนและเฉลย'
-          : 'ปรับแต่งหน้าตาและจัดการข้อมูลในเครื่อง';
+          : shellTab === 'analytics'
+            ? 'ภาพรวมความแม่นยำและรวมข้อที่ผิดจากทุกวิชา'
+            : 'ปรับแต่งหน้าตาและจัดการข้อมูลในเครื่อง';
 
   const headerAction =
     route.kind === 'subject' && currentSubject ? (
@@ -658,18 +675,6 @@ export function AnswerCheckApp() {
           <span>เพิ่มบท</span>
         </button>
       </div>
-    ) : shellTab === 'library' ? (
-      <button
-        type="button"
-        onClick={() => {
-          setCreateDefaultSubject('');
-          setCreateModalOpen(true);
-        }}
-        className={`min-h-[40px] px-3.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 ${theme.btn}`}
-      >
-        <Plus className="w-4 h-4" />
-        <span>สร้างชุดข้อสอบ</span>
-      </button>
     ) : shellTab === 'catalog' ? (
       <button
         type="button"
@@ -716,6 +721,10 @@ export function AnswerCheckApp() {
           setShellTab(t);
           setRoute({ kind: 'shell' });
         }}
+        onCenterAdd={() => {
+          setCreateDefaultSubject('');
+          setCreateModalOpen(true);
+        }}
         appName={session.siteSettings.appName}
         pageTitle={shellTitle}
         pageSubtitle={shellSubtitle}
@@ -723,6 +732,7 @@ export function AnswerCheckApp() {
         theme={theme}
         showCatalogTab={session.flags.book_catalog_enabled}
         updatesAvailableCount={updatesAvailableCount}
+        mistakesCount={totalMistakesCount}
         announcement={{
           enabled: session.siteSettings.announcementEnabled,
           text: session.siteSettings.announcementText,
@@ -864,6 +874,17 @@ export function AnswerCheckApp() {
               setRoute({ kind: 'subject', subjectId: subId });
             }}
           />
+        ) : shellTab === 'analytics' ? (
+          <AnalyticsView
+            db={db}
+            theme={theme}
+            onStartRetakeChapter={(subId, chId) => {
+              updateChapter(subId, chId, (c) => prepareChapterReset(c, 'retake'));
+              openChapterWorkspace(subId, chId, true);
+              showToast('เปิดโหมดซ่อมข้อผิด');
+            }}
+            onOpenChapter={(subId, chId) => openChapterWorkspace(subId, chId, false)}
+          />
         ) : (
           <SettingsView
             settings={db.settings}
@@ -885,8 +906,13 @@ export function AnswerCheckApp() {
         onClose={() => setCreateModalOpen(false)}
         existingSubjects={db.subjects}
         defaultSubjectName={createDefaultSubject}
+        omrScannerEnabled={session.flags.omr_scanner_enabled}
         theme={theme}
         onCreate={handleCreateCustomChapter}
+        onQuickScanChapter={(subId, chId) => {
+          openChapterWorkspace(subId, chId, false);
+          setScanOpen(true);
+        }}
       />
     </>
   );
