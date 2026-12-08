@@ -22,6 +22,14 @@ interface CreateSheetModalProps {
   onQuickScanChapter?: (subjectId: string, chapterId: string, hasKey: boolean) => void;
 }
 
+const EXAM_TEMPLATES = [
+  { label: "A-Level (30 ข้อ • 5 ตัวเลือก)", subject: "A-Level", chapter: "ชุดฝึกทำที่ 1", count: 30, preset: "th5" as ChoicePresetKey },
+  { label: "TGAT/TPAT (60 ข้อ • 5 ตัวเลือก)", subject: "TGAT ความถนัดทั่วไป", chapter: "พาร์ทฝึกทำที่ 1", count: 60, preset: "th5" as ChoicePresetKey },
+  { label: "ก.พ. ภาค ก. (50 ข้อ • ก-ง)", subject: "ก.พ. ภาค ก.", chapter: "ชุดความสามารถทั่วไป", count: 50, preset: "th4" as ChoicePresetKey },
+  { label: "TOEIC (100 ข้อ • A-D)", subject: "TOEIC Reading/Listening", chapter: "Practice Test 1", count: 100, preset: "en4" as ChoicePresetKey },
+  { label: "แบบฝึกท้ายบท (20 ข้อ • ก-ง)", subject: "", chapter: "แบบฝึกหัดท้ายบทที่ 1", count: 20, preset: "th4" as ChoicePresetKey },
+];
+
 export function CreateSheetModal({
   open,
   onClose,
@@ -206,6 +214,31 @@ export function CreateSheetModal({
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="overflow-y-auto p-5 space-y-4 pb-safe">
+            {!defaultSubjectName && (
+              <div>
+                <span className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                  เทมเพลตข้อสอบมาตรฐาน (แตะเพื่อกรอกโครงสร้างอัตโนมัติ)
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {EXAM_TEMPLATES.map((tpl) => (
+                    <button
+                      key={tpl.label}
+                      type="button"
+                      onClick={() => {
+                        if (tpl.subject && !subjectName) setSubjectName(tpl.subject);
+                        else if (tpl.subject) setSubjectName(tpl.subject);
+                        setChapterName(tpl.chapter);
+                        setNumQuestions(tpl.count);
+                        setChoicePreset(tpl.preset);
+                      }}
+                      className="min-h-[34px] px-2.5 rounded-lg bg-[#F0F0EC] dark:bg-[#1C202B] hover:border-indigo-500 border border-transparent text-xs font-semibold transition-colors"
+                    >
+                      {tpl.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             <div>
               <label
                 htmlFor="modal-subject"

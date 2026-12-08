@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Camera,
@@ -9,6 +9,7 @@ import {
   ClipboardPaste,
   Clock,
   Copy,
+  FileSpreadsheet,
   Flag,
   Grid2X2,
   History,
@@ -18,7 +19,8 @@ import {
   XCircle,
 } from 'lucide-react';
 import type { AccentPalette } from '@/components/theme';
-import { parseBulkAnswerKey } from '@/lib/storage/catalog-sync';
+import { openPrintableScoreReport } from '@/lib/omr/report';
+import { findMissingKeyNumbers, parseBulkAnswerKey } from '@/lib/storage/catalog-sync';
 import {
   applyAnswerKeyGrading,
   getChapterStats,
@@ -29,6 +31,7 @@ import type {
   Chapter,
   FeatureFlags,
   GradeMark,
+  StudentAutomationSettings,
   StudentLocalDB,
   Subject,
 } from '@/types/domain';
@@ -39,10 +42,13 @@ interface WorkspaceViewProps {
   retakeOnlyWrong: boolean;
   theme: AccentPalette;
   settings: StudentLocalDB['settings'];
+  automations: StudentAutomationSettings;
   flags: FeatureFlags;
   wsTab: 'answer' | 'grade' | 'history';
   setWsTab: (t: 'answer' | 'grade' | 'history') => void;
   elapsedSec: number;
+  timerRunning: boolean;
+  onEnsureTimerStarted: () => void;
   helpersOpen: boolean;
   onBack: () => void;
   onOpenPrint: () => void;
@@ -59,10 +65,13 @@ export function WorkspaceView({
   retakeOnlyWrong,
   theme,
   settings,
+  automations,
   flags,
   wsTab,
   setWsTab,
   elapsedSec,
+  timerRunning,
+  onEnsureTimerStarted,
   helpersOpen,
   onBack,
   onOpenPrint,
@@ -80,21 +89,13 @@ export function WorkspaceView({
   const [bulkKeyOpen, setBulkKeyOpen] = useState(false);
   const [bulkKeyText, setBulkKeyText] = useState('');
   const [scanNeedsKeyBanner, setScanNeedsKeyBanner] = useState(false);
-
-  const handleRequestScan = () => {
-    if (stats.keyCount === 0) {
-      setScanNeedsKeyBanner(true);
-      setWsTab('grade');
-      setGradeSubMode('key');
-      setBulkKeyOpen(true);
-      showToast('กรุณาตั้งเฉลยล่วงหน้าก่อนสแกน OMR');
-      return;
-    }
-    setScanNeedsKeyBanner(false);
-    onOpenScan();
-  };
+  const [focusedQuestion, setFocusedQuestion] = useState<number>(1);
 
   const stats = useMemo(() => getChapterStats(chapter), [chapter]);
+  const missingKeyNums = useMemo(
+    () => findMissingKeyNumbers(chapter.answerKey || {}, chapter.questions.length),
+    [chapter.answerKey, chapter.questions.length]
+  );
 
   const visibleQuestions = useMemo(() => {
     return chapter.questions.filter((q) => {
@@ -110,34 +111,167 @@ export function WorkspaceView({
     });
   }, [chapter.questions, retakeOnlyWrong, wsTab, answerFilter, gradeFilter]);
 
-  const handleToggleAnswer = (qNum: number, choice: string) => {
-    onUpdateChapter((ch) => {
-      const nextQs = ch.questions.map((q) => {
-        if (q.num !== qNum) return q;
-        if (eliminateMode) {
-          const exists = q.eliminated.includes(choice);
-          return {
-            ...q,
-            eliminated: exists
-              ? q.eliminated.filter((c) => c !== choice)
-              : [...q.eliminated, choice],
-          };
-        }
-        const nextAnswer = q.answer === choice ? null : choice;
-        const expected = ch.answerKey?.[qNum];
-        const nextGrade: GradeMark =
-          expected && flags.answer_key_auto_grade
-            ? nextAnswer
-              ? nextAnswer === expected
-                ? 'correct'
-                : 'wrong'
-              : null
-            : q.grade;
-        return { ...q, answer: nextAnswer, grade: nextGrade };
-      });
-      return { ...ch, questions: nextQs, updatedAt: Date.now() };
-    });
+  const scrollToQuestion = useCallback((num: number, closeMap = true) => {
+    if (closeMap) setJumpMapOpen(false);
+    setFocusedQuestion(num);
+    const el = document.getElementById(`q-row-${num}`);
+    if (el) {
+      const rect = el.getBoundingClientRect();
+      const outOfComfortZone = rect.top < 110 || rect.bottom > window.innerHeight - 110;
+      if (outOfComfortZone) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+  }, []);
+
+  const handleRequestScan = () => {
+    if (stats.keyCount === 0) {
+      setScanNeedsKeyBanner(true);
+      setWsTab('grade');
+      setGradeSubMode('key');
+      setBulkKeyOpen(true);
+      showToast('กรุณาตั้งเฉลยล่วงหน้าก่อนสแกน OMR');
+      return;
+    }
+    setScanNeedsKeyBanner(false);
+    onOpenScan();
   };
+
+  const handleToggleAnswer = useCallback(
+    (qNum: number, choice: string | null) => {
+      if (automations.autoStartTimer && !timerRunning && choice !== null) {
+        onEnsureTimerStarted();
+      }
+      setFocusedQuestion(qNum);
+
+      let shouldAdvanceTo: number | null = null;
+
+      onUpdateChapter((ch) => {
+        const nextQs = ch.questions.map((q) => {
+          if (q.num !== qNum) return q;
+          if (eliminateMode && choice !== null) {
+            const exists = q.eliminated.includes(choice);
+            return {
+              ...q,
+              eliminated: exists
+                ? q.eliminated.filter((c) => c !== choice)
+                : [...q.eliminated, choice],
+            };
+          }
+          const nextAnswer = choice === null ? null : q.answer === choice ? null : choice;
+          if (nextAnswer && automations.autoAdvance && !eliminateMode) {
+            // Find next unanswered visible question after qNum
+            const nextBlank = ch.questions.find(
+              (cand) =>
+                cand.num > qNum &&
+                !cand.answer &&
+                (!retakeOnlyWrong || cand.grade !== 'correct')
+            );
+            shouldAdvanceTo = nextBlank ? nextBlank.num : Math.min(ch.questions.length, qNum + 1);
+          }
+
+          const expected = ch.answerKey?.[qNum];
+          const nextGrade: GradeMark =
+            expected && flags.answer_key_auto_grade
+              ? nextAnswer
+                ? nextAnswer === expected
+                  ? 'correct'
+                  : 'wrong'
+                : null
+              : q.grade;
+          return { ...q, answer: nextAnswer, grade: nextGrade };
+        });
+        return { ...ch, questions: nextQs, updatedAt: Date.now() };
+      });
+
+      if (shouldAdvanceTo !== null && shouldAdvanceTo !== qNum) {
+        const target = shouldAdvanceTo;
+        setTimeout(() => scrollToQuestion(target, false), 60);
+      }
+    },
+    [
+      automations.autoAdvance,
+      automations.autoStartTimer,
+      eliminateMode,
+      flags.answer_key_auto_grade,
+      onEnsureTimerStarted,
+      onUpdateChapter,
+      retakeOnlyWrong,
+      scrollToQuestion,
+      timerRunning,
+    ]
+  );
+
+  // Keyboard Fast-Entry Automation (1-5, A-E, F, ArrowUp/Down, Backspace)
+  useEffect(() => {
+    if (!automations.keyboardShortcuts || wsTab !== 'answer') return;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+      const key = e.key.toUpperCase();
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        scrollToQuestion(Math.min(chapter.questions.length, focusedQuestion + 1), false);
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        scrollToQuestion(Math.max(1, focusedQuestion - 1), false);
+        return;
+      }
+      if (key === 'F') {
+        e.preventDefault();
+        onUpdateChapter((ch) => ({
+          ...ch,
+          questions: ch.questions.map((item) =>
+            item.num === focusedQuestion ? { ...item, flagged: !item.flagged } : item
+          ),
+        }));
+        return;
+      }
+      if (e.key === 'Backspace' || e.key === 'Delete') {
+        e.preventDefault();
+        handleToggleAnswer(focusedQuestion, null);
+        return;
+      }
+
+      // Digit 1..5 -> choice index 0..4
+      if (/^[1-5]$/.test(key)) {
+        const idx = Number(key) - 1;
+        if (idx < chapter.choices.length) {
+          e.preventDefault();
+          handleToggleAnswer(focusedQuestion, chapter.choices[idx]);
+        }
+        return;
+      }
+
+      // Letter A..E -> choice index 0..4 or exact match
+      if (/^[A-E]$/.test(key)) {
+        const exact = chapter.choices.find((c) => c.toUpperCase() === key);
+        const byIdx = chapter.choices[key.charCodeAt(0) - 65];
+        const chosen = exact || byIdx;
+        if (chosen) {
+          e.preventDefault();
+          handleToggleAnswer(focusedQuestion, chosen);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    automations.keyboardShortcuts,
+    chapter.choices,
+    chapter.questions.length,
+    focusedQuestion,
+    handleToggleAnswer,
+    onUpdateChapter,
+    scrollToQuestion,
+    wsTab,
+  ]);
 
   const handleSetAnswerKey = (qNum: number, choice: string) => {
     onUpdateChapter((ch) => {
@@ -166,6 +300,7 @@ export function WorkspaceView({
     });
     setBulkKeyText('');
     setBulkKeyOpen(false);
+    setScanNeedsKeyBanner(false);
     showToast(`นำเข้าเฉลย ${count} ข้อ และตรวจคะแนนให้ทันทีแล้ว`);
   };
 
@@ -203,12 +338,10 @@ export function WorkspaceView({
     showToast('คัดลอกสรุปคะแนนแล้ว');
   };
 
-  const scrollToQuestion = (num: number) => {
-    setJumpMapOpen(false);
-    const el = document.getElementById(`q-row-${num}`);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
+  const formatShortTimer = (sec: number) => {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   };
 
   const pct = stats.total > 0 ? Math.round((stats.answered / stats.total) * 100) : 0;
@@ -216,14 +349,14 @@ export function WorkspaceView({
   return (
     <div className="min-h-dvh pb-24 md:pb-12">
       {/* Distraction-Free Focus Header */}
-      <header className="no-print sticky top-0 z-30 pt-safe bg-white dark:bg-[#161920] border-b border-[#E5E5E0] dark:border-[#262B36]">
+      <header className="no-print sticky top-0 z-30 pt-safe bg-white dark:bg-[#13161D] border-b border-black/[0.06] dark:border-white/[0.07]">
         <div className="max-w-5xl mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={onBack}
               aria-label="กลับหน้ารวมบทเรียน"
-              className="w-10 h-10 rounded-lg border border-[#E5E5E0] dark:border-[#262B36] hover:bg-slate-100 dark:hover:bg-[#1D212B] flex items-center justify-center shrink-0"
+              className="w-10 h-10 rounded-xl border border-black/[0.08] dark:border-white/[0.1] hover:bg-slate-100 dark:hover:bg-[#1C202B] flex items-center justify-center shrink-0"
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
@@ -232,6 +365,7 @@ export function WorkspaceView({
               <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate tabular-nums">
                 {subject.name} • ตอบ {stats.answered}/{stats.total}
                 {stats.graded > 0 ? ` • ถูก ${stats.correct} ผิด ${stats.wrong}` : ''}
+                {elapsedSec > 0 ? ` • ${formatShortTimer(elapsedSec)}` : ''}
               </p>
             </div>
           </div>
@@ -241,10 +375,10 @@ export function WorkspaceView({
               type="button"
               onClick={() => setJumpMapOpen((o) => !o)}
               aria-label="แผนที่ข้อสอบ"
-              className={`min-h-[40px] px-2.5 sm:px-3 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 ${
+              className={`min-h-[40px] px-2.5 sm:px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 ${
                 jumpMapOpen
                   ? theme.badge
-                  : 'border-[#E5E5E0] dark:border-[#262B36] hover:bg-slate-100 dark:hover:bg-[#1D212B]'
+                  : 'border-black/[0.08] dark:border-white/[0.1] hover:bg-slate-100 dark:hover:bg-[#1C202B]'
               }`}
             >
               <Grid2X2 className="w-4 h-4" />
@@ -256,7 +390,7 @@ export function WorkspaceView({
                 type="button"
                 onClick={onOpenPrint}
                 aria-label="ปริ้นกระดาษ OMR"
-                className="min-h-[40px] px-2.5 sm:px-3 rounded-lg border border-[#E5E5E0] dark:border-[#262B36] hover:bg-slate-100 dark:hover:bg-[#1D212B] text-xs font-semibold inline-flex items-center gap-1.5"
+                className="min-h-[40px] px-2.5 sm:px-3 rounded-xl border border-black/[0.08] dark:border-white/[0.1] hover:bg-slate-100 dark:hover:bg-[#1C202B] text-xs font-semibold inline-flex items-center gap-1.5"
               >
                 <Printer className="w-4 h-4" />
                 <span className="hidden md:inline">ปริ้น OMR</span>
@@ -267,7 +401,7 @@ export function WorkspaceView({
               <button
                 type="button"
                 onClick={handleRequestScan}
-                className={`hidden md:inline-flex min-h-[40px] items-center gap-1.5 px-3.5 rounded-lg text-xs font-semibold ${theme.btn}`}
+                className={`hidden md:inline-flex min-h-[40px] items-center gap-1.5 px-3.5 rounded-xl text-xs font-semibold ${theme.btn}`}
               >
                 <Camera className="w-4 h-4" />
                 <span>สแกน OMR</span>
@@ -278,21 +412,20 @@ export function WorkspaceView({
               <button
                 type="button"
                 onClick={onOpenHelpers}
-                className={`hidden md:inline-flex min-h-[40px] items-center gap-1.5 px-3 rounded-lg border text-xs font-semibold ${
+                className={`hidden md:inline-flex min-h-[40px] items-center gap-1.5 px-3 rounded-xl border text-xs font-semibold tabular-nums ${
                   helpersOpen
                     ? theme.badge
-                    : 'border-[#E5E5E0] dark:border-[#262B36] hover:bg-slate-100 dark:hover:bg-[#1D212B]'
+                    : 'border-black/[0.08] dark:border-white/[0.1] hover:bg-slate-100 dark:hover:bg-[#1C202B]'
                 }`}
               >
                 <Clock className="w-4 h-4" />
-                <span>ตัวช่วย</span>
+                <span>{elapsedSec > 0 ? formatShortTimer(elapsedSec) : 'ตัวช่วย'}</span>
               </button>
             )}
           </div>
         </div>
 
-        {/* Hairline Live Progress Indicator */}
-        <div className="h-[3px] bg-slate-100 dark:bg-[#262B36]">
+        <div className="h-[3px] bg-slate-100 dark:bg-[#1C202B]">
           <div
             className={`h-full transition-[width] duration-200 ${theme.bar}`}
             style={{ width: `${pct}%` }}
@@ -305,11 +438,11 @@ export function WorkspaceView({
           helpersOpen ? 'lg:pr-[400px]' : ''
         }`}
       >
-        {/* Unified Single Mode Switch (Consistent across Mobile & Tablet!) */}
+        {/* Unified Mode Switch */}
         <div
           role="tablist"
           aria-label="โหมดการทำงาน"
-          className="no-print grid grid-cols-3 gap-1 p-1 rounded-xl bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36]"
+          className="no-print grid grid-cols-3 gap-1 p-1 rounded-xl bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07]"
         >
           {(
             [
@@ -327,7 +460,7 @@ export function WorkspaceView({
               className={`min-h-[42px] rounded-lg text-xs sm:text-sm font-semibold transition-colors ${
                 wsTab === id
                   ? theme.solid
-                  : 'text-slate-600 dark:text-slate-400 hover:bg-[#F8F8F7] dark:hover:bg-[#1D212B]'
+                  : 'text-slate-600 dark:text-slate-400 hover:bg-[#F5F5F3] dark:hover:bg-[#1C202B]'
               }`}
             >
               {label}
@@ -337,7 +470,7 @@ export function WorkspaceView({
 
         {/* Collapsible Quick Question Jump Grid */}
         {jumpMapOpen && (
-          <section className="no-print bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] rounded-xl p-3.5 space-y-2.5">
+          <section className="no-print bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] rounded-2xl p-3.5 space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold">แตะหมายเลขข้อเพื่อกระโดดไปทันที</span>
               <button
@@ -360,7 +493,7 @@ export function WorkspaceView({
                         ? 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-500/20 dark:text-amber-200 dark:border-amber-500/40'
                         : q.answer
                           ? theme.badge
-                          : 'bg-[#F8F8F7] dark:bg-[#0F1115] border-[#E5E5E0] dark:border-[#262B36] text-slate-500';
+                          : 'bg-[#F5F5F3] dark:bg-[#0B0D11] border-black/[0.06] dark:border-white/[0.07] text-slate-500';
                 return (
                   <button
                     key={q.num}
@@ -377,7 +510,7 @@ export function WorkspaceView({
         )}
 
         {retakeOnlyWrong && (
-          <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-amber-900 dark:text-amber-200 text-xs font-semibold">
+          <div className="flex items-center justify-between gap-2 px-4 py-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-amber-900 dark:text-amber-200 text-xs font-semibold">
             <span>โหมดซ่อมข้อผิด — ระบบใช้เฉลยเดิมตรวจอัตโนมัติ</span>
             <button type="button" onClick={onClearRetakeFilter} className="underline shrink-0">
               แสดงทุกข้อ
@@ -401,10 +534,10 @@ export function WorkspaceView({
                     key={id}
                     type="button"
                     onClick={() => setAnswerFilter(id)}
-                    className={`min-h-[38px] px-3 rounded-lg text-xs font-semibold tabular-nums border transition-colors ${
+                    className={`min-h-[38px] px-3 rounded-xl text-xs font-semibold tabular-nums border transition-colors ${
                       answerFilter === id
                         ? theme.badge
-                        : 'border-[#E5E5E0] dark:border-[#262B36] bg-white dark:bg-[#161920]'
+                        : 'border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#13161D]'
                     }`}
                   >
                     {label}
@@ -415,10 +548,10 @@ export function WorkspaceView({
               <button
                 type="button"
                 onClick={() => setEliminateMode(!eliminateMode)}
-                className={`min-h-[38px] inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-semibold border transition-colors ${
+                className={`min-h-[38px] inline-flex items-center gap-1.5 px-3 rounded-xl text-xs font-semibold border transition-colors ${
                   eliminateMode
                     ? 'bg-rose-50 dark:bg-rose-500/15 border-rose-300 dark:border-rose-500/40 text-rose-700 dark:text-rose-300'
-                    : 'border-[#E5E5E0] dark:border-[#262B36] bg-white dark:bg-[#161920]'
+                    : 'border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#13161D]'
                 }`}
               >
                 <Scissors className="w-3.5 h-3.5" />
@@ -431,74 +564,90 @@ export function WorkspaceView({
                 settings.twoColumns ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'
               }`}
             >
-              {visibleQuestions.map((q) => (
-                <div
-                  key={q.num}
-                  id={`q-row-${q.num}`}
-                  className={`flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border transition-colors ${
-                    q.answer
-                      ? theme.cardActive
-                      : 'bg-white dark:bg-[#161920] border-[#E5E5E0] dark:border-[#262B36]'
-                  }`}
-                >
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <span className="w-8 text-sm font-bold font-mono tabular-nums text-slate-600 dark:text-slate-300">
-                      {q.num}.
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onUpdateChapter((ch) => ({
-                          ...ch,
-                          questions: ch.questions.map((item) =>
-                            item.num === q.num ? { ...item, flagged: !item.flagged } : item
-                          ),
-                        }))
-                      }
-                      aria-label={`ปักธงข้อ ${q.num}`}
-                      className={`w-9 h-9 rounded-lg flex items-center justify-center transition-colors ${
-                        q.flagged
-                          ? 'text-amber-600 bg-amber-50 dark:bg-amber-500/15'
-                          : 'text-slate-400 hover:text-amber-500'
-                      }`}
-                    >
-                      <Flag className="w-4 h-4" />
-                    </button>
-                  </div>
+              {visibleQuestions.map((q) => {
+                const isFocused = focusedQuestion === q.num;
+                return (
+                  <div
+                    key={q.num}
+                    id={`q-row-${q.num}`}
+                    onClick={() => setFocusedQuestion(q.num)}
+                    className={`flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl border transition-colors ${
+                      q.answer
+                        ? theme.cardActive
+                        : isFocused
+                          ? 'bg-white dark:bg-[#161B26] border-indigo-400/70'
+                          : 'bg-white dark:bg-[#13161D] border-black/[0.06] dark:border-white/[0.07]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="w-8 text-sm font-bold font-mono tabular-nums text-slate-600 dark:text-slate-300">
+                        {q.num}.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onUpdateChapter((ch) => ({
+                            ...ch,
+                            questions: ch.questions.map((item) =>
+                              item.num === q.num ? { ...item, flagged: !item.flagged } : item
+                            ),
+                          }));
+                        }}
+                        aria-label={`ปักธงข้อ ${q.num}`}
+                        className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors ${
+                          q.flagged
+                            ? 'text-amber-600 bg-amber-50 dark:bg-amber-500/15'
+                            : 'text-slate-400 hover:text-amber-500'
+                        }`}
+                      >
+                        <Flag className="w-4 h-4" />
+                      </button>
+                    </div>
 
-                  <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap justify-end">
-                    {chapter.choices.map((c) => {
-                      const active = q.answer === c;
-                      const elim = q.eliminated.includes(c);
-                      return (
-                        <button
-                          key={c}
-                          type="button"
-                          onClick={() => handleToggleAnswer(q.num, c)}
-                          aria-pressed={active}
-                          className={`w-11 h-11 sm:w-12 sm:h-12 rounded-full text-sm sm:text-base font-bold border transition-colors ${
-                            active
-                              ? theme.bubbleActive
-                              : elim
-                                ? 'bg-[#F8F8F7] dark:bg-[#0F1115] text-slate-400 line-through opacity-45 border-[#E5E5E0] dark:border-[#262B36]'
-                                : 'bg-white dark:bg-[#1D212B] border-[#D6D6D0] dark:border-[#323846] hover:border-indigo-500'
-                          }`}
-                        >
-                          {c}
-                        </button>
-                      );
-                    })}
+                    <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap justify-end">
+                      {chapter.choices.map((c) => {
+                        const active = q.answer === c;
+                        const elim = q.eliminated.includes(c);
+                        return (
+                          <button
+                            key={c}
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleToggleAnswer(q.num, c);
+                            }}
+                            aria-pressed={active}
+                            className={`w-11 h-11 sm:w-12 sm:h-12 rounded-full text-sm sm:text-base font-bold border transition-colors ${
+                              active
+                                ? theme.bubbleActive
+                                : elim
+                                  ? 'bg-[#F5F5F3] dark:bg-[#0B0D11] text-slate-400 line-through opacity-45 border-black/[0.06] dark:border-white/[0.06]'
+                                  : 'bg-white dark:bg-[#1C202B] border-black/[0.12] dark:border-white/[0.12] hover:border-indigo-500'
+                            }`}
+                          >
+                            {c}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}
 
         {scanNeedsKeyBanner && stats.keyCount === 0 && (
           <div className="flex items-center justify-between gap-2 px-4 py-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-amber-900 dark:text-amber-200 text-xs font-semibold">
-            <span>กรุณาตั้งเฉลยอย่างน้อย 1 ข้อก่อนสแกน OMR เพื่อให้ระบบตรวจคะแนนให้อัตโนมัติทันทีหลังสแกน</span>
-            <button type="button" onClick={() => setScanNeedsKeyBanner(false)} className="underline shrink-0">
+            <span>
+              กรุณาตั้งเฉลยล่วงหน้าอย่างน้อย 1 ข้อก่อนสแกน OMR เพื่อให้ระบบตรวจคะแนนให้อัตโนมัติทันทีหลังสแกน
+            </span>
+            <button
+              type="button"
+              onClick={() => setScanNeedsKeyBanner(false)}
+              className="underline shrink-0"
+            >
               รับทราบ
             </button>
           </div>
@@ -507,17 +656,17 @@ export function WorkspaceView({
         {/* TAB 2: SMART ANSWER KEY & GRADE */}
         {wsTab === 'grade' && (
           <div className="space-y-3">
-            <div className="bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] rounded-xl p-3.5 space-y-3">
+            <div className="bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] rounded-2xl p-4 space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <div className="grid grid-cols-2 sm:flex items-center gap-1.5">
                   {flags.answer_key_auto_grade && (
                     <button
                       type="button"
                       onClick={() => setGradeSubMode('key')}
-                      className={`min-h-[40px] px-3 rounded-lg text-xs font-semibold border ${
+                      className={`min-h-[40px] px-3 rounded-xl text-xs font-semibold border ${
                         gradeSubMode === 'key'
                           ? theme.badge
-                          : 'border-[#E5E5E0] dark:border-[#262B36]'
+                          : 'border-black/[0.08] dark:border-white/[0.1]'
                       }`}
                     >
                       ตั้งเฉลยอัตโนมัติ
@@ -526,10 +675,10 @@ export function WorkspaceView({
                   <button
                     type="button"
                     onClick={() => setGradeSubMode('manual')}
-                    className={`min-h-[40px] px-3 rounded-lg text-xs font-semibold border ${
+                    className={`min-h-[40px] px-3 rounded-xl text-xs font-semibold border ${
                       gradeSubMode === 'manual'
                         ? theme.badge
-                        : 'border-[#E5E5E0] dark:border-[#262B36]'
+                        : 'border-black/[0.08] dark:border-white/[0.1]'
                     }`}
                   >
                     ติ๊กถูก / ผิดเอง
@@ -541,7 +690,7 @@ export function WorkspaceView({
                     <button
                       type="button"
                       onClick={() => setBulkKeyOpen((o) => !o)}
-                      className="min-h-[40px] inline-flex items-center gap-1.5 px-3 rounded-lg border border-[#E5E5E0] dark:border-[#262B36] hover:bg-slate-100 dark:hover:bg-[#1D212B] text-xs font-semibold"
+                      className="min-h-[40px] inline-flex items-center gap-1.5 px-3 rounded-xl border border-black/[0.08] dark:border-white/[0.1] hover:bg-slate-100 dark:hover:bg-[#1C202B] text-xs font-semibold"
                     >
                       <ClipboardPaste className="w-4 h-4" />
                       <span>วางเฉลยรวดเดียว</span>
@@ -550,49 +699,91 @@ export function WorkspaceView({
                   <button
                     type="button"
                     onClick={handleSaveAttempt}
-                    className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
+                    className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
                   >
                     <ClipboardCheck className="w-4 h-4" />
                     <span>บันทึกคะแนน</span>
                   </button>
+                  {flags.pdf_export_enabled && (
+                    <button
+                      type="button"
+                      onClick={() => openPrintableScoreReport(subject, chapter, elapsedSec)}
+                      className="min-h-[40px] inline-flex items-center gap-1.5 px-3 rounded-xl border border-black/[0.08] dark:border-white/[0.1] text-xs font-semibold"
+                    >
+                      <FileSpreadsheet className="w-4 h-4" />
+                      <span>ใบสรุป PDF</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={handleCopySummary}
                     aria-label="คัดลอกสรุปคะแนน"
-                    className="min-h-[40px] inline-flex items-center gap-1.5 px-3 rounded-lg border border-[#E5E5E0] dark:border-[#262B36] text-xs font-semibold"
+                    className="min-h-[40px] inline-flex items-center gap-1.5 px-3 rounded-xl border border-black/[0.08] dark:border-white/[0.1] text-xs font-semibold"
                   >
                     <Copy className="w-4 h-4" />
-                    <span className="hidden sm:inline">คัดลอกสรุป</span>
                   </button>
                 </div>
               </div>
 
-              {/* Inline Bulk Answer Key Input (Progressive Disclosure!) */}
+              {/* Answer Key Completeness Status & Quick Jump to Missing Key */}
+              {gradeSubMode === 'key' && (
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-black/[0.06] dark:border-white/[0.07] text-xs">
+                  {missingKeyNums.length === 0 ? (
+                    <span className="font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                      ตั้งเฉลยครบทั้ง {chapter.questions.length} ข้อแล้ว • พร้อมสแกน OMR และตรวจซ้ำอัตโนมัติ
+                    </span>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-1.5 text-slate-500">
+                      <span className="tabular-nums">
+                        ตั้งเฉลยแล้ว {stats.keyCount}/{stats.total} ข้อ • ยังขาดข้อ:
+                      </span>
+                      {missingKeyNums.slice(0, 8).map((n) => (
+                        <button
+                          key={n}
+                          type="button"
+                          onClick={() => scrollToQuestion(n)}
+                          className="px-2 py-0.5 rounded bg-[#F0F0EC] dark:bg-[#1C202B] font-mono font-bold text-[#18181B] dark:text-white tabular-nums"
+                        >
+                          #{n}
+                        </button>
+                      ))}
+                      {missingKeyNums.length > 8 && (
+                        <span className="tabular-nums">+{missingKeyNums.length - 8} ข้อ</span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Inline Bulk Answer Key Input */}
               {bulkKeyOpen && (
-                <div className="pt-3 border-t border-[#E5E5E0] dark:border-[#262B36] space-y-2">
-                  <label htmlFor="bulk-key-box" className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
-                    พิมพ์หรือวางเฉลยรวดเดียว (เช่น &quot;ก ข ค ง ก&quot; หรือ &quot;1:ก 2:ข 3:ค&quot;)
+                <div className="pt-3 border-t border-black/[0.06] dark:border-white/[0.07] space-y-2">
+                  <label
+                    htmlFor="bulk-key-box"
+                    className="block text-xs font-semibold text-slate-600 dark:text-slate-300"
+                  >
+                    พิมพ์หรือก๊อปวางเฉลยท้ายเล่มได้ทุกรูปแบบ (เช่น &quot;ก ข ค ง ก&quot;, &quot;1:ก 2:ข&quot;, หรือ &quot;ข้อ 1 ตอบ ข&quot;)
                   </label>
                   <textarea
                     id="bulk-key-box"
-                    rows={2}
+                    rows={3}
                     value={bulkKeyText}
                     onChange={(e) => setBulkKeyText(e.target.value)}
-                    placeholder={`เช่น ${chapter.choices.join(' ')} ...`}
-                    className="w-full p-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm font-mono focus:outline-none focus:border-indigo-500"
+                    placeholder={`วางเฉลยของบทนี้ (${chapter.choices.join(' ')})...`}
+                    className="w-full p-3 rounded-xl bg-[#F5F5F3] dark:bg-[#0B0D11] border border-black/[0.08] dark:border-white/[0.1] text-base sm:text-sm font-mono focus:outline-none focus:border-indigo-500"
                   />
                   <div className="flex justify-end gap-2">
                     <button
                       type="button"
                       onClick={() => setBulkKeyOpen(false)}
-                      className="min-h-[38px] px-3 rounded-lg border border-[#E5E5E0] dark:border-[#262B36] text-xs font-semibold"
+                      className="min-h-[38px] px-3 rounded-xl border border-black/[0.08] dark:border-white/[0.1] text-xs font-semibold"
                     >
                       ยกเลิก
                     </button>
                     <button
                       type="button"
                       onClick={handleApplyBulkKey}
-                      className={`min-h-[38px] px-4 rounded-lg text-xs font-semibold ${theme.btn}`}
+                      className={`min-h-[38px] px-4 rounded-xl text-xs font-semibold ${theme.btn}`}
                     >
                       ใช้เฉลยและตรวจทันที
                     </button>
@@ -613,10 +804,10 @@ export function WorkspaceView({
                   key={id}
                   type="button"
                   onClick={() => setGradeFilter(id)}
-                  className={`min-h-[38px] px-3 rounded-lg text-xs font-semibold tabular-nums border ${
+                  className={`min-h-[38px] px-3 rounded-xl text-xs font-semibold tabular-nums border ${
                     gradeFilter === id
                       ? theme.badge
-                      : 'border-[#E5E5E0] dark:border-[#262B36] bg-white dark:bg-[#161920]'
+                      : 'border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#13161D]'
                   }`}
                 >
                   {label}
@@ -631,21 +822,21 @@ export function WorkspaceView({
                   <div
                     key={q.num}
                     id={`q-row-${q.num}`}
-                    className={`flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl border ${
+                    className={`flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-2xl border ${
                       q.grade === 'correct'
                         ? 'bg-emerald-50/70 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30'
                         : q.grade === 'wrong'
                           ? 'bg-rose-50/70 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/30'
-                          : 'bg-white dark:bg-[#161920] border-[#E5E5E0] dark:border-[#262B36]'
+                          : 'bg-white dark:bg-[#13161D] border-black/[0.06] dark:border-white/[0.07]'
                     }`}
                   >
                     <div className="flex items-center gap-2">
                       <span className="w-8 text-sm font-bold font-mono tabular-nums">{q.num}.</span>
-                      <span className="px-2 py-1 rounded bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-xs font-semibold">
+                      <span className="px-2 py-1 rounded-lg bg-[#F5F5F3] dark:bg-[#0B0D11] border border-black/[0.06] dark:border-white/[0.07] text-xs font-semibold">
                         ตอบ: {q.answer || '—'}
                       </span>
                       {savedKey && (
-                        <span className="px-2 py-1 rounded bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-xs font-semibold">
+                        <span className="px-2 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-xs font-semibold">
                           เฉลย: {savedKey}
                         </span>
                       )}
@@ -661,7 +852,7 @@ export function WorkspaceView({
                             className={`w-10 h-10 rounded-full text-xs font-bold border transition-colors ${
                               savedKey === c
                                 ? 'bg-emerald-600 text-white border-emerald-600'
-                                : 'bg-white dark:bg-[#1D212B] border-[#D6D6D0] dark:border-[#323846]'
+                                : 'bg-white dark:bg-[#1C202B] border-black/[0.12] dark:border-white/[0.12]'
                             }`}
                           >
                             {c}
@@ -673,10 +864,10 @@ export function WorkspaceView({
                         <button
                           type="button"
                           onClick={() => handleManualGrade(q.num, 'correct')}
-                          className={`min-h-[40px] inline-flex items-center gap-1 px-3 rounded-lg text-xs font-semibold border ${
+                          className={`min-h-[40px] inline-flex items-center gap-1 px-3 rounded-xl text-xs font-semibold border ${
                             q.grade === 'correct'
                               ? 'bg-emerald-600 text-white border-emerald-600'
-                              : 'border-[#E5E5E0] dark:border-[#262B36] bg-white dark:bg-[#1D212B]'
+                              : 'border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-[#1C202B]'
                           }`}
                         >
                           <Check className="w-3.5 h-3.5" />
@@ -685,10 +876,10 @@ export function WorkspaceView({
                         <button
                           type="button"
                           onClick={() => handleManualGrade(q.num, 'wrong')}
-                          className={`min-h-[40px] inline-flex items-center gap-1 px-3 rounded-lg text-xs font-semibold border ${
+                          className={`min-h-[40px] inline-flex items-center gap-1 px-3 rounded-xl text-xs font-semibold border ${
                             q.grade === 'wrong'
                               ? 'bg-rose-600 text-white border-rose-600'
-                              : 'border-[#E5E5E0] dark:border-[#262B36] bg-white dark:bg-[#1D212B]'
+                              : 'border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-[#1C202B]'
                           }`}
                         >
                           <XCircle className="w-3.5 h-3.5" />
@@ -706,7 +897,7 @@ export function WorkspaceView({
         {/* TAB 3: HISTORY & RETAKE */}
         {wsTab === 'history' && (
           <div className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <button
                 type="button"
                 disabled={stats.wrong === 0}
@@ -715,7 +906,7 @@ export function WorkspaceView({
                   setWsTab('answer');
                   showToast(`รีเซ็ตเฉพาะ ${stats.wrong} ข้อที่ผิดแล้ว`);
                 }}
-                className="p-4 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-left space-y-1 disabled:opacity-40"
+                className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-left space-y-1 disabled:opacity-40"
               >
                 <div className="text-sm font-bold text-amber-800 dark:text-amber-300 tabular-nums">
                   ซ่อมเฉพาะข้อที่ผิด ({stats.wrong} ข้อ)
@@ -732,7 +923,7 @@ export function WorkspaceView({
                   setWsTab('answer');
                   showToast('เริ่มทำใหม่ทั้งบทแล้ว');
                 }}
-                className="p-4 rounded-xl bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] hover:border-indigo-400 text-left space-y-1"
+                className="p-4 rounded-2xl bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] hover:border-indigo-400 text-left space-y-1"
               >
                 <div className="text-sm font-bold tabular-nums">
                   ทำใหม่ทั้งบท ({stats.total} ข้อ)
@@ -741,9 +932,25 @@ export function WorkspaceView({
                   ล้างคำตอบทั้งหมดเพื่อฝึกทำซ้ำ โดยไม่ต้องตั้งเฉลยใหม่
                 </p>
               </button>
+
+              {flags.pdf_export_enabled && (
+                <button
+                  type="button"
+                  onClick={() => openPrintableScoreReport(subject, chapter, elapsedSec)}
+                  className="p-4 rounded-2xl bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] hover:border-indigo-400 text-left space-y-1"
+                >
+                  <div className="text-sm font-bold flex items-center gap-1.5">
+                    <FileSpreadsheet className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                    <span>ปริ้นใบสรุปคะแนน A4</span>
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-400">
+                    ส่งออกรายงานผลสอบและรายการข้อผิดเป็นเอกสาร PDF
+                  </p>
+                </button>
+              )}
             </div>
 
-            <div className="bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] rounded-xl p-4 space-y-3">
+            <div className="bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] rounded-2xl p-4 space-y-3">
               <h3 className="text-sm font-bold flex items-center gap-2">
                 <History className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
                 <span className="tabular-nums">ประวัติคะแนน ({chapter.attempts.length} รอบ)</span>
@@ -757,13 +964,13 @@ export function WorkspaceView({
                   {chapter.attempts.map((a) => (
                     <div
                       key={a.id}
-                      className="flex items-center justify-between px-3.5 py-2.5 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-xs"
+                      className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[#F5F5F3] dark:bg-[#0B0D11] border border-black/[0.06] dark:border-white/[0.07] text-xs"
                     >
                       <div className="flex items-center gap-2 tabular-nums">
                         <span className="font-bold">
                           {a.score}/{a.total} ({Math.round((a.score / Math.max(1, a.total)) * 100)}%)
                         </span>
-                        <span className="px-2 py-0.5 rounded bg-white dark:bg-[#1D212B] border border-[#E5E5E0] dark:border-[#262B36] text-[11px] font-medium">
+                        <span className="px-2 py-0.5 rounded bg-white dark:bg-[#1C202B] border border-black/[0.06] dark:border-white/[0.07] text-[11px] font-medium">
                           {a.source === 'omr' ? 'สแกน OMR' : 'ทำในแอป'}
                         </span>
                       </div>
@@ -779,15 +986,15 @@ export function WorkspaceView({
         )}
       </main>
 
-      {/* Mobile Slim Quick-Tool Dock (OMR Scan + Study Helpers only — never duplicates mode tabs!) */}
+      {/* Mobile Slim Quick-Tool Dock */}
       {(flags.omr_scanner_enabled || flags.study_helpers_enabled) && (
-        <div className="no-print md:hidden fixed bottom-0 inset-x-0 z-40 bg-white dark:bg-[#161920] border-t border-[#E5E5E0] dark:border-[#262B36] px-3 pt-2 pb-safe">
+        <div className="no-print md:hidden fixed bottom-0 inset-x-0 z-40 bg-white dark:bg-[#13161D] border-t border-black/[0.08] dark:border-white/[0.08] px-3 pt-2 pb-safe">
           <div className="flex items-center gap-2">
             {flags.omr_scanner_enabled && (
               <button
                 type="button"
                 onClick={handleRequestScan}
-                className={`flex-1 min-h-[46px] rounded-lg inline-flex items-center justify-center gap-2 text-xs font-semibold ${theme.btn}`}
+                className={`flex-1 min-h-[46px] rounded-xl inline-flex items-center justify-center gap-2 text-xs font-semibold ${theme.btn}`}
               >
                 <Camera className="w-4 h-4" />
                 <span>สแกนกระดาษ OMR</span>
@@ -797,14 +1004,14 @@ export function WorkspaceView({
               <button
                 type="button"
                 onClick={onOpenHelpers}
-                className={`flex-1 min-h-[46px] rounded-lg border inline-flex items-center justify-center gap-2 text-xs font-semibold ${
+                className={`flex-1 min-h-[46px] rounded-xl border inline-flex items-center justify-center gap-2 text-xs font-semibold tabular-nums ${
                   helpersOpen
                     ? theme.badge
-                    : 'border-[#E5E5E0] dark:border-[#262B36] bg-[#F8F8F7] dark:bg-[#0F1115]'
+                    : 'border-black/[0.08] dark:border-white/[0.1] bg-[#F5F5F3] dark:bg-[#0B0D11]'
                 }`}
               >
                 <Clock className="w-4 h-4" />
-                <span>ตัวช่วยทำโจทย์</span>
+                <span>{elapsedSec > 0 ? formatShortTimer(elapsedSec) : 'ตัวช่วยทำโจทย์'}</span>
               </button>
             )}
           </div>

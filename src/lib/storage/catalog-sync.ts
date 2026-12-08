@@ -23,15 +23,20 @@ export function parseBulkAnswerKey(
     choiceLookup.set(c, c);
   }
 
-  // Try numbered pattern first (e.g. "1:ก", "2. ข", "3)C")
-  const numberedMatches = [...trimmed.matchAll(/(\d{1,3})\s*[:.)\-=]\s*([^\s,;]+)/g)];
-  if (numberedMatches.length >= 2) {
-    for (const m of numberedMatches) {
-      const qNum = Number(m[1]);
-      const matched = choiceLookup.get(m[2].toUpperCase()) ?? choiceLookup.get(m[2]);
-      if (qNum >= 1 && qNum <= numQuestions && matched) {
-        result[qNum] = matched;
-      }
+  // 1. Verbose Thai textbook pattern e.g. "ข้อ 1 ตอบ ข เพราะ...", "2. เฉลย (ค)"
+  const verboseRegex = /(?:ข้อ(?:ที่)?[ \t]*)?(\d{1,3})(?:[ \t]*[:.)\-=][ \t]*|[ \t]+)(?:(?:ตอบ|เฉลย)[ \t]*)?\(?[ \t]*([^\s,;)\].]+)/gi;
+  const verboseMatches: Array<{ qNum: number; choice: string }> = [];
+  for (const m of trimmed.matchAll(verboseRegex)) {
+    const qNum = Number(m[1]);
+    const tok = m[2].replace(/[.)\]]+$/, "");
+    const matched = choiceLookup.get(tok.toUpperCase()) ?? choiceLookup.get(tok);
+    if (qNum >= 1 && qNum <= numQuestions && matched) {
+      verboseMatches.push({ qNum, choice: matched });
+    }
+  }
+  if (verboseMatches.length >= 2) {
+    for (const item of verboseMatches) {
+      result[item.qNum] = item.choice;
     }
     return result;
   }
@@ -223,4 +228,16 @@ export function syncCatalogBookToLocalDB(
     addedChapters,
     updatedChapters,
   };
+}
+
+
+export function findMissingKeyNumbers(
+  answerKey: Record<number, string>,
+  numQuestions: number
+): number[] {
+  const missing: number[] = [];
+  for (let i = 1; i <= numQuestions; i++) {
+    if (!answerKey[i]) missing.push(i);
+  }
+  return missing;
 }

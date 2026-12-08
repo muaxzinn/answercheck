@@ -23,6 +23,14 @@ export const CHOICE_PRESETS = {
   custom: { label: 'กำหนดเอง...', choices: ['ถูก', 'ผิด'] },
 } as const;
 
+export const DEFAULT_AUTOMATIONS = {
+  autoAdvance: true,
+  autoStartTimer: true,
+  keyboardShortcuts: true,
+  autoSyncCatalog: true,
+  dailyGoalQuestions: 30,
+} as const;
+
 export function createEmptyDB(): StudentLocalDB {
   return {
     version: 1,
@@ -32,7 +40,42 @@ export function createEmptyDB(): StudentLocalDB {
       bubbleSize: 'md',
       twoColumns: false,
     },
+    automations: { ...DEFAULT_AUTOMATIONS },
     subjects: [],
+  };
+}
+
+export function createSamplePracticeSubject() {
+  const choices = ['ก', 'ข', 'ค', 'ง'];
+  const answerKey: Record<number, string> = {
+    1: 'ข', 2: 'ก', 3: 'ค', 4: 'ง', 5: 'ข',
+    6: 'ก', 7: 'ง', 8: 'ค', 9: 'ข', 10: 'ก',
+  };
+  const qs = createQuestions(10);
+  qs[0].answer = 'ข';
+  qs[1].answer = 'ค'; // intentionally wrong so student can test Retake right away!
+  qs[1].flagged = true;
+  qs[2].answer = 'ค';
+  const graded = applyAnswerKeyGrading(qs, answerKey);
+
+  return {
+    id: uid('sub'),
+    name: 'ชุดทดลองใช้งาน AnswerCheck (ตัวอย่าง)',
+    catalogCategory: 'คู่มือทดลองระบบ',
+    coverAccent: 'emerald' as const,
+    updatedAt: Date.now(),
+    chapters: [
+      {
+        id: uid('ch'),
+        name: 'บททดลอง 10 ข้อ (มีเฉลยพร้อมทดสอบสแกน OMR & ซ่อมข้อผิด)',
+        choices,
+        questions: graded,
+        answerKey,
+        attempts: [],
+        scratchpad: ["พื้นที่จดสูตรและทดเลขประจำบท:", "- กดปุ่ม ปริ้น OMR ด้านบนเพื่อดูตัวอย่างกระดาษ A4", "- กดปุ่ม สแกน OMR -> ทดลองกระดาษตัวอย่าง ได้ทันที!"].join("\n"),
+        updatedAt: Date.now(),
+      },
+    ],
   };
 }
 
@@ -193,6 +236,12 @@ function normalizeDB(raw: unknown): StudentLocalDB {
   const obj = raw as Partial<StudentLocalDB>;
   if (obj.settings) {
     base.settings = { ...base.settings, ...obj.settings };
+  }
+  if (obj.automations) {
+    base.automations = { ...base.automations, ...obj.automations };
+  }
+  if (typeof obj.lastBackupAt === 'number') {
+    base.lastBackupAt = obj.lastBackupAt;
   }
   if (obj.lastOpened && obj.lastOpened.subjectId && obj.lastOpened.chapterId) {
     base.lastOpened = obj.lastOpened;

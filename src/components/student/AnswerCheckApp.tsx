@@ -22,6 +22,7 @@ import {
   applyAnswerKeyGrading,
   createEmptyDB,
   createQuestions,
+  createSamplePracticeSubject,
   exportDBToJson,
   getChapterStats,
   getOrCreateDeviceId,
@@ -43,7 +44,9 @@ import {
   type Subject,
 } from '@/types/domain';
 import { AppShell, type ShellTab } from './AppShell';
+import { GuideModal } from './GuideModal';
 import { HomeView } from './HomeView';
+import { computeStudyAnalytics } from '@/lib/storage/analytics';
 import { CatalogView } from './CatalogView';
 import { CreateSheetModal } from './CreateSheetModal';
 import { LibraryView } from './LibraryView';
@@ -105,6 +108,8 @@ export function AnswerCheckApp() {
   const [printOpen, setPrintOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
   const [helpersOpen, setHelpersOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const autoSyncedRef = useRef(false);
   const [toast, setToast] = useState<string | null>(null);
   const importFileRef = useRef<HTMLInputElement | null>(null);
 
@@ -169,6 +174,30 @@ export function AnswerCheckApp() {
     return () => clearInterval(id);
   }, [timerRunning]);
 
+  // Background Auto-Sync when Admin publishes a newer version of a linked book
+  useEffect(() => {
+    if (!dbLoaded || !db.automations?.autoSyncCatalog || !catalogBooks.length || autoSyncedRef.current) return;
+    const byId = new Map(catalogBooks.map((b) => [b.id, b]));
+    let nextDb = db;
+    let syncedNames: string[] = [];
+    for (const s of db.subjects) {
+      if (s.catalogBookId) {
+        const remote = byId.get(s.catalogBookId);
+        if (remote && remote.version > (s.catalogVersion ?? 0)) {
+          nextDb = syncCatalogBookToLocalDB(nextDb, remote).db;
+          syncedNames.push(`${remote.title} (v${remote.version})`);
+        }
+      }
+    }
+    autoSyncedRef.current = true;
+    if (syncedNames.length > 0) {
+      setDb(nextDb);
+      showToast(`ซิงก์อัปเดตหนังสืออัตโนมัติ: ${syncedNames.join(", ")}`);
+    }
+  }, [catalogBooks, db, dbLoaded, showToast]);
+
+  const analyticsSummary = useMemo(() => computeStudyAnalytics(db), [db]);
+
   const theme = ACCENT_THEMES[db.settings.accent] || ACCENT_THEMES.indigo;
 
   const updatesAvailableCount = useMemo(() => {
@@ -213,6 +242,17 @@ export function AnswerCheckApp() {
     },
     []
   );
+
+  const handleLoadSampleChapter = useCallback(() => {
+    const sample = createSamplePracticeSubject();
+    setDb((prev) => ({
+      ...prev,
+      lastOpened: { subjectId: sample.id, chapterId: sample.chapters[0].id, openedAt: Date.now() },
+      subjects: [sample, ...prev.subjects],
+    }));
+    openChapterWorkspace(sample.id, sample.chapters[0].id, false);
+    showToast("โหลดชุดทดลอง 10 ข้อ (พร้อมเฉลย) เรียบร้อย");
+  }, [openChapterWorkspace, showToast]);
 
   const handleUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -341,6 +381,7 @@ export function AnswerCheckApp() {
     a.download = `AnswerCheck-Backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
+    setDb((prev) => ({ ...prev, lastBackupAt: Date.now() }));
     showToast('ส่งออกไฟล์สำรองข้อมูลแล้ว');
   };
 
@@ -531,10 +572,13 @@ export function AnswerCheckApp() {
           retakeOnlyWrong={route.retakeOnlyWrong}
           theme={theme}
           settings={db.settings}
+          automations={db.automations}
           flags={session.flags}
           wsTab={wsTab}
           setWsTab={setWsTab}
           elapsedSec={elapsedSec}
+          timerRunning={timerRunning}
+          onEnsureTimerStarted={() => setTimerRunning(true)}
           helpersOpen={helpersOpen}
           onBack={() => setRoute({ kind: 'subject', subjectId: currentSubject.id })}
           onOpenPrint={() => setPrintOpen(true)}
@@ -566,6 +610,7 @@ export function AnswerCheckApp() {
         <OmrScannerModal
           open={scanOpen}
           onClose={() => setScanOpen(false)}
+          answerKey={currentChapter.answerKey}
           config={{
             subjectName: currentSubject.name,
             chapterName: currentChapter.name,
@@ -863,6 +908,8 @@ export function AnswerCheckApp() {
               setCreateDefaultSubject('');
               setCreateModalOpen(true);
             }}
+            onOpenGuide={() => setGuideOpen(true)}
+            onLoadSampleChapter={handleLoadSampleChapter}
             onGoToLibrary={() => setShellTab('library')}
             onGoToCatalog={() => setShellTab('catalog')}
             onSyncBook={handleSyncCatalogBook}
@@ -902,18 +949,32 @@ export function AnswerCheckApp() {
         ) : (
           <SettingsView
             settings={db.settings}
+            automations={db.automations}
             onChangeSettings={(patch) =>
               setDb((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } }))
+            }
+            onChangeAutomations={(patch) =>
+              setDb((prev) => ({ ...prev, automations: { ...prev.automations, ...patch } }))
             }
             keyInfo={session.key}
             subjectCount={db.subjects.length}
             chapterCount={totalChapterCount}
+            needsBackupReminder={analyticsSummary.needsBackupReminder}
+            lastBackupAt={db.lastBackupAt}
             onExportBackup={handleExportBackup}
             onTriggerImport={() => importFileRef.current?.click()}
+            onOpenGuide={() => setGuideOpen(true)}
             onLogout={handleLogout}
           />
         )}
       </AppShell>
+
+      <GuideModal
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        theme={theme}
+        onLoadSampleChapter={handleLoadSampleChapter}
+      />
 
       <CreateSheetModal
         open={createModalOpen}

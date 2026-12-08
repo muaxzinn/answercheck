@@ -48,10 +48,20 @@ export interface StudyAnalyticsSummary {
   totalAttempts: number;
   omrAttempts: number;
   digitalAttempts: number;
+  todayQuestionsCount: number;
+  studyStreakDays: number;
+  needsBackupReminder: boolean;
   mistakeChapters: MistakeChapterItem[];
   flaggedChapters: FlaggedChapterItem[];
   subjectMastery: SubjectMasteryItem[];
   recentAttempts: RecentAttemptItem[];
+}
+
+function localDayKey(ts: number | string): string {
+  const d = typeof ts === 'number' ? new Date(ts) : new Date(ts);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+    d.getDate()
+  ).padStart(2, '0')}`;
 }
 
 export function computeStudyAnalytics(db: StudentLocalDB): StudyAnalyticsSummary {
@@ -64,6 +74,10 @@ export function computeStudyAnalytics(db: StudentLocalDB): StudyAnalyticsSummary
   let totalAttempts = 0;
   let omrAttempts = 0;
   let digitalAttempts = 0;
+  let todayQuestionsCount = 0;
+
+  const todayKey = localDayKey(Date.now());
+  const activeDayKeys = new Set<string>();
 
   const mistakeChapters: MistakeChapterItem[] = [];
   const flaggedChapters: FlaggedChapterItem[] = [];
@@ -91,6 +105,14 @@ export function computeStudyAnalytics(db: StudentLocalDB): StudyAnalyticsSummary
       totalWrong += st.wrong;
       totalFlagged += st.flagged;
 
+      if (st.answered > 0 && ch.updatedAt) {
+        const chDay = localDayKey(ch.updatedAt);
+        activeDayKeys.add(chDay);
+        if (chDay === todayKey) {
+          todayQuestionsCount += st.answered;
+        }
+      }
+
       if (st.wrong > 0) {
         mistakeChapters.push({
           subjectId: sub.id,
@@ -117,6 +139,7 @@ export function computeStudyAnalytics(db: StudentLocalDB): StudyAnalyticsSummary
         totalAttempts++;
         if (att.source === 'omr') omrAttempts++;
         else digitalAttempts++;
+        activeDayKeys.add(localDayKey(att.createdAt));
         recentAttempts.push({
           ...att,
           subjectId: sub.id,
@@ -128,6 +151,17 @@ export function computeStudyAnalytics(db: StudentLocalDB): StudyAnalyticsSummary
     }
   }
 
+  // Compute consecutive day streak ending today or yesterday
+  let studyStreakDays = 0;
+  const cursor = new Date();
+  if (!activeDayKeys.has(localDayKey(cursor.getTime()))) {
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  while (activeDayKeys.has(localDayKey(cursor.getTime()))) {
+    studyStreakDays++;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+
   mistakeChapters.sort((a, b) => b.wrongCount - a.wrongCount);
   flaggedChapters.sort((a, b) => b.flaggedCount - a.flaggedCount);
   subjectMastery.sort((a, b) => (a.accuracy ?? 101) - (b.accuracy ?? 101));
@@ -137,6 +171,11 @@ export function computeStudyAnalytics(db: StudentLocalDB): StudyAnalyticsSummary
 
   const graded = totalCorrect + totalWrong;
   const overallAccuracy = graded > 0 ? Math.round((totalCorrect / graded) * 100) : null;
+
+  const sevenDaysMs = 7 * 86_400_000;
+  const needsBackupReminder =
+    totalAnswered >= 20 &&
+    (!db.lastBackupAt || Date.now() - db.lastBackupAt > sevenDaysMs);
 
   return {
     totalSubjects: db.subjects.length,
@@ -150,6 +189,9 @@ export function computeStudyAnalytics(db: StudentLocalDB): StudyAnalyticsSummary
     totalAttempts,
     omrAttempts,
     digitalAttempts,
+    todayQuestionsCount,
+    studyStreakDays,
+    needsBackupReminder,
     mistakeChapters,
     flaggedChapters,
     subjectMastery,

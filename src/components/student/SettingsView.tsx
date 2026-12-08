@@ -1,13 +1,30 @@
 'use client';
 
 import Link from 'next/link';
-import { Download, KeyRound, LogOut, Moon, Shield, Sun, Upload } from 'lucide-react';
+import {
+  AlertTriangle,
+  BookOpen,
+  Download,
+  KeyRound,
+  LogOut,
+  Moon,
+  Shield,
+  Sun,
+  Upload,
+  Zap,
+} from 'lucide-react';
 import { ACCENT_THEMES } from '@/components/theme';
-import type { AccentThemeKey, StudentAppearanceSettings } from '@/types/domain';
+import type {
+  AccentThemeKey,
+  StudentAppearanceSettings,
+  StudentAutomationSettings,
+} from '@/types/domain';
 
 interface SettingsViewProps {
   settings: StudentAppearanceSettings;
+  automations: StudentAutomationSettings;
   onChangeSettings: (patch: Partial<StudentAppearanceSettings>) => void;
+  onChangeAutomations: (patch: Partial<StudentAutomationSettings>) => void;
   keyInfo?: {
     codePreview: string;
     tier: string;
@@ -16,25 +33,141 @@ interface SettingsViewProps {
   };
   subjectCount: number;
   chapterCount: number;
+  needsBackupReminder: boolean;
+  lastBackupAt?: number;
   onExportBackup: () => void;
   onTriggerImport: () => void;
+  onOpenGuide: () => void;
   onLogout: () => void;
 }
 
 export function SettingsView({
   settings,
+  automations,
   onChangeSettings,
+  onChangeAutomations,
   keyInfo,
   subjectCount,
   chapterCount,
+  needsBackupReminder,
+  lastBackupAt,
   onExportBackup,
   onTriggerImport,
+  onOpenGuide,
   onLogout,
 }: SettingsViewProps) {
   return (
     <div className="space-y-5 max-w-2xl">
+      {/* Help & Guide Banner */}
+      <section className="bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-0.5">
+          <h2 className="text-sm font-bold flex items-center gap-2">
+            <BookOpen className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+            <span>คู่มือการใช้งาน & เทคนิคสแกน OMR</span>
+          </h2>
+          <p className="text-xs text-slate-500">
+            ดูวิธีใช้งาน 4 ขั้นตอน เทคนิคการปริ้นกระดาษ A4 คีย์ลัด และคำถามพบบ่อยทั้งหมด
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onOpenGuide}
+          className="min-h-[42px] px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shrink-0"
+        >
+          เปิดคู่มือใช้งาน
+        </button>
+      </section>
+
+      {/* Smart Automations Section */}
+      <section className="bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] rounded-2xl p-4 sm:p-5 space-y-4">
+        <div>
+          <h2 className="text-sm font-bold flex items-center gap-2">
+            <Zap className="w-4 h-4 text-amber-500" />
+            <span>ระบบอัตโนมัติอัจฉริยะ (Smart Automations)</span>
+          </h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            ปรับการทำงานอัตโนมัติระหว่างทำโจทย์และซิงก์ข้อมูลตามสไตล์ความถนัดของคุณ
+          </p>
+        </div>
+
+        <div className="divide-y divide-black/[0.06] dark:divide-white/[0.07]">
+          {(
+            [
+              [
+                'autoAdvance',
+                'เลื่อนไปข้อถัดไปอัตโนมัติหลังตอบ',
+                'เมื่อแตะฝนช้อยส์แล้ว ระบบจะเลื่อนโฟกัสไปยังข้อถัดไปที่ยังไม่ได้ตอบให้อัตโนมัติ',
+              ],
+              [
+                'autoStartTimer',
+                'เริ่มจับเวลาอัตโนมัติเมื่อฝนข้อแรก',
+                'ไม่ต้องกลัวลืมกดจับเวลา ระบบเริ่มเดินนาฬิกาทันทีที่แตะทำข้อแรกของบท',
+              ],
+              [
+                'keyboardShortcuts',
+                'คีย์ลัดคีย์บอร์ด (1–5, A–E, F, ลูกศร)',
+                'ทำข้อสอบความเร็วสูงบนแท็บเล็ตต่อคีย์บอร์ดหรือคอมพิวเตอร์',
+              ],
+              [
+                'autoSyncCatalog',
+                'ซิงก์อัปเดตหนังสือจากคลังกลางอัตโนมัติ',
+                'ดึงบทใหม่และเฉลยที่แอดมินแก้ไขเข้าคลังอัตโนมัติโดยไม่ลบคำตอบเดิมของคุณ',
+              ],
+            ] as const
+          ).map(([key, title, desc]) => {
+            const enabled = Boolean(automations[key]);
+            return (
+              <div key={key} className="py-3.5 flex items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold">{title}</div>
+                  <p className="text-xs text-slate-500 mt-0.5">{desc}</p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={enabled}
+                  onClick={() => onChangeAutomations({ [key]: !enabled })}
+                  className={`w-12 h-7 rounded-full transition-colors p-1 shrink-0 ${
+                    enabled ? 'bg-indigo-600' : 'bg-slate-300 dark:bg-slate-700'
+                  }`}
+                >
+                  <span
+                    className={`block w-5 h-5 rounded-full bg-white transition-transform ${
+                      enabled ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="pt-3 border-t border-black/[0.06] dark:border-white/[0.07] flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="text-sm font-semibold">เป้าหมายการฝึกทำโจทย์รายวัน</div>
+            <p className="text-xs text-slate-500">แสดงหลอดความคืบหน้าประจำวันบนหน้าหลัก</p>
+          </div>
+          <div className="flex items-center gap-1.5">
+            {[15, 30, 50, 100].map((goal) => (
+              <button
+                key={goal}
+                type="button"
+                onClick={() => onChangeAutomations({ dailyGoalQuestions: goal })}
+                className={`min-h-[36px] px-3 rounded-xl text-xs font-bold tabular-nums border ${
+                  automations.dailyGoalQuestions === goal
+                    ? 'bg-indigo-600 text-white border-indigo-600'
+                    : 'border-black/[0.08] dark:border-white/[0.1]'
+                }`}
+              >
+                {goal} ข้อ
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* Appearance */}
-      <section className="bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] rounded-xl p-4 sm:p-5 space-y-4">
+      <section className="bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] rounded-2xl p-4 sm:p-5 space-y-4">
         <h2 className="text-sm font-bold">หน้าตาและการแสดงผล</h2>
 
         <div className="flex items-center justify-between gap-3">
@@ -45,14 +178,14 @@ export function SettingsView({
           <button
             type="button"
             onClick={() => onChangeSettings({ darkMode: !settings.darkMode })}
-            className="min-h-[42px] inline-flex items-center gap-2 px-3.5 rounded-lg border border-[#E5E5E0] dark:border-[#262B36] hover:bg-slate-100 dark:hover:bg-[#1D212B] text-xs font-semibold shrink-0"
+            className="min-h-[42px] inline-flex items-center gap-2 px-3.5 rounded-xl border border-black/[0.08] dark:border-white/[0.1] hover:bg-slate-100 dark:hover:bg-[#1C202B] text-xs font-semibold shrink-0"
           >
             {settings.darkMode ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
             <span>{settings.darkMode ? 'โหมดมืด' : 'โหมดสว่าง'}</span>
           </button>
         </div>
 
-        <div className="space-y-2 pt-3 border-t border-[#E5E5E0] dark:border-[#262B36]">
+        <div className="space-y-2 pt-3 border-t border-black/[0.06] dark:border-white/[0.07]">
           <span className="block text-sm font-semibold">สีธีมหลัก</span>
           <div className="grid grid-cols-5 gap-2">
             {(Object.keys(ACCENT_THEMES) as AccentThemeKey[]).map((key) => (
@@ -60,10 +193,10 @@ export function SettingsView({
                 key={key}
                 type="button"
                 onClick={() => onChangeSettings({ accent: key })}
-                className={`min-h-[54px] rounded-lg border text-xs font-semibold flex flex-col items-center justify-center gap-1.5 ${
+                className={`min-h-[54px] rounded-xl border text-xs font-semibold flex flex-col items-center justify-center gap-1.5 ${
                   settings.accent === key
                     ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-500/15'
-                    : 'border-[#E5E5E0] dark:border-[#262B36]'
+                    : 'border-black/[0.08] dark:border-white/[0.08]'
                 }`}
               >
                 <span className={`w-4 h-4 rounded-full ${ACCENT_THEMES[key].swatch}`} />
@@ -73,7 +206,7 @@ export function SettingsView({
           </div>
         </div>
 
-        <label className="flex items-center justify-between pt-3 border-t border-[#E5E5E0] dark:border-[#262B36] min-h-[44px] cursor-pointer">
+        <label className="flex items-center justify-between pt-3 border-t border-black/[0.06] dark:border-white/[0.07] min-h-[44px] cursor-pointer">
           <div>
             <div className="text-sm font-semibold">แสดงข้อสอบ 2 คอลัมน์บนแท็บเล็ตและคอม</div>
             <p className="text-xs text-slate-500">ช่วยให้เห็นจำนวนข้อสอบได้มากขึ้นในหน้าจอเดียว</p>
@@ -88,18 +221,31 @@ export function SettingsView({
       </section>
 
       {/* Local Browser Cache Backup */}
-      <section className="bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] rounded-xl p-4 sm:p-5 space-y-3.5">
+      <section className="bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] rounded-2xl p-4 sm:p-5 space-y-3.5">
         <div>
-          <h2 className="text-sm font-bold">ข้อมูลในแคชเบราว์เซอร์</h2>
+          <h2 className="text-sm font-bold">ข้อมูลในแคชเบราว์เซอร์ & สำรองข้อมูล</h2>
           <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
-            เก็บในเครื่องนี้ {subjectCount} วิชา / หนังสือ • {chapterCount} ชุดข้อสอบ (ไม่ส่งคำตอบขึ้นเซิร์ฟเวอร์)
+            เก็บในเครื่องนี้ {subjectCount} วิชา / หนังสือ • {chapterCount} ชุดข้อสอบ
+            {lastBackupAt
+              ? ` • สำรองล่าสุด ${new Date(lastBackupAt).toLocaleDateString('th-TH')}`
+              : ''}
           </p>
         </div>
+
+        {needsBackupReminder && (
+          <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 flex items-start gap-2.5 text-xs text-amber-900 dark:text-amber-200">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>
+              แนะนำให้กดส่งออกไฟล์สำรองข้อมูล (JSON) เก็บไว้เป็นระยะ เพื่อป้องกันข้อมูลสูญหายหากมีการล้างแคชเบราว์เซอร์
+            </span>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <button
             type="button"
             onClick={onExportBackup}
-            className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 rounded-lg border border-[#E5E5E0] dark:border-[#262B36] hover:bg-slate-100 dark:hover:bg-[#1D212B] text-xs font-semibold"
+            className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 rounded-xl border border-black/[0.08] dark:border-white/[0.1] hover:bg-slate-100 dark:hover:bg-[#1C202B] text-xs font-semibold"
           >
             <Download className="w-4 h-4" />
             <span>ส่งออกไฟล์สำรองข้อมูล (JSON)</span>
@@ -107,7 +253,7 @@ export function SettingsView({
           <button
             type="button"
             onClick={onTriggerImport}
-            className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 rounded-lg border border-[#E5E5E0] dark:border-[#262B36] hover:bg-slate-100 dark:hover:bg-[#1D212B] text-xs font-semibold"
+            className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 rounded-xl border border-black/[0.08] dark:border-white/[0.1] hover:bg-slate-100 dark:hover:bg-[#1C202B] text-xs font-semibold"
           >
             <Upload className="w-4 h-4" />
             <span>นำเข้าไฟล์สำรองข้อมูล</span>
@@ -116,11 +262,11 @@ export function SettingsView({
       </section>
 
       {/* Access Key & Account */}
-      <section className="bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] rounded-xl p-4 sm:p-5 space-y-4">
+      <section className="bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] rounded-2xl p-4 sm:p-5 space-y-4">
         <h2 className="text-sm font-bold">สิทธิ์การเข้าใช้งาน</h2>
 
         {keyInfo && (
-          <div className="p-3.5 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="p-3.5 rounded-xl bg-[#F5F5F3] dark:bg-[#0B0D11] border border-black/[0.06] dark:border-white/[0.07] flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-2">
               <KeyRound className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
               <span className="font-mono font-bold">{keyInfo.codePreview}</span>
@@ -139,7 +285,7 @@ export function SettingsView({
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <Link
             href="/admin"
-            className="min-h-[42px] inline-flex items-center gap-2 px-3.5 rounded-lg border border-[#E5E5E0] dark:border-[#262B36] hover:bg-slate-100 dark:hover:bg-[#1D212B] text-xs font-semibold"
+            className="min-h-[42px] inline-flex items-center gap-2 px-3.5 rounded-xl border border-black/[0.08] dark:border-white/[0.1] hover:bg-slate-100 dark:hover:bg-[#1C202B] text-xs font-semibold"
           >
             <Shield className="w-4 h-4" />
             <span>เปิดหน้าผู้ดูแลระบบ</span>
@@ -148,7 +294,7 @@ export function SettingsView({
           <button
             type="button"
             onClick={onLogout}
-            className="min-h-[42px] inline-flex items-center gap-2 px-3.5 rounded-lg bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-500/20 text-xs font-semibold"
+            className="min-h-[42px] inline-flex items-center gap-2 px-3.5 rounded-xl bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-500/20 text-xs font-semibold"
           >
             <LogOut className="w-4 h-4" />
             <span>ล็อกหน้าจอ</span>

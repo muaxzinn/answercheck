@@ -60,10 +60,25 @@ export interface StudentAppearanceSettings {
   twoColumns: boolean;
 }
 
+export interface StudentAutomationSettings {
+  /** Automatically advance & scroll to the next unanswered question after tapping a bubble */
+  autoAdvance: boolean;
+  /** Automatically start the exam timer on the first answered bubble */
+  autoStartTimer: boolean;
+  /** Enable keyboard shortcuts (1-5 / A-E, F to flag, Arrows to navigate) on tablet/desktop */
+  keyboardShortcuts: boolean;
+  /** Automatically sync updated chapters & official keys from Central Book Catalog */
+  autoSyncCatalog: boolean;
+  /** Daily target number of questions to practice */
+  dailyGoalQuestions: number;
+}
+
 export interface StudentLocalDB {
   version: number;
   settings: StudentAppearanceSettings;
+  automations: StudentAutomationSettings;
   subjects: Subject[];
+  lastBackupAt?: number;
   /** Tracks last opened chapter for zero-friction "Continue Studying" hero card */
   lastOpened?: {
     subjectId: string;

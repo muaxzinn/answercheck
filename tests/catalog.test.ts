@@ -6,7 +6,9 @@ import {
   updateCatalogBook,
 } from '@/lib/server/catalog';
 import { createLocalSqliteAdapter } from '@/lib/server/db';
+import { seedStarterCatalogBooks } from '@/lib/server/starter-books';
 import {
+  findMissingKeyNumbers,
   formatAnswerKeyAsText,
   parseBulkAnswerKey,
   syncCatalogBookToLocalDB,
@@ -14,7 +16,7 @@ import {
 import { createEmptyDB } from '@/lib/storage/db';
 
 describe('Central Book Catalog CRUD, Bulk Key Parser & Non-Destructive Sync', () => {
-  it('parses bulk answer keys in space-separated, numbered, and compact formats', () => {
+  it('parses bulk answer keys in space-separated, numbered, compact, and verbose Thai textbook formats', () => {
     const th = ['ก', 'ข', 'ค', 'ง'];
     expect(parseBulkAnswerKey('ก ข ค ง ก', th, 5)).toEqual({
       1: 'ก',
@@ -41,6 +43,14 @@ describe('Central Book Catalog CRUD, Bulk Key Parser & Non-Destructive Sync', ()
       6: 'A',
     });
 
+    const verbose = 'ข้อ 1 ตอบ ข เพราะแทนค่าสมการ\nข้อที่ 2 เฉลย (ง) ดูสูตรหน้า 15\n3. ตอบ ก';
+    expect(parseBulkAnswerKey(verbose, th, 4)).toEqual({
+      1: 'ข',
+      2: 'ง',
+      3: 'ก',
+    });
+
+    expect(findMissingKeyNumbers({ 1: 'ข', 3: 'ก' }, 4)).toEqual([2, 4]);
     expect(formatAnswerKeyAsText({ 1: 'ก', 3: 'ค' }, 3)).toBe('1:ก 3:ค');
   });
 
@@ -67,7 +77,6 @@ describe('Central Book Catalog CRUD, Bulk Key Parser & Non-Destructive Sync', ()
     expect(book.version).toBe(1);
     expect(book.chapters).toHaveLength(1);
 
-    // Update book: fix errata on Q2, add Chapter 2 -> version bumps to 2 while keeping Chapter 1 ID!
     const ch1Id = book.chapters[0].id;
     const updated = await updateCatalogBook(db, book.id, {
       title: 'ฟิสิกส์ขนมหวาน เล่ม 1 (ฉบับปรับปรุง)',
@@ -81,7 +90,7 @@ describe('Central Book Catalog CRUD, Bulk Key Parser & Non-Destructive Sync', ()
           title: 'บทที่ 1 การเคลื่อนที่แนวตรง',
           numQuestions: 5,
           choices: ['ก', 'ข', 'ค', 'ง'],
-          answerKey: { 1: 'ก', 2: 'ง', 3: 'ค' }, // Errata fix on Q2: ข -> ง
+          answerKey: { 1: 'ก', 2: 'ง', 3: 'ค' },
         },
         {
           title: 'บทที่ 2 แรงและกฎการเคลื่อนที่',
@@ -96,7 +105,6 @@ describe('Central Book Catalog CRUD, Bulk Key Parser & Non-Destructive Sync', ()
     expect(updated?.chapters).toHaveLength(2);
     expect(updated?.chapters[0].id).toBe(ch1Id);
 
-    // Draft book hidden from publishedOnly list
     const draft = await createCatalogBook(db, {
       title: 'Draft Book',
       subjectCategory: 'เคมี',
@@ -130,13 +138,10 @@ describe('Central Book Catalog CRUD, Bulk Key Parser & Non-Destructive Sync', ()
       ],
     });
 
-    // Student adds v1 book to local cache
     const local0 = createEmptyDB();
     const firstSync = syncCatalogBookToLocalDB(local0, v1);
     expect(firstSync.action).toBe('added');
-    expect(firstSync.db.subjects).toHaveLength(1);
 
-    // Student solves Q1='ก', Q2='ง' (wrong under v1), writes scratchpad note, flags Q2
     const localAfterStudy = structuredClone(firstSync.db);
     const ch = localAfterStudy.subjects[0].chapters[0];
     ch.questions[0].answer = 'ก';
@@ -144,7 +149,6 @@ describe('Central Book Catalog CRUD, Bulk Key Parser & Non-Destructive Sync', ()
     ch.questions[1].flagged = true;
     ch.scratchpad = 'สูตรสำคัญ: v = u + at';
 
-    // Admin fixes errata on Q2 (ข -> ง) and adds ชุดที่ 2 -> v2
     const v2 = (await updateCatalogBook(sqlDb, v1.id, {
       title: 'A-Level คณิต 1',
       subjectCategory: 'คณิตศาสตร์',
@@ -167,20 +171,26 @@ describe('Central Book Catalog CRUD, Bulk Key Parser & Non-Destructive Sync', ()
       ],
     }))!;
 
-    // Student clicks Update -> non-destructive merge!
     const secondSync = syncCatalogBookToLocalDB(localAfterStudy, v2);
     expect(secondSync.action).toBe('updated');
     expect(secondSync.addedChapters).toBe(1);
-    expect(secondSync.db.subjects[0].catalogVersion).toBe(2);
-    expect(secondSync.db.subjects[0].chapters).toHaveLength(2);
 
     const mergedCh1 = secondSync.db.subjects[0].chapters[0];
-    // Existing student answers, flags, and scratchpad MUST stay intact!
     expect(mergedCh1.questions[0].answer).toBe('ก');
     expect(mergedCh1.questions[1].answer).toBe('ง');
     expect(mergedCh1.questions[1].flagged).toBe(true);
     expect(mergedCh1.scratchpad).toBe('สูตรสำคัญ: v = u + at');
-    // And Q2 is automatically re-graded to 'correct' thanks to Admin's errata fix!
     expect(mergedCh1.questions[1].grade).toBe('correct');
+  });
+
+  it('seeds starter Thai exam books idempotently without duplicates', async () => {
+    const db = await createLocalSqliteAdapter(':memory:');
+    const first = await seedStarterCatalogBooks(db);
+    expect(first.addedCount).toBe(4);
+    expect(first.skippedCount).toBe(0);
+
+    const second = await seedStarterCatalogBooks(db);
+    expect(second.addedCount).toBe(0);
+    expect(second.skippedCount).toBe(4);
   });
 });

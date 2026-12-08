@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { BookMarked, Edit3, Eye, EyeOff, Plus, Save, Trash2, X } from 'lucide-react';
+import { BookMarked, Edit3, Eye, EyeOff, Plus, Save, Sparkles, Trash2, X } from 'lucide-react';
 import { ACCENT_THEMES } from '@/components/theme';
 import { formatAnswerKeyAsText, parseBulkAnswerKey } from '@/lib/storage/catalog-sync';
 import { CHOICE_PRESETS } from '@/lib/storage/db';
@@ -33,6 +33,21 @@ function emptyChapter(idx: number): EditableChapter {
 export function CatalogManagerTab({ books, onRefresh, showToast }: CatalogManagerTabProps) {
   const [editingId, setEditingId] = useState<string | 'new' | null>(null);
   const [saving, setSaving] = useState(false);
+  const [seeding, setSeeding] = useState(false);
+
+  const handleSeedStarters = async () => {
+    setSeeding(true);
+    try {
+      const res = await fetch("/api/admin/catalog/seed", { method: "POST" });
+      const data = await res.json();
+      if (res.ok && data.ok) {
+        await onRefresh();
+        showToast(`เติมหนังสือมาตรฐานสำเร็จ ${data.addedCount} เล่ม (ข้ามที่มีอยู่แล้ว ${data.skippedCount} เล่ม)`);
+      }
+    } finally {
+      setSeeding(false);
+    }
+  };
 
   // Form state
   const [title, setTitle] = useState('');
@@ -427,14 +442,25 @@ export function CatalogManagerTab({ books, onRefresh, showToast }: CatalogManage
             เพิ่มหรืออัปเดตโครงสร้างบทเรียนและเฉลยของหนังสือที่ใช้ร่วมกัน นักเรียนทุกคนสามารถกดดึงและอัปเดตเข้าเครื่องได้ทันที
           </p>
         </div>
-        <button
-          type="button"
-          onClick={openCreate}
-          className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-          <span>เพิ่มหนังสือใหม่</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            disabled={seeding}
+            onClick={handleSeedStarters}
+            className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3.5 rounded-lg border border-[#E5E5E0] dark:border-[#262B36] hover:bg-slate-100 dark:hover:bg-[#1D212B] text-xs font-semibold disabled:opacity-60"
+          >
+            <Sparkles className="w-4 h-4 text-amber-500" />
+            <span>{seeding ? "กำลังเติม..." : "เติมชุดมาตรฐานไทย (4 เล่ม)"}</span>
+          </button>
+          <button
+            type="button"
+            onClick={openCreate}
+            className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold"
+          >
+            <Plus className="w-4 h-4" />
+            <span>เพิ่มหนังสือใหม่</span>
+          </button>
+        </div>
       </div>
 
       {books.length === 0 ? (

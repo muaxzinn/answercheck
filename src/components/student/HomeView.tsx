@@ -7,9 +7,15 @@ import {
   BookMarked,
   BookOpen,
   Camera,
+  CheckCircle2,
   Download,
+  Flame,
+  HelpCircle,
   Plus,
+  Printer,
   RotateCcw,
+  Sparkles,
+  Target,
 } from 'lucide-react';
 import { ACCENT_THEMES, type AccentPalette } from '@/components/theme';
 import { computeStudyAnalytics } from '@/lib/storage/analytics';
@@ -24,6 +30,8 @@ interface HomeViewProps {
   onOpenChapter: (subjectId: string, chapterId: string) => void;
   onStartRetakeChapter: (subjectId: string, chapterId: string) => void;
   onOpenQuickAction: () => void;
+  onOpenGuide: () => void;
+  onLoadSampleChapter: () => void;
   onGoToLibrary: () => void;
   onGoToCatalog: () => void;
   onSyncBook: (book: CatalogBook) => void;
@@ -37,11 +45,15 @@ export function HomeView({
   onOpenChapter,
   onStartRetakeChapter,
   onOpenQuickAction,
+  onOpenGuide,
+  onLoadSampleChapter,
   onGoToLibrary,
   onGoToCatalog,
   onSyncBook,
 }: HomeViewProps) {
   const stats = useMemo(() => computeStudyAnalytics(db), [db]);
+  const dailyGoal = Math.max(5, db.automations?.dailyGoalQuestions ?? 30);
+  const dailyPct = Math.min(100, Math.round((stats.todayQuestionsCount / dailyGoal) * 100));
 
   const resumeTarget = useMemo(() => {
     if (db.lastOpened) {
@@ -67,7 +79,45 @@ export function HomeView({
 
   return (
     <div className="space-y-6">
-      {/* 1. Primary Hero Card: Continue Studying OR Welcome */}
+      {/* 1. Daily Goal & Study Streak Strip */}
+      <section className="bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] rounded-2xl p-4 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex-1 space-y-2">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="font-bold flex items-center gap-1.5">
+              <Target className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+              <span>เป้าหมายฝึกทำโจทย์วันนี้</span>
+            </span>
+            <span className="font-mono font-bold tabular-nums">
+              {stats.todayQuestionsCount} / {dailyGoal} ข้อ ({dailyPct}%)
+            </span>
+          </div>
+          <div className="h-2 rounded-full bg-[#F0F0EC] dark:bg-[#1C202B] overflow-hidden">
+            <div
+              className={`h-full rounded-full transition-[width] duration-300 ${
+                dailyPct >= 100 ? 'bg-emerald-600' : theme.bar
+              }`}
+              style={{ width: `${dailyPct}%` }}
+            />
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between sm:justify-end gap-2.5 sm:pl-4 sm:border-l border-black/[0.06] dark:border-white/[0.07]">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 text-xs font-bold tabular-nums">
+            <Flame className="w-4 h-4 text-amber-500" />
+            <span>ต่อเนื่อง {stats.studyStreakDays} วัน</span>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenGuide}
+            className="min-h-[36px] px-3 rounded-xl bg-[#F0F0EC] dark:bg-[#1C202B] hover:bg-slate-200/80 dark:hover:bg-[#252A38] text-xs font-semibold inline-flex items-center gap-1.5"
+          >
+            <HelpCircle className="w-3.5 h-3.5" />
+            <span>คู่มือใช้งาน</span>
+          </button>
+        </div>
+      </section>
+
+      {/* 2. Primary Hero Card: Continue Studying OR Welcome */}
       {resumeTarget ? (() => {
         const chStats = getChapterStats(resumeTarget.ch);
         const pct = chStats.total > 0 ? Math.round((chStats.answered / chStats.total) * 100) : 0;
@@ -78,7 +128,7 @@ export function HomeView({
               <div className="space-y-1 min-w-0">
                 <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
                   <span className={`w-2 h-2 rounded-full ${spine}`} />
-                  <span className="truncate">{resumeTarget.sub.name}</span>
+                  <span className="truncate">ทำต่อล่าสุด • {resumeTarget.sub.name}</span>
                 </div>
                 <h2 className="text-lg sm:text-xl font-bold tracking-tight truncate">
                   {resumeTarget.ch.name}
@@ -94,7 +144,10 @@ export function HomeView({
                 <div className={`h-full rounded-full ${theme.bar}`} style={{ width: `${pct}%` }} />
               </div>
               <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                <span>ทำไปแล้ว {chStats.answered} จาก {chStats.total} ข้อ</span>
+                <span>
+                  ตอบแล้ว {chStats.answered}/{chStats.total} ข้อ
+                  {chStats.keyCount > 0 ? ` • มีเฉลยพร้อมตรวจ` : ' • ยังไม่ตั้งเฉลย'}
+                </span>
                 {chStats.graded > 0 && (
                   <span className="font-semibold text-emerald-600 dark:text-emerald-400">
                     ถูก {chStats.correct} • ผิด {chStats.wrong}
@@ -109,7 +162,7 @@ export function HomeView({
                 onClick={() => onOpenChapter(resumeTarget.sub.id, resumeTarget.ch.id)}
                 className={`flex-1 min-h-[48px] px-5 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 ${theme.btn}`}
               >
-                <span>ทำข้อสอบต่อ</span>
+                <span>เปิดทำข้อสอบต่อ</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
               <button
@@ -120,25 +173,27 @@ export function HomeView({
                 <Plus className="w-4 h-4" />
                 <span>/</span>
                 <Camera className="w-4 h-4" />
-                <span>สร้างหรือสแกน</span>
+                <span>สร้างชุดใหม่ / สแกน OMR</span>
               </button>
             </div>
           </section>
         );
       })() : (
-        <section className="bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] rounded-2xl p-6 sm:p-8 shadow-[0_1px_2px_rgba(0,0,0,0.04)] space-y-5">
-          <div className="space-y-1.5 max-w-lg">
-            <h2 className="text-xl font-bold tracking-tight">พร้อมเริ่มทำโจทย์หรือยัง?</h2>
+        <section className="bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] rounded-2xl p-6 sm:p-7 shadow-[0_1px_2px_rgba(0,0,0,0.04)] space-y-5">
+          <div className="space-y-2 max-w-xl">
+            <h2 className="text-xl font-bold tracking-tight">
+              เปลี่ยนหนังสือโจทย์ทุกเล่ม ให้เป็นระบบฝึกสอบอัตโนมัติ
+            </h2>
             <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-              เลือกหนังสือจากคลังกลางที่มีบทเรียนและเฉลยพร้อมตรวจ หรือสร้างกระดาษคำตอบชุดใหม่เพื่อทำในแอปและสแกน OMR ได้ทันที
+              ไม่ต้องเสียเวลาตีตารางจดคำตอบในเศษกระดาษ เลือกหนังสือจากคลังกลางหรือสร้างกระดาษคำตอบเพื่อกดทำบนจอ ปริ้นกระดาษ A4 ออกมาฝนจริง ส่องกล้องสแกนตรวจคะแนน และซ่อมเฉพาะข้อที่ผิดได้ไม่จำกัดรอบ
             </p>
           </div>
-          <div className="flex flex-col sm:flex-row gap-2.5">
+          <div className="flex flex-wrap gap-2.5">
             {showCatalog && (
               <button
                 type="button"
                 onClick={onGoToCatalog}
-                className={`min-h-[48px] px-5 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 ${theme.btn}`}
+                className={`min-h-[46px] px-5 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 ${theme.btn}`}
               >
                 <BookMarked className="w-4 h-4" />
                 <span>เลือกจากคลังหนังสือกลาง</span>
@@ -147,16 +202,24 @@ export function HomeView({
             <button
               type="button"
               onClick={onOpenQuickAction}
-              className="min-h-[48px] px-5 rounded-xl bg-[#F0F0EC] dark:bg-[#1C202B] text-sm font-semibold inline-flex items-center justify-center gap-2"
+              className="min-h-[46px] px-4 rounded-xl bg-[#F0F0EC] dark:bg-[#1C202B] text-sm font-semibold inline-flex items-center justify-center gap-2"
             >
               <Plus className="w-4 h-4" />
-              <span>สร้างกระดาษคำตอบเอง</span>
+              <span>สร้างชุดข้อสอบเอง</span>
+            </button>
+            <button
+              type="button"
+              onClick={onLoadSampleChapter}
+              className="min-h-[46px] px-4 rounded-xl border border-emerald-300 dark:border-emerald-500/40 text-emerald-700 dark:text-emerald-300 text-sm font-semibold inline-flex items-center justify-center gap-2"
+            >
+              <Sparkles className="w-4 h-4" />
+              <span>โหลดชุดทดลอง 10 ข้อ</span>
             </button>
           </div>
         </section>
       )}
 
-      {/* 2. Calm Inline Study Pulse (3 Quiet Metrics -> taps into Library Stats) */}
+      {/* 3. Calm Inline Study Pulse */}
       {stats.totalChapters > 0 && (
         <button
           type="button"
@@ -164,20 +227,20 @@ export function HomeView({
           className="w-full text-left bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] hover:border-indigo-400/60 rounded-2xl p-4 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] grid grid-cols-3 divide-x divide-black/[0.06] dark:divide-white/[0.07] transition-colors"
         >
           <div className="pr-3">
-            <div className="text-[11px] font-medium text-slate-500">ความแม่นยำ</div>
+            <div className="text-[11px] font-medium text-slate-500">ความแม่นยำรวม</div>
             <div className="text-xl sm:text-2xl font-bold tabular-nums mt-0.5">
               {stats.overallAccuracy !== null ? `${stats.overallAccuracy}%` : '—'}
             </div>
           </div>
           <div className="px-3">
-            <div className="text-[11px] font-medium text-slate-500">ทำไปแล้ว</div>
+            <div className="text-[11px] font-medium text-slate-500">ทำสะสมทั้งหมด</div>
             <div className="text-xl sm:text-2xl font-bold tabular-nums mt-0.5">
               {stats.totalAnswered}
               <span className="text-xs font-normal text-slate-400 ml-1">ข้อ</span>
             </div>
           </div>
           <div className="pl-3">
-            <div className="text-[11px] font-medium text-slate-500">รอซ่อม</div>
+            <div className="text-[11px] font-medium text-slate-500">ข้อผิดรอซ่อม</div>
             <div className="text-xl sm:text-2xl font-bold tabular-nums mt-0.5 text-rose-600 dark:text-rose-400">
               {stats.totalWrong}
               <span className="text-xs font-normal text-slate-400 ml-1">ข้อ</span>
@@ -186,7 +249,7 @@ export function HomeView({
         </button>
       )}
 
-      {/* 3. Quick Mistake Repair (Top 3 chapters needing attention) */}
+      {/* 4. Quick Mistake Repair */}
       {stats.mistakeChapters.length > 0 && (
         <section className="space-y-3">
           <div className="flex items-center justify-between">
@@ -199,7 +262,7 @@ export function HomeView({
               onClick={onGoToLibrary}
               className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
             >
-              ดูสถิติทั้งหมด
+              ดูสถิติในคลังทั้งหมด
             </button>
           </div>
 
@@ -230,20 +293,20 @@ export function HomeView({
         </section>
       )}
 
-      {/* 4. Featured Books from Central Catalog */}
+      {/* 5. Featured Books from Central Catalog */}
       {showCatalog && featuredBooks.length > 0 && (
         <section className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold flex items-center gap-2">
               <BookOpen className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-              <span>หนังสือใหม่จากคลังกลาง</span>
+              <span>หนังสือแนะนำจากคลังกลาง</span>
             </h2>
             <button
               type="button"
               onClick={onGoToCatalog}
               className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
             >
-              ดูทั้งหมด
+              ดูทั้งหมด ({catalogBooks.length})
             </button>
           </div>
 
@@ -282,6 +345,52 @@ export function HomeView({
           </div>
         </section>
       )}
+
+      {/* 6. Visual How-It-Works & Hybrid Guide Cards */}
+      <section className="space-y-3 pt-1">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-bold">วิธีใช้งานระบบไฮบริดให้คุ้มที่สุด</h2>
+          <button
+            type="button"
+            onClick={onOpenGuide}
+            className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+          >
+            อ่านคู่มือฉบับเต็ม
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <div className="bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] rounded-2xl p-4 space-y-2">
+            <div className="w-8 h-8 rounded-xl bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+              <Printer className="w-4 h-4" />
+            </div>
+            <div className="font-bold text-sm">1. ทำบนจอ หรือ ปริ้น A4</div>
+            <p className="text-slate-500 dark:text-slate-400 leading-relaxed">
+              แตะฝนคำตอบบนมือถือ/แท็บเล็ตพร้อมเลื่อนข้ออัตโนมัติ หรือสั่งปริ้นกระดาษ OMR ขนาด A4 ออกมาฝึกฝนด้วยดินสอจริง
+            </p>
+          </div>
+
+          <div className="bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] rounded-2xl p-4 space-y-2">
+            <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+              <Camera className="w-4 h-4" />
+            </div>
+            <div className="font-bold text-sm">2. ตั้งเฉลย & ส่องกล้องล็อกอัตโนมัติ</div>
+            <p className="text-slate-500 dark:text-slate-400 leading-relaxed">
+              วางเฉลยท้ายเล่มครั้งเดียว แล้วส่องกล้องให้เห็น 4 มุมดำ ระบบล็อกมุมถ่ายเองและคำนวณคะแนนสดให้ทันที
+            </p>
+          </div>
+
+          <div className="bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] rounded-2xl p-4 space-y-2">
+            <div className="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+              <CheckCircle2 className="w-4 h-4" />
+            </div>
+            <div className="font-bold text-sm">3. ซ่อมเฉพาะข้อผิดไม่จำกัดรอบ</div>
+            <p className="text-slate-500 dark:text-slate-400 leading-relaxed">
+              ระบบแยกข้อที่ผิดเข้าคลังอัตโนมัติ กดซ่อมเฉพาะข้อที่ผิดโดยใช้เฉลยเดิมตรวจซ้ำทันทีจนกว่าจะได้เต็ม 100%
+            </p>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }
