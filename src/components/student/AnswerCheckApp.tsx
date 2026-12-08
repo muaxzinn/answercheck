@@ -42,8 +42,8 @@ import {
   type StudentLocalDB,
   type Subject,
 } from '@/types/domain';
-import { AnalyticsView } from './AnalyticsView';
 import { AppShell, type ShellTab } from './AppShell';
+import { HomeView } from './HomeView';
 import { CatalogView } from './CatalogView';
 import { CreateSheetModal } from './CreateSheetModal';
 import { LibraryView } from './LibraryView';
@@ -91,7 +91,7 @@ export function AnswerCheckApp() {
   const [catalogLoading, setCatalogLoading] = useState(false);
 
   // Unified Shell Navigation + Focused Detail Views
-  const [shellTab, setShellTab] = useState<ShellTab>('library');
+  const [shellTab, setShellTab] = useState<ShellTab>('home');
   const [route, setRoute] = useState<DetailRoute>({ kind: 'shell' });
 
   // Workspace UI state
@@ -255,7 +255,7 @@ export function AnswerCheckApp() {
     await fetch('/api/access/logout', { method: 'POST' });
     setSession((prev) => ({ ...prev, authenticated: false, key: undefined }));
     setRoute({ kind: 'shell' });
-    setShellTab('library');
+    setShellTab('home');
   };
 
   const handleCreateCustomChapter = (input: {
@@ -632,24 +632,24 @@ export function AnswerCheckApp() {
   const shellTitle =
     route.kind === 'subject' && currentSubject
       ? currentSubject.name
-      : shellTab === 'library'
-        ? 'คลังของฉัน'
-        : shellTab === 'catalog'
-          ? 'คลังหนังสือกลาง'
-          : shellTab === 'analytics'
-            ? 'สถิติ & ซ่อมข้อผิด'
+      : shellTab === 'home'
+        ? session.siteSettings.appName
+        : shellTab === 'library'
+          ? 'คลังของฉัน'
+          : shellTab === 'catalog'
+            ? 'คลังหนังสือกลาง'
             : 'ตั้งค่า & แคช';
 
   const shellSubtitle =
     route.kind === 'subject' && currentSubject
       ? [currentSubject.catalogCategory, currentSubject.publisher].filter(Boolean).join(' • ') ||
         `${currentSubject.chapters.length} ชุดข้อสอบ`
-      : shellTab === 'library'
+      : shellTab === 'home'
         ? session.siteSettings.appTagline
-        : shellTab === 'catalog'
-          ? 'หนังสือมาตรฐานที่ผู้ดูแลระบบอัปเดตให้พร้อมบทเรียนและเฉลย'
-          : shellTab === 'analytics'
-            ? 'ภาพรวมความแม่นยำและรวมข้อที่ผิดจากทุกวิชา'
+        : shellTab === 'library'
+          ? 'หนังสือ วิชา และสถิติการฝึกทำโจทย์ของคุณ'
+          : shellTab === 'catalog'
+            ? 'หนังสือมาตรฐานที่ผู้ดูแลระบบอัปเดตให้พร้อมบทเรียนและเฉลย'
             : 'ปรับแต่งหน้าตาและจัดการข้อมูลในเครื่อง';
 
   const headerAction =
@@ -721,7 +721,7 @@ export function AnswerCheckApp() {
           setShellTab(t);
           setRoute({ kind: 'shell' });
         }}
-        onCenterAdd={() => {
+        onCenterAction={() => {
           setCreateDefaultSubject('');
           setCreateModalOpen(true);
         }}
@@ -847,6 +847,26 @@ export function AnswerCheckApp() {
               </button>
             </div>
           </div>
+        ) : shellTab === 'home' ? (
+          <HomeView
+            db={db}
+            catalogBooks={catalogBooks}
+            showCatalog={session.flags.book_catalog_enabled}
+            theme={theme}
+            onOpenChapter={(subId, chId) => openChapterWorkspace(subId, chId, false)}
+            onStartRetakeChapter={(subId, chId) => {
+              updateChapter(subId, chId, (c) => prepareChapterReset(c, 'retake'));
+              openChapterWorkspace(subId, chId, true);
+              showToast('เปิดโหมดซ่อมข้อผิด');
+            }}
+            onOpenQuickAction={() => {
+              setCreateDefaultSubject('');
+              setCreateModalOpen(true);
+            }}
+            onGoToLibrary={() => setShellTab('library')}
+            onGoToCatalog={() => setShellTab('catalog')}
+            onSyncBook={handleSyncCatalogBook}
+          />
         ) : shellTab === 'library' ? (
           <LibraryView
             db={db}
@@ -855,6 +875,11 @@ export function AnswerCheckApp() {
             theme={theme}
             onOpenSubject={(id) => setRoute({ kind: 'subject', subjectId: id })}
             onOpenChapter={(subId, chId) => openChapterWorkspace(subId, chId, false)}
+            onStartRetakeChapter={(subId, chId) => {
+              updateChapter(subId, chId, (c) => prepareChapterReset(c, 'retake'));
+              openChapterWorkspace(subId, chId, true);
+              showToast('เปิดโหมดซ่อมข้อผิด');
+            }}
             onOpenCreate={() => {
               setCreateDefaultSubject('');
               setCreateModalOpen(true);
@@ -873,17 +898,6 @@ export function AnswerCheckApp() {
               setShellTab('library');
               setRoute({ kind: 'subject', subjectId: subId });
             }}
-          />
-        ) : shellTab === 'analytics' ? (
-          <AnalyticsView
-            db={db}
-            theme={theme}
-            onStartRetakeChapter={(subId, chId) => {
-              updateChapter(subId, chId, (c) => prepareChapterReset(c, 'retake'));
-              openChapterWorkspace(subId, chId, true);
-              showToast('เปิดโหมดซ่อมข้อผิด');
-            }}
-            onOpenChapter={(subId, chId) => openChapterWorkspace(subId, chId, false)}
           />
         ) : (
           <SettingsView
@@ -909,9 +923,14 @@ export function AnswerCheckApp() {
         omrScannerEnabled={session.flags.omr_scanner_enabled}
         theme={theme}
         onCreate={handleCreateCustomChapter}
-        onQuickScanChapter={(subId, chId) => {
+        onQuickScanChapter={(subId, chId, hasKey) => {
           openChapterWorkspace(subId, chId, false);
-          setScanOpen(true);
+          if (hasKey) {
+            setScanOpen(true);
+          } else {
+            setWsTab('grade');
+            showToast('กรุณาตั้งเฉลยล่วงหน้าก่อนสแกน OMR');
+          }
         }}
       />
     </>

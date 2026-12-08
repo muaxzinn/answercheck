@@ -79,6 +79,20 @@ export function WorkspaceView({
   const [jumpMapOpen, setJumpMapOpen] = useState(false);
   const [bulkKeyOpen, setBulkKeyOpen] = useState(false);
   const [bulkKeyText, setBulkKeyText] = useState('');
+  const [scanNeedsKeyBanner, setScanNeedsKeyBanner] = useState(false);
+
+  const handleRequestScan = () => {
+    if (stats.keyCount === 0) {
+      setScanNeedsKeyBanner(true);
+      setWsTab('grade');
+      setGradeSubMode('key');
+      setBulkKeyOpen(true);
+      showToast('กรุณาตั้งเฉลยล่วงหน้าก่อนสแกน OMR');
+      return;
+    }
+    setScanNeedsKeyBanner(false);
+    onOpenScan();
+  };
 
   const stats = useMemo(() => getChapterStats(chapter), [chapter]);
 
@@ -252,7 +266,7 @@ export function WorkspaceView({
             {flags.omr_scanner_enabled && (
               <button
                 type="button"
-                onClick={onOpenScan}
+                onClick={handleRequestScan}
                 className={`hidden md:inline-flex min-h-[40px] items-center gap-1.5 px-3.5 rounded-lg text-xs font-semibold ${theme.btn}`}
               >
                 <Camera className="w-4 h-4" />
@@ -478,6 +492,15 @@ export function WorkspaceView({
                 </div>
               ))}
             </div>
+          </div>
+        )}
+
+        {scanNeedsKeyBanner && stats.keyCount === 0 && (
+          <div className="flex items-center justify-between gap-2 px-4 py-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-amber-900 dark:text-amber-200 text-xs font-semibold">
+            <span>กรุณาตั้งเฉลยอย่างน้อย 1 ข้อก่อนสแกน OMR เพื่อให้ระบบตรวจคะแนนให้อัตโนมัติทันทีหลังสแกน</span>
+            <button type="button" onClick={() => setScanNeedsKeyBanner(false)} className="underline shrink-0">
+              รับทราบ
+            </button>
           </div>
         )}
 
@@ -763,7 +786,7 @@ export function WorkspaceView({
             {flags.omr_scanner_enabled && (
               <button
                 type="button"
-                onClick={onOpenScan}
+                onClick={handleRequestScan}
                 className={`flex-1 min-h-[46px] rounded-lg inline-flex items-center justify-center gap-2 text-xs font-semibold ${theme.btn}`}
               >
                 <Camera className="w-4 h-4" />
