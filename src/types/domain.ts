@@ -36,6 +36,8 @@ export interface Chapter {
   attempts: AttemptRecord[];
   scratchpad: string;
   updatedAt: number;
+  /** Linked Central Catalog chapter ID if imported from shared book catalog */
+  catalogChapterId?: string;
 }
 
 export interface Subject {
@@ -43,6 +45,12 @@ export interface Subject {
   name: string;
   updatedAt: number;
   chapters: Chapter[];
+  /** Linked Central Catalog book metadata (enables non-destructive updates from Admin) */
+  catalogBookId?: string;
+  catalogVersion?: number;
+  catalogCategory?: string;
+  publisher?: string;
+  coverAccent?: AccentThemeKey;
 }
 
 export interface StudentAppearanceSettings {
@@ -56,6 +64,42 @@ export interface StudentLocalDB {
   version: number;
   settings: StudentAppearanceSettings;
   subjects: Subject[];
+  /** Tracks last opened chapter for zero-friction "Continue Studying" hero card */
+  lastOpened?: {
+    subjectId: string;
+    chapterId: string;
+    openedAt: number;
+  };
+}
+
+// ============================================================================
+// Central Book Catalog (Server-side D1, managed by Admin, read by Students)
+// ============================================================================
+
+export interface CatalogChapter {
+  id: string;
+  bookId: string;
+  sortOrder: number;
+  title: string;
+  numQuestions: number;
+  choices: string[];
+  answerKey: Record<number, string>;
+  updatedAt: string;
+}
+
+export interface CatalogBook {
+  id: string;
+  title: string;
+  subjectCategory: string;
+  publisher: string;
+  edition: string;
+  description: string;
+  coverAccent: AccentThemeKey;
+  version: number;
+  published: boolean;
+  createdAt: string;
+  updatedAt: string;
+  chapters: CatalogChapter[];
 }
 
 // ============================================================================
@@ -109,6 +153,7 @@ export interface AuditLogRecord {
 // ============================================================================
 
 export interface FeatureFlags {
+  book_catalog_enabled: boolean;
   omr_scanner_enabled: boolean;
   omr_print_enabled: boolean;
   study_helpers_enabled: boolean;
@@ -123,6 +168,7 @@ export interface FeatureFlags {
 export type FeatureFlagKey = keyof FeatureFlags;
 
 export const DEFAULT_FEATURE_FLAGS: FeatureFlags = {
+  book_catalog_enabled: true,
   omr_scanner_enabled: true,
   omr_print_enabled: true,
   study_helpers_enabled: true,
@@ -154,12 +200,12 @@ export interface SiteSettings {
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   appName: 'AnswerCheck',
-  appTagline: 'กระดาษคำตอบไฮบริด • ปริ้น & สแกน OMR • เก็บข้อมูลในเครื่อง 100%',
+  appTagline: 'กระดาษคำตอบไฮบริด • คลังหนังสือกลาง • สแกน OMR',
   announcementEnabled: false,
   announcementText: '',
   announcementTone: 'info',
   lockScreenTitle: 'เข้าสู่ระบบ AnswerCheck',
-  lockScreenSubtitle: 'กรอกรหัสการเข้าใช้งาน (Access Key) เพื่อปลดล็อกกระดาษคำตอบและระบบสแกน OMR',
+  lockScreenSubtitle: 'กรอกรหัสการเข้าใช้งานเพื่อปลดล็อกกระดาษคำตอบ คลังหนังสือกลาง และสแกน OMR',
   contactLabel: 'ยังไม่มีรหัสเข้าใช้งาน? ติดต่อผู้ดูแลระบบ',
   contactUrl: '',
   defaultAccent: 'indigo',

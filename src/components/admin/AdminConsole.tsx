@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   ArrowLeft,
   Ban,
+  BookMarked,
   CheckCircle2,
   Copy,
   Download,
@@ -29,10 +30,12 @@ import {
   type AccessKeyTier,
   type AccentThemeKey,
   type AuditLogRecord,
+  type CatalogBook,
   type FeatureFlagKey,
   type FeatureFlags,
   type SiteSettings,
 } from '@/types/domain';
+import { CatalogManagerTab } from './CatalogManagerTab';
 
 interface FlagDetail {
   key: FeatureFlagKey;
@@ -41,6 +44,10 @@ interface FlagDetail {
 }
 
 const FLAG_LABELS: Record<FeatureFlagKey, { title: string; desc: string }> = {
+  book_catalog_enabled: {
+    title: 'คลังหนังสือกลาง (Central Book Catalog)',
+    desc: 'ให้นักเรียนค้นหา เพิ่ม และอัปเดตหนังสือมาตรฐานจากคลังกลาง',
+  },
   omr_scanner_enabled: {
     title: 'สแกนกระดาษคำตอบ OMR',
     desc: 'เปิดใช้งานการสแกนด้วยกล้องและอัปโหลดรูปภาพ',
@@ -79,14 +86,19 @@ const FLAG_LABELS: Record<FeatureFlagKey, { title: string; desc: string }> = {
   },
 };
 
+type AdminTab = 'catalog' | 'keys' | 'flags' | 'settings' | 'security';
+
 export function AdminConsole() {
   const [authState, setAuthState] = useState<'loading' | 'unauth' | 'auth'>('loading');
   const [passwordInput, setPasswordInput] = useState('');
   const [loginError, setLoginError] = useState<string | null>(null);
   const [loggingIn, setLoggingIn] = useState(false);
 
-  const [tab, setTab] = useState<'keys' | 'flags' | 'settings' | 'security'>('keys');
+  const [tab, setTab] = useState<AdminTab>('catalog');
   const [toast, setToast] = useState<string | null>(null);
+
+  // Catalog state
+  const [catalogBooks, setCatalogBooks] = useState<CatalogBook[]>([]);
 
   // Keys state
   const [keys, setKeys] = useState<AccessKeyRecord[]>([]);
@@ -124,7 +136,8 @@ export function AdminConsole() {
   }, []);
 
   const loadAllAdminData = useCallback(async () => {
-    const [keysRes, flagsRes, settingsRes, auditRes] = await Promise.all([
+    const [catalogRes, keysRes, flagsRes, settingsRes, auditRes] = await Promise.all([
+      fetch('/api/admin/catalog', { cache: 'no-store' }),
       fetch('/api/admin/keys', { cache: 'no-store' }),
       fetch('/api/admin/flags', { cache: 'no-store' }),
       fetch('/api/admin/settings', { cache: 'no-store' }),
@@ -136,15 +149,17 @@ export function AdminConsole() {
       return;
     }
 
-    const [keysData, flagsData, settingsData, auditData] = await Promise.all([
+    const [catalogData, keysData, flagsData, settingsData, auditData] = await Promise.all([
+      catalogRes.json(),
       keysRes.json(),
       flagsRes.json(),
       settingsRes.json(),
       auditRes.json(),
     ]);
 
+    setCatalogBooks(catalogData.books || []);
     setKeys(keysData.keys || []);
-    setFlags(flagsData.flags || DEFAULT_FEATURE_FLAGS);
+    setFlags({ ...DEFAULT_FEATURE_FLAGS, ...(flagsData.flags || {}) });
     setFlagDetails(flagsData.details || []);
     setFlagshipConnected(Boolean(flagsData.flagshipConnected));
     setSiteSettings({ ...DEFAULT_SITE_SETTINGS, ...(settingsData.settings || {}) });
@@ -249,7 +264,7 @@ export function AdminConsole() {
     });
     if (res.ok) {
       const data = await res.json();
-      setFlags(data.flags);
+      setFlags({ ...DEFAULT_FEATURE_FLAGS, ...data.flags });
       setFlagDetails(data.details || []);
       showToast(`อัปเดต ${key} แล้ว`);
     }
@@ -304,7 +319,9 @@ export function AdminConsole() {
               </div>
               <h1 className="text-lg font-bold">AnswerCheck Admin</h1>
             </div>
-            <p className="text-xs text-slate-500">กรอกรหัสผ่านผู้ดูแลระบบเพื่อจัดการรหัสและตั้งค่า</p>
+            <p className="text-xs text-slate-500">
+              กรอกรหัสผ่านผู้ดูแลระบบเพื่อจัดการคลังหนังสือกลาง รหัสเข้าใช้งาน และ Feature Flags
+            </p>
           </div>
 
           <form onSubmit={handleLogin} className="space-y-4">
@@ -314,9 +331,11 @@ export function AdminConsole() {
               onChange={(e) => setPasswordInput(e.target.value)}
               placeholder="รหัสผ่านแอดมิน"
               required
-              className="w-full min-h-[48px] px-3.5 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-sm focus:outline-none focus:border-indigo-500"
+              className="w-full min-h-[48px] px-3.5 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm focus:outline-none focus:border-indigo-500"
             />
-            {loginError && <p className="text-xs font-semibold text-rose-600 dark:text-rose-400">{loginError}</p>}
+            {loginError && (
+              <p className="text-xs font-semibold text-rose-600 dark:text-rose-400">{loginError}</p>
+            )}
             <button
               type="submit"
               disabled={loggingIn}
@@ -371,8 +390,18 @@ export function AdminConsole() {
     showToast('ลบคีย์แล้ว');
   };
 
+  const navItems: Array<{ id: AdminTab; label: string; shortLabel: string; icon: typeof Shield }> = [
+    { id: 'catalog', label: 'คลังหนังสือกลาง', shortLabel: 'หนังสือ', icon: BookMarked },
+    { id: 'keys', label: 'Access Keys', shortLabel: 'คีย์', icon: KeyRound },
+    { id: 'flags', label: 'Feature Flags', shortLabel: 'Flags', icon: Flag },
+    { id: 'settings', label: 'ตั้งค่าเว็บไซต์', shortLabel: 'ตั้งค่า', icon: Palette },
+    { id: 'security', label: 'ความปลอดภัย & Log', shortLabel: 'Log', icon: Lock },
+  ];
+
+  const currentTabTitle = navItems.find((n) => n.id === tab)?.label || 'Admin';
+
   return (
-    <div className="min-h-dvh pb-16">
+    <div className="min-h-dvh flex flex-col md:flex-row">
       {toast && (
         <div
           role="status"
@@ -382,720 +411,784 @@ export function AdminConsole() {
         </div>
       )}
 
-      <header className="sticky top-0 z-30 pt-safe bg-white dark:bg-[#161920] border-b border-[#E5E5E0] dark:border-[#262B36]">
-        <div className="max-w-6xl mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <Link
-              href="/"
-              aria-label="กลับหน้าหลัก"
-              className="w-10 h-10 rounded-lg border border-[#E5E5E0] dark:border-[#262B36] flex items-center justify-center hover:bg-slate-100 dark:hover:bg-[#1D212B] shrink-0"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </Link>
-            <div className="min-w-0">
-              <h1 className="text-sm sm:text-base font-bold truncate">AnswerCheck Admin</h1>
-              <p className="text-[11px] text-slate-500 truncate">
-                Access Keys • Flagship • ตั้งค่า • Log
-              </p>
-            </div>
+      {/* Tablet / Desktop Fixed Left Sidebar (matches Student AppShell!) */}
+      <aside className="hidden md:flex md:flex-col md:w-[76px] lg:w-60 shrink-0 sticky top-0 h-dvh bg-white dark:bg-[#161920] border-r border-[#E5E5E0] dark:border-[#262B36]">
+        <div className="h-14 px-3 lg:px-4 flex items-center justify-center lg:justify-start gap-2.5 border-b border-[#E5E5E0] dark:border-[#262B36]">
+          <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
+            <Shield className="w-4 h-4" />
           </div>
+          <span className="hidden lg:inline font-bold text-sm truncate">AnswerCheck Admin</span>
+        </div>
 
+        <nav className="flex-1 p-2.5 lg:p-3 space-y-1">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                title={item.label}
+                className={`w-full min-h-[44px] px-2.5 lg:px-3 rounded-lg flex items-center justify-center lg:justify-start gap-2.5 text-sm font-semibold transition-colors ${
+                  active
+                    ? 'bg-[#F3F3F0] dark:bg-[#1D212B] text-[#18181B] dark:text-white'
+                    : 'text-slate-600 dark:text-slate-400 hover:bg-[#F8F8F7] dark:hover:bg-[#1D212B]/60'
+                }`}
+              >
+                <Icon className="w-4 h-4 shrink-0" />
+                <span className="hidden lg:inline truncate">{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="p-2.5 lg:p-3 border-t border-[#E5E5E0] dark:border-[#262B36] space-y-1">
+          <Link
+            href="/"
+            className="w-full min-h-[40px] px-2.5 lg:px-3 rounded-lg flex items-center justify-center lg:justify-start gap-2 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-[#F8F8F7] dark:hover:bg-[#1D212B]"
+          >
+            <ArrowLeft className="w-4 h-4 shrink-0" />
+            <span className="hidden lg:inline">กลับหน้าผู้ใช้งาน</span>
+          </Link>
           <button
             type="button"
             onClick={handleLogout}
-            className="min-h-[40px] inline-flex items-center gap-1.5 px-3 rounded-lg bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-semibold"
+            className="w-full min-h-[40px] px-2.5 lg:px-3 rounded-lg flex items-center justify-center lg:justify-start gap-2 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10"
           >
-            <LogOut className="w-4 h-4" />
-            <span className="hidden sm:inline">ออกจากระบบ</span>
+            <LogOut className="w-4 h-4 shrink-0" />
+            <span className="hidden lg:inline">ออกจากระบบ</span>
           </button>
         </div>
-      </header>
+      </aside>
 
-      <main className="max-w-6xl mx-auto px-3 sm:px-5 pt-5 space-y-5">
-        {/* Responsive 4-Tab Bar */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          {(
-            [
-              ['keys', 'Access Keys', KeyRound],
-              ['flags', 'Feature Flags', Flag],
-              ['settings', 'ตั้งค่าเว็บ', Palette],
-              ['security', 'ความปลอดภัย', Lock],
-            ] as const
-          ).map(([id, text, Icon]) => (
+      {/* Main Content */}
+      <div className="flex-1 min-w-0 flex flex-col pb-24 md:pb-12">
+        <header className="sticky top-0 z-20 pt-safe bg-white dark:bg-[#161920] border-b border-[#E5E5E0] dark:border-[#262B36]">
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <Link
+                href="/"
+                aria-label="กลับหน้าผู้ใช้งาน"
+                className="md:hidden w-9 h-9 rounded-lg border border-[#E5E5E0] dark:border-[#262B36] flex items-center justify-center shrink-0"
+              >
+                <ArrowLeft className="w-4 h-4" />
+              </Link>
+              <h1 className="text-base sm:text-lg font-bold truncate">{currentTabTitle}</h1>
+            </div>
             <button
-              key={id}
               type="button"
-              onClick={() => setTab(id)}
-              className={`min-h-[44px] flex items-center justify-center gap-2 px-3 rounded-lg border text-xs sm:text-sm font-semibold transition-colors ${
-                tab === id
-                  ? 'bg-indigo-600 text-white border-indigo-600'
-                  : 'bg-white dark:bg-[#161920] border-[#E5E5E0] dark:border-[#262B36] text-slate-600 dark:text-slate-300'
-              }`}
+              onClick={handleLogout}
+              className="md:hidden min-h-[38px] inline-flex items-center gap-1.5 px-3 rounded-lg bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-semibold"
             >
-              <Icon className="w-4 h-4" />
-              <span>{text}</span>
+              <LogOut className="w-4 h-4" />
+              <span>ออก</span>
             </button>
-          ))}
-        </div>
+          </div>
+        </header>
 
-        {/* TAB 1: HYBRID ACCESS KEYS */}
-        {tab === 'keys' && (
-          <div className="space-y-5">
-            <form
-              onSubmit={handleCreateKeys}
-              className="bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] rounded-xl p-4 sm:p-5 space-y-4"
-            >
-              <h2 className="text-sm font-bold flex items-center gap-2">
-                <Plus className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                <span>สร้าง Access Key ใหม่</span>
-              </h2>
+        <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 pt-5 space-y-5">
+          {tab === 'catalog' && (
+            <CatalogManagerTab
+              books={catalogBooks}
+              onRefresh={loadAllAdminData}
+              showToast={showToast}
+            />
+          )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                    รูปแบบอุปกรณ์
-                  </label>
-                  <select
-                    value={mode}
-                    onChange={(e) => setMode(e.target.value as AccessKeyMode)}
-                    className="w-full min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-sm font-medium"
-                  >
-                    <option value="single">เครื่องต่อเครื่อง (1 เครื่อง)</option>
-                    <option value="multi">หลายเครื่อง (กำหนดจำนวน)</option>
-                    <option value="unlimited">ไม่จำกัดเครื่อง</option>
-                  </select>
-                </div>
+          {tab === 'keys' && (
+            <div className="space-y-5">
+              <form
+                onSubmit={handleCreateKeys}
+                className="bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] rounded-xl p-4 sm:p-5 space-y-4"
+              >
+                <h2 className="text-sm font-bold flex items-center gap-2">
+                  <Plus className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                  <span>สร้าง Access Key ใหม่</span>
+                </h2>
 
-                {mode === 'multi' && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                   <div>
                     <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                      จำนวนเครื่องสูงสุด
+                      รูปแบบอุปกรณ์
+                    </label>
+                    <select
+                      value={mode}
+                      onChange={(e) => setMode(e.target.value as AccessKeyMode)}
+                      className="w-full min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm font-medium"
+                    >
+                      <option value="single">เครื่องต่อเครื่อง (1 เครื่อง)</option>
+                      <option value="multi">หลายเครื่อง (กำหนดจำนวน)</option>
+                      <option value="unlimited">ไม่จำกัดเครื่อง</option>
+                    </select>
+                  </div>
+
+                  {mode === 'multi' && (
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                        จำนวนเครื่องสูงสุด
+                      </label>
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min={2}
+                        max={100}
+                        value={maxDevices}
+                        onChange={(e) => setMaxDevices(Number(e.target.value))}
+                        className="w-full min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm font-bold tabular-nums"
+                      />
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                      วันหมดอายุ
+                    </label>
+                    <select
+                      value={expiryMode}
+                      onChange={(e) => setExpiryMode(e.target.value as AccessKeyExpiryMode)}
+                      className="w-full min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm font-medium"
+                    >
+                      <option value="from_activation">นับจากวันเปิดใช้ครั้งแรก</option>
+                      <option value="fixed_date">กำหนดวันหมดอายุตายตัว</option>
+                      <option value="lifetime">ถาวร</option>
+                    </select>
+                  </div>
+
+                  {expiryMode === 'from_activation' && (
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                        ระยะเวลา (วัน)
+                      </label>
+                      <div className="flex gap-1.5">
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min={1}
+                          max={3650}
+                          value={durationDays}
+                          onChange={(e) => setDurationDays(Number(e.target.value))}
+                          className="w-20 min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm font-bold tabular-nums"
+                        />
+                        {[
+                          [7, '7 วัน'],
+                          [30, '30 วัน'],
+                          [365, '1 ปี'],
+                        ].map(([d, lbl]) => (
+                          <button
+                            key={String(d)}
+                            type="button"
+                            onClick={() => setDurationDays(Number(d))}
+                            className="min-h-[44px] px-2.5 rounded-lg border border-[#E5E5E0] dark:border-[#262B36] bg-[#F8F8F7] dark:bg-[#0F1115] text-xs font-semibold"
+                          >
+                            {lbl}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {expiryMode === 'fixed_date' && (
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                        วันที่หมดอายุ
+                      </label>
+                      <input
+                        type="date"
+                        value={fixedDate}
+                        onChange={(e) => setFixedDate(e.target.value)}
+                        required
+                        className="w-full min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm"
+                      />
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                      ระดับสิทธิ์
+                    </label>
+                    <select
+                      value={tier}
+                      onChange={(e) => setTier(e.target.value as AccessKeyTier)}
+                      className="w-full min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm font-medium"
+                    >
+                      <option value="standard">Standard</option>
+                      <option value="pro">Pro</option>
+                      <option value="beta">Beta</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                      ป้ายกำกับ / ชื่อผู้รับ
                     </label>
                     <input
-                      type="number"
-                      inputMode="numeric"
-                      min={2}
-                      max={100}
-                      value={maxDevices}
-                      onChange={(e) => setMaxDevices(Number(e.target.value))}
-                      className="w-full min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-sm font-bold tabular-nums"
+                      type="text"
+                      value={label}
+                      onChange={(e) => setLabel(e.target.value)}
+                      placeholder="เช่น รุ่น 1, น้องเอ"
+                      className="w-full min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm"
                     />
                   </div>
-                )}
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                    วันหมดอายุ
-                  </label>
-                  <select
-                    value={expiryMode}
-                    onChange={(e) => setExpiryMode(e.target.value as AccessKeyExpiryMode)}
-                    className="w-full min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-sm font-medium"
-                  >
-                    <option value="from_activation">นับจากวันเปิดใช้ครั้งแรก</option>
-                    <option value="fixed_date">กำหนดวันหมดอายุตายตัว</option>
-                    <option value="lifetime">ถาวร</option>
-                  </select>
-                </div>
-
-                {expiryMode === 'from_activation' && (
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                      ระยะเวลา (วัน)
-                    </label>
-                    <div className="flex gap-1.5">
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                        Prefix
+                      </label>
+                      <input
+                        type="text"
+                        value={prefix}
+                        onChange={(e) => setPrefix(e.target.value.toUpperCase())}
+                        maxLength={6}
+                        className="w-full min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm font-mono font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                        จำนวน
+                      </label>
                       <input
                         type="number"
                         inputMode="numeric"
                         min={1}
-                        max={3650}
-                        value={durationDays}
-                        onChange={(e) => setDurationDays(Number(e.target.value))}
-                        className="w-20 min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-sm font-bold tabular-nums"
+                        max={50}
+                        value={batchCount}
+                        onChange={(e) => setBatchCount(Number(e.target.value))}
+                        className="w-full min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm font-bold tabular-nums"
                       />
-                      {[
-                        [7, '7 วัน'],
-                        [30, '30 วัน'],
-                        [365, '1 ปี'],
-                      ].map(([d, lbl]) => (
-                        <button
-                          key={String(d)}
-                          type="button"
-                          onClick={() => setDurationDays(Number(d))}
-                          className="min-h-[44px] px-2.5 rounded-lg border border-[#E5E5E0] dark:border-[#262B36] bg-[#F8F8F7] dark:bg-[#0F1115] text-xs font-semibold"
-                        >
-                          {lbl}
-                        </button>
-                      ))}
                     </div>
                   </div>
-                )}
-
-                {expiryMode === 'fixed_date' && (
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                      วันที่หมดอายุ
-                    </label>
-                    <input
-                      type="date"
-                      value={fixedDate}
-                      onChange={(e) => setFixedDate(e.target.value)}
-                      required
-                      className="w-full min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-sm"
-                    />
-                  </div>
-                )}
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                    ระดับสิทธิ์
-                  </label>
-                  <select
-                    value={tier}
-                    onChange={(e) => setTier(e.target.value as AccessKeyTier)}
-                    className="w-full min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-sm font-medium"
-                  >
-                    <option value="standard">Standard</option>
-                    <option value="pro">Pro</option>
-                    <option value="beta">Beta</option>
-                  </select>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                    ป้ายกำกับ / ชื่อผู้รับ
-                  </label>
-                  <input
-                    type="text"
-                    value={label}
-                    onChange={(e) => setLabel(e.target.value)}
-                    placeholder="เช่น รุ่น 1, น้องเอ"
-                    className="w-full min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-sm"
-                  />
-                </div>
+                <button
+                  type="submit"
+                  className="w-full sm:w-auto min-h-[46px] inline-flex items-center justify-center gap-2 px-5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold"
+                >
+                  <KeyRound className="w-4 h-4" />
+                  <span>สร้างรหัส</span>
+                </button>
+              </form>
 
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                      Prefix
-                    </label>
-                    <input
-                      type="text"
-                      value={prefix}
-                      onChange={(e) => setPrefix(e.target.value.toUpperCase())}
-                      maxLength={6}
-                      className="w-full min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-sm font-mono font-bold"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                      จำนวน
-                    </label>
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      min={1}
-                      max={50}
-                      value={batchCount}
-                      onChange={(e) => setBatchCount(Number(e.target.value))}
-                      className="w-full min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-sm font-bold tabular-nums"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                className="w-full sm:w-auto min-h-[46px] inline-flex items-center justify-center gap-2 px-5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold"
-              >
-                <KeyRound className="w-4 h-4" />
-                <span>สร้างรหัส</span>
-              </button>
-            </form>
-
-            {newlyCreated.length > 0 && (
-              <div className="bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 rounded-xl p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-xs sm:text-sm font-bold text-emerald-800 dark:text-emerald-300 tabular-nums">
-                    รหัสที่สร้างใหม่ ({newlyCreated.length} รหัส) — คัดลอกเก็บไว้ตอนนี้
-                  </h3>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        navigator.clipboard.writeText(newlyCreated.map((c) => c.plainCode).join('\n'));
-                        showToast('คัดลอกทั้งหมดแล้ว');
-                      }}
-                      className="min-h-[38px] inline-flex items-center gap-1.5 px-3 rounded-lg bg-emerald-600 text-white text-xs font-semibold"
-                    >
-                      <Copy className="w-3.5 h-3.5" />
-                      <span>คัดลอกทั้งหมด</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleExportCsv}
-                      className="min-h-[38px] inline-flex items-center gap-1.5 px-3 rounded-lg border border-emerald-300 dark:border-emerald-500/40 text-emerald-800 dark:text-emerald-300 text-xs font-semibold"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>CSV</span>
-                    </button>
-                  </div>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                  {newlyCreated.map(({ plainCode, record }) => (
-                    <div
-                      key={record.id}
-                      className="flex items-center justify-between px-3 py-2.5 rounded-lg bg-white dark:bg-[#0F1115] border border-emerald-200 dark:border-emerald-500/25 font-mono text-xs font-bold"
-                    >
-                      <span>{plainCode}</span>
+              {newlyCreated.length > 0 && (
+                <div className="bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 rounded-xl p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-xs sm:text-sm font-bold text-emerald-800 dark:text-emerald-300 tabular-nums">
+                      รหัสที่สร้างใหม่ ({newlyCreated.length} รหัส) — คัดลอกเก็บไว้ตอนนี้
+                    </h3>
+                    <div className="flex gap-2">
                       <button
                         type="button"
                         onClick={() => {
-                          navigator.clipboard.writeText(plainCode);
-                          showToast(`คัดลอก ${plainCode}`);
+                          navigator.clipboard.writeText(
+                            newlyCreated.map((c) => c.plainCode).join('\n')
+                          );
+                          showToast('คัดลอกทั้งหมดแล้ว');
                         }}
-                        className="text-emerald-600 dark:text-emerald-400 font-sans font-semibold"
+                        className="min-h-[38px] inline-flex items-center gap-1.5 px-3 rounded-lg bg-emerald-600 text-white text-xs font-semibold"
                       >
-                        คัดลอก
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Existing Keys — Mobile Cards + Tablet/Desktop Table */}
-            <div className="bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] rounded-xl p-4 sm:p-5 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                <h2 className="text-sm font-bold tabular-nums">รายการคีย์ทั้งหมด ({keys.length})</h2>
-                <input
-                  type="text"
-                  value={keySearch}
-                  onChange={(e) => setKeySearch(e.target.value)}
-                  placeholder="ค้นหาคีย์ / ชื่อ / โหมด..."
-                  className="min-h-[40px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-xs w-full sm:w-64"
-                />
-              </div>
-
-              {/* Mobile Card List */}
-              <div className="md:hidden space-y-2.5">
-                {filteredKeys.map((k) => (
-                  <div
-                    key={k.id}
-                    className="p-3.5 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] space-y-2.5"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="font-mono text-sm font-bold">{k.code_preview}</div>
-                        <div className="text-xs text-slate-500">
-                          {k.label || '—'} • <span className="uppercase">{k.tier}</span>
-                        </div>
-                      </div>
-                      <span
-                        className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
-                          k.status === 'active'
-                            ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                            : 'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300'
-                        }`}
-                      >
-                        {k.status === 'active' ? 'ใช้งานได้' : 'ถูกระงับ'}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400 tabular-nums">
-                      <span className="inline-flex items-center gap-1">
-                        <Smartphone className="w-3.5 h-3.5" />
-                        {k.active_devices ?? 0}/{k.mode === 'unlimited' ? '∞' : k.max_devices} ({k.mode})
-                      </span>
-                      <span>
-                        {k.expiry_mode === 'lifetime'
-                          ? 'ถาวร'
-                          : k.expires_at
-                            ? new Date(k.expires_at).toLocaleDateString('th-TH')
-                            : `${k.duration_days} วัน`}
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-3 gap-1.5 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => handleResetDevices(k.id)}
-                        className="min-h-[38px] inline-flex items-center justify-center gap-1 rounded-lg bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] text-xs font-semibold"
-                      >
-                        <RotateCcw className="w-3.5 h-3.5" />
-                        <span>รีเซ็ต</span>
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>คัดลอกทั้งหมด</span>
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleToggleKeyStatus(k)}
-                        className="min-h-[38px] inline-flex items-center justify-center gap-1 rounded-lg bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] text-xs font-semibold"
+                        onClick={handleExportCsv}
+                        className="min-h-[38px] inline-flex items-center gap-1.5 px-3 rounded-lg border border-emerald-300 dark:border-emerald-500/40 text-emerald-800 dark:text-emerald-300 text-xs font-semibold"
                       >
-                        {k.status === 'active' ? <Ban className="w-3.5 h-3.5 text-amber-600" /> : <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />}
-                        <span>{k.status === 'active' ? 'ระงับ' : 'เปิดใช้'}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteKey(k.id)}
-                        className="min-h-[38px] inline-flex items-center justify-center gap-1 rounded-lg bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] text-rose-600 text-xs font-semibold"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        <span>ลบ</span>
+                        <Download className="w-3.5 h-3.5" />
+                        <span>CSV</span>
                       </button>
                     </div>
                   </div>
-                ))}
-              </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                    {newlyCreated.map(({ plainCode, record }) => (
+                      <div
+                        key={record.id}
+                        className="flex items-center justify-between px-3 py-2.5 rounded-lg bg-white dark:bg-[#0F1115] border border-emerald-200 dark:border-emerald-500/25 font-mono text-xs font-bold"
+                      >
+                        <span>{plainCode}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard.writeText(plainCode);
+                            showToast(`คัดลอก ${plainCode}`);
+                          }}
+                          className="text-emerald-600 dark:text-emerald-400 font-sans font-semibold"
+                        >
+                          คัดลอก
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
-              {/* Tablet/Desktop Table */}
-              <div className="hidden md:block overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-[#E5E5E0] dark:border-[#262B36] text-slate-500">
-                      <th className="py-2.5 pr-3">คีย์ / ป้ายกำกับ</th>
-                      <th className="py-2.5 px-3">เครื่อง</th>
-                      <th className="py-2.5 px-3">อายุการใช้งาน</th>
-                      <th className="py-2.5 px-3">สถานะ</th>
-                      <th className="py-2.5 pl-3 text-right">จัดการ</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E5E5E0] dark:divide-[#262B36]">
-                    {filteredKeys.map((k) => (
-                      <tr key={k.id}>
-                        <td className="py-3 pr-3">
-                          <div className="font-mono font-bold">{k.code_preview}</div>
-                          <div className="text-[11px] text-slate-500">
+              <div className="bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] rounded-xl p-4 sm:p-5 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <h2 className="text-sm font-bold tabular-nums">รายการคีย์ทั้งหมด ({keys.length})</h2>
+                  <input
+                    type="text"
+                    value={keySearch}
+                    onChange={(e) => setKeySearch(e.target.value)}
+                    placeholder="ค้นหาคีย์ / ชื่อ / โหมด..."
+                    className="min-h-[42px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-xs w-full sm:w-64"
+                  />
+                </div>
+
+                {/* Mobile Card List */}
+                <div className="md:hidden space-y-2.5">
+                  {filteredKeys.map((k) => (
+                    <div
+                      key={k.id}
+                      className="p-3.5 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] space-y-2.5"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="font-mono text-sm font-bold">{k.code_preview}</div>
+                          <div className="text-xs text-slate-500">
                             {k.label || '—'} • <span className="uppercase">{k.tier}</span>
                           </div>
-                        </td>
-                        <td className="py-3 px-3 tabular-nums">
-                          <div className="inline-flex items-center gap-1 font-semibold">
-                            <Smartphone className="w-3.5 h-3.5 text-slate-400" />
-                            <span>
-                              {k.active_devices ?? 0} / {k.mode === 'unlimited' ? '∞' : k.max_devices}
-                            </span>
-                          </div>
-                          <div className="text-[11px] text-slate-500">{k.mode}</div>
-                        </td>
-                        <td className="py-3 px-3 tabular-nums">
+                        </div>
+                        <span
+                          className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
+                            k.status === 'active'
+                              ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                              : 'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                          }`}
+                        >
+                          {k.status === 'active' ? 'ใช้งานได้' : 'ถูกระงับ'}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400 tabular-nums">
+                        <span className="inline-flex items-center gap-1">
+                          <Smartphone className="w-3.5 h-3.5" />
+                          {k.active_devices ?? 0}/{k.mode === 'unlimited' ? '∞' : k.max_devices} ({k.mode})
+                        </span>
+                        <span>
                           {k.expiry_mode === 'lifetime'
                             ? 'ถาวร'
                             : k.expires_at
                               ? new Date(k.expires_at).toLocaleDateString('th-TH')
-                              : `${k.duration_days} วัน (รอเปิดใช้)`}
-                        </td>
-                        <td className="py-3 px-3">
-                          <span
-                            className={`px-2 py-0.5 rounded font-semibold text-[11px] ${
-                              k.status === 'active'
-                                ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                                : 'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300'
-                            }`}
-                          >
-                            {k.status === 'active' ? 'ใช้งานได้' : 'ถูกระงับ'}
-                          </span>
-                        </td>
-                        <td className="py-3 pl-3 text-right space-x-1.5 whitespace-nowrap">
-                          <button
-                            type="button"
-                            title="รีเซ็ตเครื่อง"
-                            onClick={() => handleResetDevices(k.id)}
-                            className="p-2 rounded-lg border border-[#E5E5E0] dark:border-[#262B36] hover:bg-slate-100 dark:hover:bg-[#1D212B]"
-                          >
-                            <RotateCcw className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            title={k.status === 'active' ? 'ระงับคีย์' : 'เปิดใช้คีย์'}
-                            onClick={() => handleToggleKeyStatus(k)}
-                            className="p-2 rounded-lg border border-[#E5E5E0] dark:border-[#262B36] hover:bg-slate-100 dark:hover:bg-[#1D212B]"
-                          >
-                            {k.status === 'active' ? (
-                              <Ban className="w-3.5 h-3.5 text-amber-600" />
-                            ) : (
-                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                            )}
-                          </button>
-                          <button
-                            type="button"
-                            title="ลบคีย์"
-                            onClick={() => handleDeleteKey(k.id)}
-                            className="p-2 rounded-lg border border-[#E5E5E0] dark:border-[#262B36] hover:bg-rose-50 dark:hover:bg-rose-500/10 text-rose-600"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 2: FEATURE FLAGS */}
-        {tab === 'flags' && (
-          <div className="bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] rounded-xl p-4 sm:p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-bold">Feature Flags (Cloudflare Flagship)</h2>
-              <span
-                className={`px-2.5 py-1 rounded text-xs font-semibold ${
-                  flagshipConnected
-                    ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                    : 'bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
-                }`}
-              >
-                {flagshipConnected ? 'Flagship Connected' : 'Local / D1 Override'}
-              </span>
-            </div>
-
-            <div className="divide-y divide-[#E5E5E0] dark:divide-[#262B36]">
-              {(Object.keys(FLAG_LABELS) as FeatureFlagKey[]).map((key) => {
-                const detail = flagDetails.find((d) => d.key === key);
-                const enabled = flags[key];
-                return (
-                  <div key={key} className="py-3.5 flex items-center justify-between gap-4">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-sm font-semibold">{FLAG_LABELS[key].title}</span>
-                        {detail && (
-                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-slate-500">
-                            {detail.source}
-                          </span>
-                        )}
+                              : `${k.duration_days} วัน`}
+                        </span>
                       </div>
-                      <p className="text-xs text-slate-500 mt-0.5">{FLAG_LABELS[key].desc}</p>
+
+                      <div className="grid grid-cols-3 gap-1.5 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => handleResetDevices(k.id)}
+                          className="min-h-[38px] inline-flex items-center justify-center gap-1 rounded-lg bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] text-xs font-semibold"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          <span>รีเซ็ต</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleKeyStatus(k)}
+                          className="min-h-[38px] inline-flex items-center justify-center gap-1 rounded-lg bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] text-xs font-semibold"
+                        >
+                          {k.status === 'active' ? (
+                            <Ban className="w-3.5 h-3.5 text-amber-600" />
+                          ) : (
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                          )}
+                          <span>{k.status === 'active' ? 'ระงับ' : 'เปิดใช้'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteKey(k.id)}
+                          className="min-h-[38px] inline-flex items-center justify-center gap-1 rounded-lg bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] text-rose-600 text-xs font-semibold"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>ลบ</span>
+                        </button>
+                      </div>
                     </div>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={enabled}
-                      onClick={() => handleToggleFlag(key, !enabled)}
-                      className={`w-12 h-7 rounded-full transition-colors p-1 shrink-0 ${
-                        enabled ? 'bg-indigo-600' : 'bg-slate-300 dark:bg-slate-700'
-                      }`}
-                    >
-                      <span
-                        className={`block w-5 h-5 rounded-full bg-white transition-transform ${
-                          enabled ? 'translate-x-5' : 'translate-x-0'
+                  ))}
+                </div>
+
+                {/* Tablet / Desktop Table */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-[#E5E5E0] dark:border-[#262B36] text-slate-500">
+                        <th className="py-2.5 pr-3">คีย์ / ป้ายกำกับ</th>
+                        <th className="py-2.5 px-3">เครื่อง</th>
+                        <th className="py-2.5 px-3">อายุการใช้งาน</th>
+                        <th className="py-2.5 px-3">สถานะ</th>
+                        <th className="py-2.5 pl-3 text-right">จัดการ</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E5E5E0] dark:divide-[#262B36]">
+                      {filteredKeys.map((k) => (
+                        <tr key={k.id}>
+                          <td className="py-3 pr-3">
+                            <div className="font-mono font-bold">{k.code_preview}</div>
+                            <div className="text-[11px] text-slate-500">
+                              {k.label || '—'} • <span className="uppercase">{k.tier}</span>
+                            </div>
+                          </td>
+                          <td className="py-3 px-3 tabular-nums">
+                            <div className="inline-flex items-center gap-1 font-semibold">
+                              <Smartphone className="w-3.5 h-3.5 text-slate-400" />
+                              <span>
+                                {k.active_devices ?? 0} /{' '}
+                                {k.mode === 'unlimited' ? '∞' : k.max_devices}
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-slate-500">{k.mode}</div>
+                          </td>
+                          <td className="py-3 px-3 tabular-nums">
+                            {k.expiry_mode === 'lifetime'
+                              ? 'ถาวร'
+                              : k.expires_at
+                                ? new Date(k.expires_at).toLocaleDateString('th-TH')
+                                : `${k.duration_days} วัน (รอเปิดใช้)`}
+                          </td>
+                          <td className="py-3 px-3">
+                            <span
+                              className={`px-2 py-0.5 rounded font-semibold text-[11px] ${
+                                k.status === 'active'
+                                  ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                  : 'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                              }`}
+                            >
+                              {k.status === 'active' ? 'ใช้งานได้' : 'ถูกระงับ'}
+                            </span>
+                          </td>
+                          <td className="py-3 pl-3 text-right space-x-1.5 whitespace-nowrap">
+                            <button
+                              type="button"
+                              title="รีเซ็ตเครื่อง"
+                              onClick={() => handleResetDevices(k.id)}
+                              className="p-2 rounded-lg border border-[#E5E5E0] dark:border-[#262B36] hover:bg-slate-100 dark:hover:bg-[#1D212B]"
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              title={k.status === 'active' ? 'ระงับคีย์' : 'เปิดใช้คีย์'}
+                              onClick={() => handleToggleKeyStatus(k)}
+                              className="p-2 rounded-lg border border-[#E5E5E0] dark:border-[#262B36] hover:bg-slate-100 dark:hover:bg-[#1D212B]"
+                            >
+                              {k.status === 'active' ? (
+                                <Ban className="w-3.5 h-3.5 text-amber-600" />
+                              ) : (
+                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              title="ลบคีย์"
+                              onClick={() => handleDeleteKey(k.id)}
+                              className="p-2 rounded-lg border border-[#E5E5E0] dark:border-[#262B36] hover:bg-rose-50 dark:hover:bg-rose-500/10 text-rose-600"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {tab === 'flags' && (
+            <div className="bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] rounded-xl p-4 sm:p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-bold">Feature Flags (Cloudflare Flagship)</h2>
+                <span
+                  className={`px-2.5 py-1 rounded text-xs font-semibold ${
+                    flagshipConnected
+                      ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                      : 'bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
+                  }`}
+                >
+                  {flagshipConnected ? 'Flagship Connected' : 'Local / D1 Override'}
+                </span>
+              </div>
+
+              <div className="divide-y divide-[#E5E5E0] dark:divide-[#262B36]">
+                {(Object.keys(FLAG_LABELS) as FeatureFlagKey[]).map((key) => {
+                  const detail = flagDetails.find((d) => d.key === key);
+                  const enabled = flags[key];
+                  return (
+                    <div key={key} className="py-3.5 flex items-center justify-between gap-4">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-sm font-semibold">{FLAG_LABELS[key].title}</span>
+                          {detail && (
+                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-slate-500">
+                              {detail.source}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-slate-500 mt-0.5">{FLAG_LABELS[key].desc}</p>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={enabled}
+                        onClick={() => handleToggleFlag(key, !enabled)}
+                        className={`w-12 h-7 rounded-full transition-colors p-1 shrink-0 ${
+                          enabled ? 'bg-indigo-600' : 'bg-slate-300 dark:bg-slate-700'
                         }`}
-                      />
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* TAB 3: SITE & BRANDING */}
-        {tab === 'settings' && (
-          <form
-            onSubmit={handleSaveSettings}
-            className="bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] rounded-xl p-4 sm:p-5 space-y-4"
-          >
-            <h2 className="text-sm font-bold">ตั้งค่าหน้าเว็บและประกาศ</h2>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div>
-                <label className="block text-xs font-semibold mb-1">ชื่อแอป</label>
-                <input
-                  type="text"
-                  value={siteSettings.appName}
-                  onChange={(e) => setSiteSettings({ ...siteSettings, appName: e.target.value })}
-                  className="w-full min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold mb-1">คำอธิบายสั้น</label>
-                <input
-                  type="text"
-                  value={siteSettings.appTagline}
-                  onChange={(e) => setSiteSettings({ ...siteSettings, appTagline: e.target.value })}
-                  className="w-full min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold mb-1">หัวข้อหน้ากรอกรหัส</label>
-                <input
-                  type="text"
-                  value={siteSettings.lockScreenTitle}
-                  onChange={(e) =>
-                    setSiteSettings({ ...siteSettings, lockScreenTitle: e.target.value })
-                  }
-                  className="w-full min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold mb-1">คำอธิบายหน้ากรอกรหัส</label>
-                <input
-                  type="text"
-                  value={siteSettings.lockScreenSubtitle}
-                  onChange={(e) =>
-                    setSiteSettings({ ...siteSettings, lockScreenSubtitle: e.target.value })
-                  }
-                  className="w-full min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold mb-1">ข้อความติดต่อขอรหัส</label>
-                <input
-                  type="text"
-                  value={siteSettings.contactLabel}
-                  onChange={(e) =>
-                    setSiteSettings({ ...siteSettings, contactLabel: e.target.value })
-                  }
-                  className="w-full min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold mb-1">ลิงก์ติดต่อ</label>
-                <input
-                  type="url"
-                  value={siteSettings.contactUrl}
-                  onChange={(e) => setSiteSettings({ ...siteSettings, contactUrl: e.target.value })}
-                  placeholder="https://line.me/..."
-                  className="w-full min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-sm"
-                />
+                      >
+                        <span
+                          className={`block w-5 h-5 rounded-full bg-white transition-transform ${
+                            enabled ? 'translate-x-5' : 'translate-x-0'
+                          }`}
+                        />
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             </div>
+          )}
 
-            <div className="pt-3 border-t border-[#E5E5E0] dark:border-[#262B36] space-y-3">
-              <label className="flex items-center gap-2 text-sm font-semibold min-h-[36px]">
-                <input
-                  type="checkbox"
-                  checked={siteSettings.announcementEnabled}
-                  onChange={(e) =>
-                    setSiteSettings({ ...siteSettings, announcementEnabled: e.target.checked })
-                  }
-                  className="w-4 h-4 accent-indigo-600"
-                />
-                <span>แสดงแถบประกาศด้านบน</span>
-              </label>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <input
-                  type="text"
-                  value={siteSettings.announcementText}
-                  onChange={(e) =>
-                    setSiteSettings({ ...siteSettings, announcementText: e.target.value })
-                  }
-                  placeholder="ข้อความประกาศ..."
-                  className="sm:col-span-2 min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-sm"
-                />
-                <select
-                  value={siteSettings.announcementTone}
-                  onChange={(e) =>
-                    setSiteSettings({
-                      ...siteSettings,
-                      announcementTone: e.target.value as 'info' | 'success' | 'warning',
-                    })
-                  }
-                  className="min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-sm"
-                >
-                  <option value="info">ข้อมูล</option>
-                  <option value="success">ข่าวดี</option>
-                  <option value="warning">แจ้งเตือน</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <label className="text-xs font-semibold">ธีมสีเริ่มต้น</label>
-                <select
-                  value={siteSettings.defaultAccent}
-                  onChange={(e) =>
-                    setSiteSettings({
-                      ...siteSettings,
-                      defaultAccent: e.target.value as AccentThemeKey,
-                    })
-                  }
-                  className="min-h-[40px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-xs font-semibold"
-                >
-                  <option value="indigo">คราม</option>
-                  <option value="emerald">มรกต</option>
-                  <option value="sky">ฟ้า</option>
-                  <option value="rose">กุหลาบ</option>
-                  <option value="amber">อำพัน</option>
-                </select>
-              </div>
-
-              <button
-                type="submit"
-                className="min-h-[44px] px-5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold"
-              >
-                บันทึกการตั้งค่า
-              </button>
-            </div>
-          </form>
-        )}
-
-        {/* TAB 4: SECURITY & AUDIT */}
-        {tab === 'security' && (
-          <div className="space-y-5">
+          {tab === 'settings' && (
             <form
-              onSubmit={handleChangePassword}
-              className="bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] rounded-xl p-4 sm:p-5 space-y-3.5 max-w-lg"
+              onSubmit={handleSaveSettings}
+              className="bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] rounded-xl p-4 sm:p-5 space-y-4"
             >
-              <h2 className="text-sm font-bold">เปลี่ยนรหัสผ่านแอดมิน</h2>
-              <input
-                type="password"
-                required
-                value={currentPw}
-                onChange={(e) => setCurrentPw(e.target.value)}
-                placeholder="รหัสผ่านปัจจุบัน"
-                className="w-full min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-sm"
-              />
-              <input
-                type="password"
-                required
-                minLength={6}
-                value={newPw}
-                onChange={(e) => setNewPw(e.target.value)}
-                placeholder="รหัสผ่านใหม่ (อย่างน้อย 6 ตัวอักษร)"
-                className="w-full min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-sm"
-              />
-              {pwMsg && <p className="text-xs font-semibold text-indigo-600 dark:text-indigo-400">{pwMsg}</p>}
-              <button
-                type="submit"
-                className="min-h-[44px] px-5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold"
-              >
-                บันทึกรหัสผ่านใหม่
-              </button>
-            </form>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block text-xs font-semibold mb-1">ชื่อแอป</label>
+                  <input
+                    type="text"
+                    value={siteSettings.appName}
+                    onChange={(e) => setSiteSettings({ ...siteSettings, appName: e.target.value })}
+                    className="w-full min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">คำอธิบายสั้น</label>
+                  <input
+                    type="text"
+                    value={siteSettings.appTagline}
+                    onChange={(e) =>
+                      setSiteSettings({ ...siteSettings, appTagline: e.target.value })
+                    }
+                    className="w-full min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">หัวข้อหน้ากรอกรหัส</label>
+                  <input
+                    type="text"
+                    value={siteSettings.lockScreenTitle}
+                    onChange={(e) =>
+                      setSiteSettings({ ...siteSettings, lockScreenTitle: e.target.value })
+                    }
+                    className="w-full min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">คำอธิบายหน้ากรอกรหัส</label>
+                  <input
+                    type="text"
+                    value={siteSettings.lockScreenSubtitle}
+                    onChange={(e) =>
+                      setSiteSettings({ ...siteSettings, lockScreenSubtitle: e.target.value })
+                    }
+                    className="w-full min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">ข้อความติดต่อขอรหัส</label>
+                  <input
+                    type="text"
+                    value={siteSettings.contactLabel}
+                    onChange={(e) =>
+                      setSiteSettings({ ...siteSettings, contactLabel: e.target.value })
+                    }
+                    className="w-full min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">ลิงก์ติดต่อ</label>
+                  <input
+                    type="url"
+                    value={siteSettings.contactUrl}
+                    onChange={(e) =>
+                      setSiteSettings({ ...siteSettings, contactUrl: e.target.value })
+                    }
+                    placeholder="https://line.me/..."
+                    className="w-full min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm"
+                  />
+                </div>
+              </div>
 
-            <div className="bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] rounded-xl p-4 sm:p-5 space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-bold">ประวัติความปลอดภัย</h2>
+              <div className="pt-3 border-t border-[#E5E5E0] dark:border-[#262B36] space-y-3">
+                <label className="flex items-center gap-2 text-sm font-semibold min-h-[36px]">
+                  <input
+                    type="checkbox"
+                    checked={siteSettings.announcementEnabled}
+                    onChange={(e) =>
+                      setSiteSettings({ ...siteSettings, announcementEnabled: e.target.checked })
+                    }
+                    className="w-4 h-4 accent-indigo-600"
+                  />
+                  <span>แสดงแถบประกาศด้านบน</span>
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <input
+                    type="text"
+                    value={siteSettings.announcementText}
+                    onChange={(e) =>
+                      setSiteSettings({ ...siteSettings, announcementText: e.target.value })
+                    }
+                    placeholder="ข้อความประกาศ..."
+                    className="sm:col-span-2 min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm"
+                  />
+                  <select
+                    value={siteSettings.announcementTone}
+                    onChange={(e) =>
+                      setSiteSettings({
+                        ...siteSettings,
+                        announcementTone: e.target.value as 'info' | 'success' | 'warning',
+                      })
+                    }
+                    className="min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm"
+                  >
+                    <option value="info">ข้อมูล</option>
+                    <option value="success">ข่าวดี</option>
+                    <option value="warning">แจ้งเตือน</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <label className="text-xs font-semibold">ธีมสีเริ่มต้น</label>
+                  <select
+                    value={siteSettings.defaultAccent}
+                    onChange={(e) =>
+                      setSiteSettings({
+                        ...siteSettings,
+                        defaultAccent: e.target.value as AccentThemeKey,
+                      })
+                    }
+                    className="min-h-[40px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-xs font-semibold"
+                  >
+                    <option value="indigo">คราม</option>
+                    <option value="emerald">มรกต</option>
+                    <option value="sky">ฟ้า</option>
+                    <option value="rose">กุหลาบ</option>
+                    <option value="amber">อำพัน</option>
+                  </select>
+                </div>
+
                 <button
-                  type="button"
-                  onClick={loadAllAdminData}
-                  className="min-h-[36px] inline-flex items-center gap-1.5 px-2.5 rounded-lg border border-[#E5E5E0] dark:border-[#262B36] text-xs font-semibold"
+                  type="submit"
+                  className="min-h-[44px] px-5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold"
                 >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  <span>รีเฟรช</span>
+                  บันทึกการตั้งค่า
                 </button>
               </div>
-              <div className="space-y-2">
-                {logs.map((l) => (
-                  <div
-                    key={l.id}
-                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 px-3 py-2.5 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-xs"
+            </form>
+          )}
+
+          {tab === 'security' && (
+            <div className="space-y-5">
+              <form
+                onSubmit={handleChangePassword}
+                className="bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] rounded-xl p-4 sm:p-5 space-y-3.5 max-w-lg"
+              >
+                <h2 className="text-sm font-bold">เปลี่ยนรหัสผ่านแอดมิน</h2>
+                <input
+                  type="password"
+                  required
+                  value={currentPw}
+                  onChange={(e) => setCurrentPw(e.target.value)}
+                  placeholder="รหัสผ่านปัจจุบัน"
+                  className="w-full min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm"
+                />
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={newPw}
+                  onChange={(e) => setNewPw(e.target.value)}
+                  placeholder="รหัสผ่านใหม่ (อย่างน้อย 6 ตัวอักษร)"
+                  className="w-full min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm"
+                />
+                {pwMsg && (
+                  <p className="text-xs font-semibold text-indigo-600 dark:text-indigo-400">{pwMsg}</p>
+                )}
+                <button
+                  type="submit"
+                  className="min-h-[44px] px-5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold"
+                >
+                  บันทึกรหัสผ่านใหม่
+                </button>
+              </form>
+
+              <div className="bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] rounded-xl p-4 sm:p-5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-bold">ประวัติความปลอดภัย</h2>
+                  <button
+                    type="button"
+                    onClick={loadAllAdminData}
+                    className="min-h-[36px] inline-flex items-center gap-1.5 px-2.5 rounded-lg border border-[#E5E5E0] dark:border-[#262B36] text-xs font-semibold"
                   >
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-mono font-semibold">{l.event_type}</span>
-                      <span className="text-slate-500">• {l.actor}</span>
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>รีเฟรช</span>
+                  </button>
+                </div>
+                <div className="space-y-2">
+                  {logs.map((l) => (
+                    <div
+                      key={l.id}
+                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 px-3 py-2.5 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-xs"
+                    >
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-mono font-semibold">{l.event_type}</span>
+                        <span className="text-slate-500">• {l.actor}</span>
+                      </div>
+                      <span className="text-[11px] text-slate-500 tabular-nums">
+                        {new Date(l.created_at).toLocaleString('th-TH')}
+                      </span>
                     </div>
-                    <span className="text-[11px] text-slate-500 tabular-nums">
-                      {new Date(l.created_at).toLocaleString('th-TH')}
-                    </span>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
             </div>
-          </div>
-        )}
-      </main>
+          )}
+        </main>
+      </div>
+
+      {/* Mobile Bottom Navigation Bar for Admin (5 concise tabs) */}
+      <nav
+        aria-label="แถบนำทางผู้ดูแลระบบ"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white dark:bg-[#161920] border-t border-[#E5E5E0] dark:border-[#262B36] px-1 pt-1.5 pb-safe"
+      >
+        <div className="grid grid-cols-5 gap-0.5">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={`min-h-[50px] rounded-lg flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${
+                  active
+                    ? 'text-indigo-600 dark:text-indigo-400 bg-indigo-50/70 dark:bg-indigo-500/10'
+                    : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+                <span>{item.shortLabel}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
     </div>
   );
 }

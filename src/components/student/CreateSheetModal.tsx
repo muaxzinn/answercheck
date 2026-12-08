@@ -1,0 +1,213 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { Plus, X } from 'lucide-react';
+import type { AccentPalette } from '@/components/theme';
+import { CHOICE_PRESETS } from '@/lib/storage/db';
+import type { ChoicePresetKey, Subject } from '@/types/domain';
+
+interface CreateSheetModalProps {
+  open: boolean;
+  onClose: () => void;
+  existingSubjects: Subject[];
+  defaultSubjectName?: string;
+  theme: AccentPalette;
+  onCreate: (input: {
+    subjectName: string;
+    chapterName: string;
+    numQuestions: number;
+    choices: string[];
+  }) => void;
+}
+
+export function CreateSheetModal({
+  open,
+  onClose,
+  existingSubjects,
+  defaultSubjectName = '',
+  theme,
+  onCreate,
+}: CreateSheetModalProps) {
+  const [subjectName, setSubjectName] = useState(defaultSubjectName);
+  const [chapterName, setChapterName] = useState('');
+  const [numQuestions, setNumQuestions] = useState(30);
+  const [choicePreset, setChoicePreset] = useState<ChoicePresetKey>('th4');
+  const [customChoices, setCustomChoices] = useState('ถูก, ผิด');
+
+  useEffect(() => {
+    if (open) {
+      setSubjectName(defaultSubjectName);
+      setChapterName('');
+    }
+  }, [open, defaultSubjectName]);
+
+  if (!open) return null;
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const s = subjectName.trim();
+    const c = chapterName.trim();
+    if (!s || !c) return;
+
+    const choices =
+      choicePreset === 'custom'
+        ? customChoices
+            .split(',')
+            .map((v) => v.trim())
+            .filter(Boolean)
+            .slice(0, 5)
+        : [...CHOICE_PRESETS[choicePreset].choices];
+
+    onCreate({
+      subjectName: s,
+      chapterName: c,
+      numQuestions: Math.max(1, Math.min(100, Number(numQuestions) || 20)),
+      choices: choices.length >= 2 ? choices : ['ก', 'ข', 'ค', 'ง'],
+    });
+    onClose();
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="สร้างกระดาษคำตอบใหม่"
+      className="fixed inset-0 z-50 bg-black/55 flex items-end sm:items-center justify-center sm:p-4"
+    >
+      <div className="bg-white dark:bg-[#161920] border-t sm:border border-[#E5E5E0] dark:border-[#262B36] rounded-t-xl sm:rounded-xl w-full max-w-lg max-h-[92dvh] flex flex-col overflow-hidden">
+        <div className="pt-2.5 pb-1 flex justify-center sm:hidden">
+          <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700" />
+        </div>
+
+        <div className="px-5 py-3.5 border-b border-[#E5E5E0] dark:border-[#262B36] flex items-center justify-between">
+          <h2 className="text-base font-bold">สร้างกระดาษคำตอบใหม่</h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="ปิด"
+            className="w-10 h-10 rounded-lg hover:bg-slate-100 dark:hover:bg-[#1D212B] flex items-center justify-center text-slate-500"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="overflow-y-auto p-5 space-y-4 pb-safe">
+          <div>
+            <label htmlFor="modal-subject" className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+              ชื่อหนังสือ / วิชา
+            </label>
+            <input
+              id="modal-subject"
+              type="text"
+              required
+              value={subjectName}
+              onChange={(e) => setSubjectName(e.target.value)}
+              placeholder="เช่น คณิตศาสตร์, ฟิสิกส์ขนมหวาน เล่ม 1"
+              className="w-full min-h-[46px] px-3.5 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm focus:outline-none focus:border-indigo-500"
+            />
+            {existingSubjects.length > 0 && !defaultSubjectName && (
+              <div className="flex flex-wrap gap-1.5 mt-2">
+                {existingSubjects.slice(0, 6).map((sub) => (
+                  <button
+                    key={sub.id}
+                    type="button"
+                    onClick={() => setSubjectName(sub.name)}
+                    className="min-h-[32px] px-2.5 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] hover:border-indigo-400 text-xs font-medium"
+                  >
+                    {sub.name}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div>
+            <label htmlFor="modal-chapter" className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+              บทเรียน / ชุดข้อสอบ
+            </label>
+            <input
+              id="modal-chapter"
+              type="text"
+              required
+              value={chapterName}
+              onChange={(e) => setChapterName(e.target.value)}
+              placeholder="เช่น บทที่ 1 เซต, ข้อสอบชุดที่ 1"
+              className="w-full min-h-[46px] px-3.5 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm focus:outline-none focus:border-indigo-500"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="modal-count" className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+              จำนวนข้อ
+            </label>
+            <div className="flex items-center gap-2 flex-wrap">
+              <input
+                id="modal-count"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={100}
+                value={numQuestions}
+                onChange={(e) => setNumQuestions(Number(e.target.value))}
+                className="w-20 min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm text-center font-bold tabular-nums"
+              />
+              {[10, 20, 30, 50, 100].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => setNumQuestions(n)}
+                  className={`min-h-[44px] min-w-[44px] px-2.5 rounded-lg text-xs font-bold tabular-nums border ${
+                    numQuestions === n
+                      ? theme.badge
+                      : 'border-[#E5E5E0] dark:border-[#262B36] bg-[#F8F8F7] dark:bg-[#0F1115]'
+                  }`}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <span className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+              รูปแบบตัวเลือก
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {(Object.keys(CHOICE_PRESETS) as ChoicePresetKey[]).map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setChoicePreset(key)}
+                  className={`min-h-[42px] px-3 rounded-lg text-xs font-semibold border ${
+                    choicePreset === key
+                      ? theme.badge
+                      : 'border-[#E5E5E0] dark:border-[#262B36] bg-[#F8F8F7] dark:bg-[#0F1115]'
+                  }`}
+                >
+                  {CHOICE_PRESETS[key].label}
+                </button>
+              ))}
+            </div>
+            {choicePreset === 'custom' && (
+              <input
+                type="text"
+                value={customChoices}
+                onChange={(e) => setCustomChoices(e.target.value)}
+                placeholder="คั่นด้วยลูกน้ำ เช่น ถูก, ผิด"
+                className="mt-2 w-full min-h-[42px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm"
+              />
+            )}
+          </div>
+
+          <button
+            type="submit"
+            className={`w-full min-h-[48px] rounded-lg font-semibold text-sm inline-flex items-center justify-center gap-2 ${theme.btn}`}
+          >
+            <Plus className="w-4 h-4" />
+            <span>สร้างและเริ่มทำข้อสอบ</span>
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}

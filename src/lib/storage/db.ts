@@ -194,11 +194,19 @@ function normalizeDB(raw: unknown): StudentLocalDB {
   if (obj.settings) {
     base.settings = { ...base.settings, ...obj.settings };
   }
+  if (obj.lastOpened && obj.lastOpened.subjectId && obj.lastOpened.chapterId) {
+    base.lastOpened = obj.lastOpened;
+  }
   if (Array.isArray(obj.subjects)) {
     base.subjects = obj.subjects.map((sub) => ({
       id: sub.id || uid('sub'),
       name: String(sub.name || 'ไม่ระบุวิชา'),
       updatedAt: Number(sub.updatedAt || Date.now()),
+      catalogBookId: sub.catalogBookId,
+      catalogVersion: typeof sub.catalogVersion === 'number' ? sub.catalogVersion : undefined,
+      catalogCategory: sub.catalogCategory,
+      publisher: sub.publisher,
+      coverAccent: sub.coverAccent,
       chapters: Array.isArray(sub.chapters)
         ? sub.chapters.map((ch) => ({
             id: ch.id || uid('ch'),
@@ -216,6 +224,7 @@ function normalizeDB(raw: unknown): StudentLocalDB {
             answerKey: ch.answerKey && typeof ch.answerKey === 'object' ? ch.answerKey : {},
             attempts: Array.isArray(ch.attempts) ? ch.attempts : [],
             scratchpad: typeof ch.scratchpad === 'string' ? ch.scratchpad : '',
+            catalogChapterId: ch.catalogChapterId,
             updatedAt: Number(ch.updatedAt || Date.now()),
           }))
         : [],
