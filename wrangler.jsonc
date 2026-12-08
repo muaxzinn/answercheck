@@ -1,0 +1,29 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "answercheck",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2025-05-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "answercheck-db",
+      "database_id": "714b7d3d-f145-4619-a827-bc8ab08b3da6",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "flagship": [
+    {
+      "binding": "FLAGSHIP",
+      "app_id": "449dae6b-6cfd-4341-ba7f-da323b10eed3"
+    }
+  ],
+  "vars": {
+    "APP_NAME": "AnswerCheck",
+    "FLAGSHIP_ENABLED": "true"
+  }
+}

@@ -1,0 +1,177 @@
+// ============================================================================
+// AnswerCheck — Shared Domain Types
+// ============================================================================
+
+export type AccentThemeKey = 'indigo' | 'emerald' | 'sky' | 'rose' | 'amber';
+
+export type ChoicePresetKey = 'th4' | 'th5' | 'en4' | 'en5' | 'num4' | 'custom';
+
+export type GradeMark = 'correct' | 'wrong' | null;
+
+export interface QuestionItem {
+  num: number;
+  answer: string | null;
+  grade: GradeMark;
+  eliminated: string[];
+  flagged: boolean;
+}
+
+export interface AttemptRecord {
+  id: string;
+  createdAt: string;
+  mode: 'full' | 'retake';
+  source: 'digital' | 'omr';
+  score: number;
+  total: number;
+  durationSec: number;
+}
+
+export interface Chapter {
+  id: string;
+  name: string;
+  choices: string[];
+  questions: QuestionItem[];
+  /** Saved Answer Key (question number -> correct choice label), set once & reused on every retake */
+  answerKey: Record<number, string>;
+  attempts: AttemptRecord[];
+  scratchpad: string;
+  updatedAt: number;
+}
+
+export interface Subject {
+  id: string;
+  name: string;
+  updatedAt: number;
+  chapters: Chapter[];
+}
+
+export interface StudentAppearanceSettings {
+  darkMode: boolean;
+  accent: AccentThemeKey;
+  bubbleSize: 'md' | 'lg';
+  twoColumns: boolean;
+}
+
+export interface StudentLocalDB {
+  version: number;
+  settings: StudentAppearanceSettings;
+  subjects: Subject[];
+}
+
+// ============================================================================
+// Hybrid Access Keys & Admin Types (Server-side D1)
+// ============================================================================
+
+export type AccessKeyMode = 'single' | 'multi' | 'unlimited';
+export type AccessKeyTier = 'standard' | 'pro' | 'beta';
+export type AccessKeyExpiryMode = 'lifetime' | 'fixed_date' | 'from_activation';
+export type AccessKeyStatus = 'active' | 'revoked';
+
+export interface AccessKeyRecord {
+  id: string;
+  code_hash: string;
+  code_preview: string;
+  label: string;
+  mode: AccessKeyMode;
+  max_devices: number;
+  tier: AccessKeyTier;
+  expiry_mode: AccessKeyExpiryMode;
+  duration_days: number | null;
+  expires_at: string | null;
+  status: AccessKeyStatus;
+  created_at: string;
+  updated_at: string;
+  active_devices?: number;
+}
+
+export interface KeyActivationRecord {
+  id: string;
+  key_id: string;
+  device_id_hash: string;
+  device_label: string;
+  activated_at: string;
+  last_seen_at: string;
+  status: 'active' | 'reset';
+}
+
+export interface AuditLogRecord {
+  id: string;
+  event_type: string;
+  actor: string;
+  target_id: string | null;
+  ip_hash: string | null;
+  detail_json: string | null;
+  created_at: string;
+}
+
+// ============================================================================
+// Feature Flags (Cloudflare Flagship + Admin Override)
+// ============================================================================
+
+export interface FeatureFlags {
+  omr_scanner_enabled: boolean;
+  omr_print_enabled: boolean;
+  study_helpers_enabled: boolean;
+  study_calculator_enabled: boolean;
+  study_scratchpad_enabled: boolean;
+  study_timer_enabled: boolean;
+  answer_key_auto_grade: boolean;
+  pdf_export_enabled: boolean;
+  maintenance_mode: boolean;
+}
+
+export type FeatureFlagKey = keyof FeatureFlags;
+
+export const DEFAULT_FEATURE_FLAGS: FeatureFlags = {
+  omr_scanner_enabled: true,
+  omr_print_enabled: true,
+  study_helpers_enabled: true,
+  study_calculator_enabled: true,
+  study_scratchpad_enabled: true,
+  study_timer_enabled: true,
+  answer_key_auto_grade: true,
+  pdf_export_enabled: true,
+  maintenance_mode: false,
+};
+
+// ============================================================================
+// Site & Branding Settings (Admin Editable)
+// ============================================================================
+
+export interface SiteSettings {
+  appName: string;
+  appTagline: string;
+  announcementEnabled: boolean;
+  announcementText: string;
+  announcementTone: 'info' | 'success' | 'warning';
+  lockScreenTitle: string;
+  lockScreenSubtitle: string;
+  contactLabel: string;
+  contactUrl: string;
+  defaultAccent: AccentThemeKey;
+  defaultDarkMode: boolean;
+}
+
+export const DEFAULT_SITE_SETTINGS: SiteSettings = {
+  appName: 'AnswerCheck',
+  appTagline: 'กระดาษคำตอบไฮบริด • ปริ้น & สแกน OMR • เก็บข้อมูลในเครื่อง 100%',
+  announcementEnabled: false,
+  announcementText: '',
+  announcementTone: 'info',
+  lockScreenTitle: 'เข้าสู่ระบบ AnswerCheck',
+  lockScreenSubtitle: 'กรอกรหัสการเข้าใช้งาน (Access Key) เพื่อปลดล็อกกระดาษคำตอบและระบบสแกน OMR',
+  contactLabel: 'ยังไม่มีรหัสเข้าใช้งาน? ติดต่อผู้ดูแลระบบ',
+  contactUrl: '',
+  defaultAccent: 'indigo',
+  defaultDarkMode: true,
+};
+
+export interface SessionPayload {
+  role: 'student' | 'admin';
+  keyId?: string;
+  deviceIdHash?: string;
+  tier?: AccessKeyTier;
+  mode?: AccessKeyMode;
+  iat: number;
+  exp: number;
+}

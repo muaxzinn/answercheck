@@ -1,0 +1,143 @@
+import { describe, expect, it } from 'vitest';
+import { scanOmrImage } from '@/lib/omr/engine';
+import { buildOmrLayout, renderOmrSheetSvg, type OmrSheetConfig } from '@/lib/omr/layout';
+
+/**
+ * Renders a synthetic RGBA raster image of an AnswerCheck OMR sheet
+ * with known filled bubbles and subtle uneven lighting to test the full CV pipeline.
+ */
+function renderSyntheticOmrRaster(
+  config: OmrSheetConfig,
+  filledAnswers: Record<number, string>,
+  scale = 4 // 4 px/mm => 840 x 1188 px
+) {
+  const layout = buildOmrLayout(config);
+  const w = Math.round(layout.page.w * scale);
+  const h = Math.round(layout.page.h * scale);
+  const rgba = new Uint8ClampedArray(w * h * 4);
+
+  // Fill white paper with subtle left-to-right lighting gradient (248 -> 215)
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const shade = Math.round(248 - (x / w) * 28 - (y / h) * 10);
+      const idx = (y * w + x) * 4;
+      rgba[idx] = shade;
+      rgba[idx + 1] = shade;
+      rgba[idx + 2] = shade;
+      rgba[idx + 3] = 255;
+    }
+  }
+
+  const drawRect = (cxMm: number, cyMm: number, sizeMm: number, val: number) => {
+    const x0 = Math.max(0, Math.round((cxMm - sizeMm / 2) * scale));
+    const x1 = Math.min(w - 1, Math.round((cxMm + sizeMm / 2) * scale));
+    const y0 = Math.max(0, Math.round((cyMm - sizeMm / 2) * scale));
+    const y1 = Math.min(h - 1, Math.round((cyMm + sizeMm / 2) * scale));
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const idx = (y * w + x) * 4;
+        rgba[idx] = val;
+        rgba[idx + 1] = val;
+        rgba[idx + 2] = val;
+      }
+    }
+  };
+
+  const drawCircle = (cxMm: number, cyMm: number, rMm: number, filled: boolean) => {
+    const cx = cxMm * scale;
+    const cy = cyMm * scale;
+    const r = rMm * scale;
+    const x0 = Math.max(0, Math.floor(cx - r - 2));
+    const x1 = Math.min(w - 1, Math.ceil(cx + r + 2));
+    const y0 = Math.max(0, Math.floor(cy - r - 2));
+    const y1 = Math.min(h - 1, Math.ceil(cy + r + 2));
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const d = Math.hypot(x - cx, y - cy);
+        if (filled ? d <= r * 0.92 : Math.abs(d - r) <= 0.9) {
+          const idx = (y * w + x) * 4;
+          const v = filled ? 35 : 60;
+          rgba[idx] = v;
+          rgba[idx + 1] = v;
+          rgba[idx + 2] = v;
+        }
+      }
+    }
+  };
+
+  // Draw 4 corner fiducials
+  for (const m of layout.markers) {
+    drawRect(m.x, m.y, m.size, 15);
+  }
+
+  // Draw all bubbles (filled where specified)
+  for (const q of layout.questions) {
+    const expected = filledAnswers[q.num];
+    for (const b of q.bubbles) {
+      drawCircle(b.x, b.y, b.r, b.choice === expected);
+    }
+  }
+
+  return { rgba, w, h };
+}
+
+describe('OMR Layout & Pure TS Scanner Engine', () => {
+  it('generates valid A4 SVG and coordinates for 20, 30, 60, and 100 questions', () => {
+    for (const numQuestions of [20, 30, 60, 100]) {
+      const cfg: OmrSheetConfig = {
+        subjectName: 'คณิตศาสตร์',
+        chapterName: `ชุดที่ ${numQuestions}`,
+        numQuestions,
+        choices: ['ก', 'ข', 'ค', 'ง'],
+      };
+      const layout = buildOmrLayout(cfg);
+      expect(layout.questions).toHaveLength(numQuestions);
+      for (const q of layout.questions) {
+        for (const b of q.bubbles) {
+          expect(b.x).toBeGreaterThan(18);
+          expect(b.x).toBeLessThan(192);
+          expect(b.y).toBeGreaterThan(56);
+          expect(b.y).toBeLessThan(278);
+        }
+      }
+      const svg = renderOmrSheetSvg(cfg);
+      expect(svg).toContain('<svg');
+      expect(svg).toContain('AnswerCheck');
+    }
+  });
+
+  it('scans a 30-question synthetic sheet with 100% accuracy under uneven lighting', () => {
+    const choices = ['ก', 'ข', 'ค', 'ง'];
+    const cfg: OmrSheetConfig = {
+      subjectName: 'ฟิสิกส์',
+      chapterName: 'กลศาสตร์',
+      numQuestions: 30,
+      choices,
+    };
+
+    const groundTruth: Record<number, string> = {};
+    for (let i = 1; i <= 30; i++) {
+      // Leave Q15 intentionally blank to test blank detection
+      if (i === 15) continue;
+      groundTruth[i] = choices[(i * 7) % 4];
+    }
+
+    const { rgba, w, h } = renderSyntheticOmrRaster(cfg, groundTruth);
+    const result = scanOmrImage(rgba, w, h, cfg);
+
+    expect(result.ok).toBe(true);
+    expect(result.summary.total).toBe(30);
+    expect(result.summary.filled).toBe(29);
+    expect(result.summary.blank).toBe(1);
+
+    for (const q of result.questions) {
+      if (q.num === 15) {
+        expect(q.status).toBe('blank');
+        expect(q.answer).toBeNull();
+      } else {
+        expect(q.status).toBe('filled');
+        expect(q.answer).toBe(groundTruth[q.num]);
+      }
+    }
+  });
+});
