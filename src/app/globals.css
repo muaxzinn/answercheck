@@ -24,6 +24,10 @@ h3 {
   text-wrap: balance;
 }
 
+.truncate {
+  text-wrap: nowrap !important;
+}
+
 p,
 li {
   text-wrap: pretty;

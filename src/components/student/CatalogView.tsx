@@ -82,22 +82,12 @@ export function CatalogView({
 
   return (
     <div className="space-y-6">
-      {/* Official Exam Link Hub Notice */}
-      <div className="bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] rounded-xl p-3.5 sm:p-4 flex items-start gap-3">
-        <div className="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-          <ShieldCheck className="w-5 h-5" />
-        </div>
-        <div className="min-w-0 space-y-0.5">
-          <p className="text-xs sm:text-sm font-bold">
-            ตัวกลางลิงก์ข้อสอบจริงทางการ &amp; คลังเฉลยพร้อมตรวจ
-          </p>
-          <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-            AnswerCheck เชื่อมลิงก์ตรงไปยังเว็บไซต์เจ้าของข้อสอบ (ทปอ., สทศ., สอวน., ETS, สสวท., ก.พ.)
-            โดยไม่เก็บไฟล์ข้อสอบที่มีลิขสิทธิ์ไว้บนเซิร์ฟเวอร์ — กดเพิ่มชุดข้อสอบเข้าคลังเพื่อรับ{' '}
-            <strong>โครงสร้างกระดาษคำตอบ + คลังเฉลยทางการ</strong> แล้วอัปโหลดไฟล์ PDF หรือลิงก์ Google Drive
-            ของคุณเปิดอ่านแบบ Split-Screen ได้ทันที
-          </p>
-        </div>
+      {/* Compact 1-Line Official Hub Caption */}
+      <div className="flex items-center gap-2 px-1 text-xs text-slate-500 dark:text-slate-400">
+        <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+        <span className="truncate">
+          ตัวกลางลิงก์ข้อสอบจริงทางการ พร้อมคลังเฉลยตรวจอัตโนมัติ
+        </span>
       </div>
 
       {/* Search + Category Chips */}
@@ -108,7 +98,7 @@ export function CatalogView({
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="ค้นหาชื่อข้อสอบ, หน่วยงาน (ทปอ., สทศ., สอวน., ETS, ก.พ.)..."
+            placeholder="ค้นหาชื่อข้อสอบ หรือหน่วยงาน..."
             className="w-full min-h-[46px] pl-10 pr-4 rounded-lg bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm focus:outline-none focus:border-indigo-500"
           />
         </div>

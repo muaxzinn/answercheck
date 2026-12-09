@@ -881,7 +881,7 @@ export function WorkspaceView({
                     key={q.num}
                     id={`q-row-${q.num}`}
                     onClick={() => setFocusedQuestion(q.num)}
-                    className={`flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl border transition-colors ${
+                    className={`flex items-center justify-between gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-2xl border transition-colors ${
                       isLockedCorrect
                         ? 'bg-emerald-50/70 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30 opacity-85'
                         : q.answer
@@ -891,8 +891,8 @@ export function WorkspaceView({
                             : 'bg-white dark:bg-[#13161D] border-black/[0.06] dark:border-white/[0.07]'
                     }`}
                   >
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="w-8 text-sm font-bold font-mono tabular-nums text-slate-600 dark:text-slate-300">
+                    <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0">
+                      <span className="w-6 sm:w-8 text-xs sm:text-sm font-bold font-mono tabular-nums text-slate-600 dark:text-slate-300">
                         {q.num}.
                       </span>
                       {isLockedCorrect ? (
@@ -916,7 +916,7 @@ export function WorkspaceView({
                             }));
                           }}
                           aria-label={`ปักธงข้อ ${q.num}`}
-                          className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors ${
+                          className={`w-7 h-7 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl flex items-center justify-center transition-colors ${
                             q.flagged
                               ? 'text-amber-600 bg-amber-50 dark:bg-amber-500/15'
                               : 'text-slate-400 hover:text-amber-500'
@@ -927,7 +927,7 @@ export function WorkspaceView({
                       )}
                     </div>
 
-                    <div className="flex items-center gap-1.5 sm:gap-2.5 flex-wrap justify-end">
+                    <div className="flex items-center gap-1 min-[400px]:gap-1.5 sm:gap-2 flex-nowrap justify-end shrink-0">
                       {chapter.choices.map((c) => {
                         const active = q.answer === c;
                         const elim = q.eliminated.includes(c);
@@ -941,7 +941,7 @@ export function WorkspaceView({
                               handleBubbleClick(q.num, c);
                             }}
                             aria-pressed={active}
-                            className={`w-11 h-11 sm:w-12 sm:h-12 rounded-full text-sm sm:text-base font-bold border transition-colors ${
+                            className={`w-9 h-9 min-[400px]:w-10 min-[400px]:h-10 sm:w-11 sm:h-11 rounded-full text-xs sm:text-sm font-bold border transition-colors shrink-0 ${
                               active
                                 ? isLockedCorrect
                                   ? 'bg-emerald-600 text-white border-emerald-600 cursor-not-allowed'
