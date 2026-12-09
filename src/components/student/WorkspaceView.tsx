@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  Calculator,
   Camera,
   Check,
   ClipboardCheck,
@@ -17,7 +18,10 @@ import {
   History,
   Lock,
   MessageSquareWarning,
+  Pause,
+  Play,
   Printer,
+  RotateCcw,
   ShieldCheck,
   Unlock,
   Scissors,
@@ -61,6 +65,8 @@ interface WorkspaceViewProps {
   elapsedSec: number;
   timerRunning: boolean;
   onEnsureTimerStarted: () => void;
+  onToggleTimer: () => void;
+  onResetTimer: () => void;
   helpersOpen: boolean;
   onBack: () => void;
   onOpenPrint: () => void;
@@ -84,6 +90,8 @@ export function WorkspaceView({
   elapsedSec,
   timerRunning,
   onEnsureTimerStarted,
+  onToggleTimer,
+  onResetTimer,
   helpersOpen,
   onBack,
   onOpenPrint,
@@ -484,13 +492,13 @@ export function WorkspaceView({
       className={
         splitOpen
           ? 'h-dvh overflow-hidden flex flex-col'
-          : 'min-h-dvh pb-24 md:pb-12'
+          : `min-h-dvh ${helpersOpen ? 'pb-[56dvh] lg:pb-12' : 'pb-28 md:pb-14'}`
       }
     >
-      {/* Distraction-Free Focus Header */}
-      <header className="no-print sticky top-0 z-30 pt-safe bg-white/95 dark:bg-[#13161D]/95 backdrop-blur-md border-b border-black/[0.06] dark:border-white/[0.07]">
-        <div className="max-w-5xl mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
+      {/* Distraction-Free Focus Header with iPhone Dynamic Island / Notch Safe Clearance */}
+      <header className="no-print sticky top-0 z-30 pt-safe pb-1.5 bg-white/95 dark:bg-[#13161D]/95 backdrop-blur-md border-b border-black/[0.06] dark:border-white/[0.07]">
+        <div className="max-w-5xl mx-auto px-3.5 sm:px-5 h-14 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 flex-1 min-w-0 overflow-hidden">
             <button
               type="button"
               onClick={onBack}
@@ -499,9 +507,9 @@ export function WorkspaceView({
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
-            <div className="min-w-0">
-              <h1 className="text-sm sm:text-base font-bold truncate">{chapter.name}</h1>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate tabular-nums">
+            <div className="flex-1 min-w-0 overflow-hidden">
+              <h1 className="text-sm sm:text-base font-bold truncate whitespace-nowrap">{chapter.name}</h1>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate whitespace-nowrap tabular-nums">
                 {subject.name} • ตอบ {stats.answered}/{stats.total}
                 {stats.graded > 0 ? ` • ถูก ${stats.correct} ผิด ${stats.wrong}` : ''}
                 {elapsedSec > 0 ? ` • ${formatShortTimer(elapsedSec)}` : ''}
@@ -521,7 +529,7 @@ export function WorkspaceView({
               }`}
             >
               <Columns2 className="w-4 h-4" />
-              <span className="hidden sm:inline">
+              <span className="hidden xl:inline">
                 {chapter.attachment ? 'โจทย์ (แนบแล้ว)' : 'เปิดโจทย์ Split'}
               </span>
               {chapter.attachment && (
@@ -540,7 +548,7 @@ export function WorkspaceView({
               }`}
             >
               <Grid2X2 className="w-4 h-4" />
-              <span className="hidden sm:inline">ข้ามข้อ</span>
+              <span className="hidden xl:inline">ข้ามข้อ</span>
             </button>
 
             {flags.omr_print_enabled && (
@@ -551,7 +559,7 @@ export function WorkspaceView({
                 className="min-h-[40px] px-2.5 sm:px-3 rounded-xl border border-black/[0.08] dark:border-white/[0.1] hover:bg-slate-100 dark:hover:bg-[#1C202B] text-xs font-semibold inline-flex items-center gap-1.5"
               >
                 <Printer className="w-4 h-4" />
-                <span className="hidden md:inline">ปริ้น OMR</span>
+                <span className="hidden xl:inline">ปริ้น OMR</span>
               </button>
             )}
 
@@ -562,22 +570,52 @@ export function WorkspaceView({
                 className={`hidden md:inline-flex min-h-[40px] items-center gap-1.5 px-3.5 rounded-xl text-xs font-semibold ${theme.btn}`}
               >
                 <Camera className="w-4 h-4" />
-                <span>สแกน OMR</span>
+                <span className="hidden lg:inline">สแกน OMR</span>
+                <span className="lg:hidden">สแกน</span>
               </button>
+            )}
+
+            {flags.study_timer_enabled && (
+              <div className="hidden md:inline-flex items-center rounded-xl border border-black/[0.08] dark:border-white/[0.1] overflow-hidden">
+                <button
+                  type="button"
+                  onClick={onToggleTimer}
+                  title={timerRunning ? 'หยุดจับเวลาชั่วคราว' : 'เริ่มจับเวลาทำข้อสอบ'}
+                  className={`min-h-[40px] px-2.5 inline-flex items-center gap-1.5 text-xs font-semibold tabular-nums transition-colors ${
+                    timerRunning
+                      ? 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                      : 'hover:bg-slate-100 dark:hover:bg-[#1C202B] text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  {timerRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                  <span>{formatShortTimer(elapsedSec)}</span>
+                </button>
+                {elapsedSec > 0 && (
+                  <button
+                    type="button"
+                    onClick={onResetTimer}
+                    aria-label="รีเซ็ตเวลา"
+                    title="รีเซ็ตเวลา"
+                    className="min-h-[40px] px-2 border-l border-black/[0.08] dark:border-white/[0.1] hover:bg-slate-100 dark:hover:bg-[#1C202B] text-slate-500"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
             )}
 
             {flags.study_helpers_enabled && (
               <button
                 type="button"
                 onClick={onOpenHelpers}
-                className={`hidden md:inline-flex min-h-[40px] items-center gap-1.5 px-3 rounded-xl border text-xs font-semibold tabular-nums ${
+                className={`hidden md:inline-flex min-h-[40px] items-center gap-1.5 px-3 rounded-xl border text-xs font-semibold ${
                   helpersOpen
                     ? theme.badge
                     : 'border-black/[0.08] dark:border-white/[0.1] hover:bg-slate-100 dark:hover:bg-[#1C202B]'
                 }`}
               >
-                <Clock className="w-4 h-4" />
-                <span>{elapsedSec > 0 ? formatShortTimer(elapsedSec) : 'ตัวช่วย'}</span>
+                <Calculator className="w-4 h-4" />
+                <span>ตัวช่วย</span>
               </button>
             )}
           </div>
@@ -594,8 +632,8 @@ export function WorkspaceView({
       <main
         className={`mx-auto transition-[padding] duration-150 ${
           splitOpen
-            ? 'w-full max-w-[1440px] flex-1 min-h-0 flex flex-col lg:px-4 lg:py-3'
-            : 'max-w-5xl px-3 sm:px-5 pt-4'
+            ? 'w-full max-w-[1440px] flex-1 min-h-0 flex flex-col lg:px-5 lg:py-4'
+            : 'max-w-5xl px-3.5 sm:px-5 pt-5 sm:pt-6'
         } ${helpersOpen ? 'lg:pr-[456px]' : ''}`}
       >
         <div
@@ -1380,14 +1418,14 @@ export function WorkspaceView({
               <button
                 type="button"
                 onClick={onOpenHelpers}
-                className={`flex-1 min-h-[46px] rounded-xl border inline-flex items-center justify-center gap-2 text-xs font-semibold tabular-nums ${
+                className={`flex-1 min-h-[46px] rounded-xl border inline-flex items-center justify-center gap-2 text-xs font-semibold ${
                   helpersOpen
                     ? theme.badge
                     : 'border-black/[0.08] dark:border-white/[0.1] bg-[#F5F5F3] dark:bg-[#0B0D11]'
                 }`}
               >
-                <Clock className="w-4 h-4" />
-                <span>{elapsedSec > 0 ? formatShortTimer(elapsedSec) : 'ตัวช่วยทำโจทย์'}</span>
+                <Calculator className="w-4 h-4" />
+                <span>ตัวช่วยทำโจทย์</span>
               </button>
             )}
           </div>

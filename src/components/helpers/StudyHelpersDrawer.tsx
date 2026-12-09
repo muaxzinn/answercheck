@@ -221,7 +221,6 @@ export function StudyHelpersDrawer({
   const tabs: Array<{ id: HelperTab; label: string; icon: typeof Clock; enabled: boolean }> = [
     { id: 'math', label: 'คณิต', icon: Calculator, enabled: flags.study_calculator_enabled },
     { id: 'scratchpad', label: 'ทดเลข', icon: FileText, enabled: flags.study_scratchpad_enabled },
-    { id: 'timer', label: 'เวลา', icon: Clock, enabled: flags.study_timer_enabled },
     { id: 'english', label: 'อังกฤษ', icon: BookOpen, enabled: flags.study_calculator_enabled },
     { id: 'thaisoc', label: 'ไทย/สังคม', icon: Globe2, enabled: flags.study_calculator_enabled },
     { id: 'physics', label: 'ฟิสิกส์', icon: Atom, enabled: flags.study_calculator_enabled },
@@ -230,44 +229,46 @@ export function StudyHelpersDrawer({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end lg:items-stretch lg:justify-end">
-      {/* Backdrop */}
-      <div
-        onClick={onClose}
-        className={`fixed inset-0 bg-black/45 transition-opacity ${expanded ? 'block' : 'lg:hidden'}`}
-        aria-hidden="true"
-      />
+    <div className="fixed inset-0 z-50 flex items-end lg:items-stretch lg:justify-end pointer-events-none">
+      {/* Backdrop only when expanded so answer choices stay 100% clickable in docked mode */}
+      {expanded && (
+        <div
+          onClick={() => setExpanded(false)}
+          className="fixed inset-0 bg-black/35 transition-opacity pointer-events-auto"
+          aria-hidden="true"
+        />
+      )}
 
-      {/* Drawer / Expanded Studio */}
+      {/* Non-blocking Docked Drawer / Expandable Studio */}
       <aside
         aria-label="ศูนย์ตัวช่วย & คลังความจำครบทุกวิชา"
-        className={`relative z-10 w-full bg-white dark:bg-[#161920] border-t lg:border-t-0 lg:border-l border-[#E5E5E0] dark:border-[#262B36] rounded-t-2xl lg:rounded-none flex flex-col shadow-2xl transition-[width] duration-200 ${
+        className={`relative z-10 w-full bg-white dark:bg-[#161920] border-t lg:border-t-0 lg:border-l border-[#E5E5E0] dark:border-[#262B36] rounded-t-2xl lg:rounded-none flex flex-col shadow-[0_-12px_36px_rgba(0,0,0,0.16)] lg:shadow-2xl transition-[height,width] duration-200 pointer-events-auto ${
           expanded
-            ? 'h-[92dvh] lg:h-dvh lg:w-[820px]'
-            : 'h-[88dvh] lg:h-dvh lg:w-[440px]'
+            ? 'h-[82dvh] max-h-[calc(100dvh-env(safe-area-inset-top,0px)-2rem)] lg:h-dvh lg:max-h-dvh lg:w-[820px]'
+            : 'h-[46dvh] max-h-[calc(100dvh-env(safe-area-inset-top,0px)-5rem)] lg:h-dvh lg:max-h-dvh lg:w-[440px]'
         }`}
       >
         <div className="pt-2.5 pb-1 flex justify-center lg:hidden">
           <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700" />
         </div>
 
-        {/* Header */}
-        <div className="px-4 py-3 border-b border-[#E5E5E0] dark:border-[#262B36] flex items-center justify-between gap-2">
+        {/* Header with iPhone/iPad safe-area clearance */}
+        <div className="px-4 py-3 lg:pt-safe border-b border-[#E5E5E0] dark:border-[#262B36] flex items-center justify-between gap-2">
           <div className="min-w-0">
             <h2 className="text-sm font-bold truncate">ตัวช่วยคำนวณ &amp; คลังสูตรครบทุกวิชา</h2>
             <p className="text-[11px] text-slate-500 truncate">
-              ตารางธาตุ 118 ธาตุ • ฟิสิกส์ • คณิต • ชีวะ • อังกฤษ • ไทย/สังคม • ความรู้ทั่วไป
+              คณิต • ทดเลข • อังกฤษ • ไทย/สังคม • ฟิสิกส์ • เคมี 118 ธาตุ • ชีวะ
             </p>
           </div>
           <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
               onClick={() => setExpanded((e) => !e)}
-              title={expanded ? 'ย่อขนาดแถบตัวช่วย' : 'ขยายกว้างเพื่อดูตารางธาตุและสูตรชัดเจน'}
-              className="hidden lg:inline-flex h-9 px-2.5 rounded-lg border border-[#E5E5E0] dark:border-[#262B36] hover:bg-slate-100 dark:hover:bg-[#1D212B] items-center gap-1 text-xs font-semibold text-slate-600 dark:text-slate-300"
+              title={expanded ? 'ย่อขนาดแถบตัวช่วย' : 'ขยายเพื่อดูตารางธาตุและสูตรชัดเจน'}
+              className="inline-flex h-9 px-2.5 rounded-lg border border-[#E5E5E0] dark:border-[#262B36] hover:bg-slate-100 dark:hover:bg-[#1D212B] items-center gap-1 text-xs font-semibold text-slate-600 dark:text-slate-300"
             >
               {expanded ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
-              <span>{expanded ? 'ย่อ' : 'ขยายกว้าง'}</span>
+              <span>{expanded ? 'ย่อ' : 'ขยาย'}</span>
             </button>
             <button
               type="button"

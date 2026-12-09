@@ -579,6 +579,11 @@ export function AnswerCheckApp() {
           elapsedSec={elapsedSec}
           timerRunning={timerRunning}
           onEnsureTimerStarted={() => setTimerRunning(true)}
+          onToggleTimer={() => setTimerRunning((r) => !r)}
+          onResetTimer={() => {
+            setTimerRunning(false);
+            setElapsedSec(0);
+          }}
           helpersOpen={helpersOpen}
           onBack={() => setRoute({ kind: 'subject', subjectId: currentSubject.id })}
           onOpenPrint={() => setPrintOpen(true)}

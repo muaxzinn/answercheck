@@ -71,7 +71,7 @@ export function AppShell({
         aria-label="แถบนำทางหลัก"
         className="no-print hidden md:flex md:flex-col md:w-[76px] lg:w-64 shrink-0 sticky top-0 h-dvh bg-white dark:bg-[#13161D] border-r border-black/[0.06] dark:border-white/[0.07]"
       >
-        <div className="h-16 px-3 lg:px-5 flex items-center justify-center lg:justify-start gap-3 border-b border-black/[0.06] dark:border-white/[0.07]">
+        <div className="pt-safe pb-3 min-h-[68px] px-3 lg:px-5 flex items-center justify-center lg:justify-start gap-3 border-b border-black/[0.06] dark:border-white/[0.07]">
           <div className={`w-9 h-9 rounded-xl ${theme.solid} flex items-center justify-center shrink-0`}>
             <CheckCircle2 className="w-4 h-4" />
           </div>
@@ -152,8 +152,8 @@ export function AppShell({
         )}
 
         {/* Refined Calm Top Header */}
-        <header className="no-print sticky top-0 z-20 pt-safe bg-[#F5F5F3]/95 dark:bg-[#0B0D11]/95 border-b border-black/[0.06] dark:border-white/[0.07]">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        <header className="no-print sticky top-0 z-20 pt-safe pb-2 bg-[#F5F5F3]/95 dark:bg-[#0B0D11]/95 backdrop-blur-md border-b border-black/[0.06] dark:border-white/[0.07]">
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 min-h-[56px] flex items-center justify-between gap-3">
             <div className="min-w-0">
               <h1 className="text-lg sm:text-xl font-bold tracking-tight truncate">{pageTitle}</h1>
               {pageSubtitle && (

@@ -146,16 +146,26 @@ test.describe('AnswerCheck Full-Stack E2E & Multi-Viewport Responsive Gate', () 
 
       // 6. Open All-Subjects Study Helpers Drawer & test 118-element Periodic Table + English + Thai/Social
       if (isMobile) {
-        await page.getByRole('button', { name: /ตัวช่วยทำโจทย์|:/ }).last().click();
+        await page.getByRole('button', { name: 'ตัวช่วยทำโจทย์' }).click();
       } else {
-        await page.getByRole('button', { name: /ตัวช่วย|:/ }).first().click();
+        await page.getByRole('button', { name: 'ตัวช่วย', exact: true }).click();
       }
       const helpersDrawer = page.getByRole('complementary', { name: 'ศูนย์ตัวช่วย & คลังความจำครบทุกวิชา' });
       await expect(helpersDrawer).toBeVisible();
       await assertLayoutAndHealth(page, consoleErrors, 'StudyHelpersPeriodicTable');
 
-      // Math is the first & default most-versatile tab
+      // Math is the first & default most-versatile tab, and Timer is NOT inside Helpers
       await expect(helpersDrawer.getByRole('button', { name: 'คิดเลขวิทย์' })).toBeVisible();
+      await expect(helpersDrawer.getByRole('button', { name: 'เวลา', exact: true })).toHaveCount(0);
+
+      // Verify answer choices remain clickable even while Helpers Drawer is open!
+      await page.evaluate(() => document.getElementById('q-row-3')?.scrollIntoView({ block: 'start' }));
+      const q3Choice2 = page.locator('#q-row-3').getByRole('button', { name: '2', exact: true });
+      await q3Choice2.click();
+      await expect(q3Choice2).toHaveAttribute('aria-pressed', 'true');
+      // Unselect Q3 so Tab 2 assertions stay at Q1 correct + Q2 wrong
+      await q3Choice2.click();
+      await expect(q3Choice2).toHaveAttribute('aria-pressed', 'false');
 
       // Switch to Chemistry & search Fe (Iron) in 118-element Periodic Table
       await helpersDrawer.getByRole('button', { name: 'เคมี', exact: true }).click();
