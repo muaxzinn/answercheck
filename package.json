@@ -15,7 +15,8 @@
     "cf:deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "cf:types": "wrangler types",
     "db:migrate:local": "wrangler d1 migrations apply answercheck-db --local",
-    "db:migrate:remote": "wrangler d1 migrations apply answercheck-db --remote"
+    "db:migrate:remote": "wrangler d1 migrations apply answercheck-db --remote",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@opennextjs/cloudflare": "^1.10.0",
@@ -26,6 +27,7 @@
     "zod": "^3.25.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/postcss": "^4.1.8",
     "@types/node": "^22.15.0",
     "@types/react": "^19.1.6",

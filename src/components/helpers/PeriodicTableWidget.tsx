@@ -166,7 +166,7 @@ export function PeriodicTableWidget({ onSendMassToCalc }: PeriodicTableWidgetPro
       </div>
 
       {/* Real 18-Column IUPAC Periodic Table Grid (Smooth horizontal scroll on narrow screens) */}
-      <div className="rounded-xl border border-[#E5E5E0] dark:border-[#262B36] bg-white dark:bg-[#13161D] p-2.5 overflow-x-auto">
+      <div tabIndex={0} role="region" aria-label="ตารางธาตุ 118 ธาตุ 18 หมู่" className="rounded-xl border border-[#E5E5E0] dark:border-[#262B36] bg-white dark:bg-[#13161D] p-2.5 overflow-x-auto">
         <div className="min-w-[680px] space-y-1">
           {/* Group Header Numbers 1..18 */}
           <div className="grid gap-1" style={{ gridTemplateColumns: 'repeat(18, minmax(0, 1fr))' }}>

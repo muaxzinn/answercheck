@@ -140,6 +140,17 @@ export function AdminConsole() {
   }, []);
 
   const loadAllAdminData = useCallback(async () => {
+    const sessRes = await fetch('/api/admin/session', { cache: 'no-store' });
+    if (!sessRes.ok) {
+      setAuthState('unauth');
+      return;
+    }
+    const sessData = await sessRes.json();
+    if (!sessData.authenticated) {
+      setAuthState('unauth');
+      return;
+    }
+
     const [catalogRes, reportsRes, keysRes, flagsRes, settingsRes, auditRes] = await Promise.all([
       fetch('/api/admin/catalog', { cache: 'no-store' }),
       fetch('/api/admin/reports', { cache: 'no-store' }),
@@ -439,6 +450,7 @@ export function AdminConsole() {
                 type="button"
                 onClick={() => setTab(item.id)}
                 title={item.label}
+                aria-label={item.label}
                 className={`w-full min-h-[44px] px-2.5 lg:px-3 rounded-lg flex items-center justify-center lg:justify-start gap-2.5 text-sm font-semibold transition-colors ${
                   active
                     ? 'bg-[#F3F3F0] dark:bg-[#1D212B] text-[#18181B] dark:text-white'

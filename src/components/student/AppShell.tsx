@@ -108,6 +108,7 @@ export function AppShell({
                 type="button"
                 onClick={() => onSelectTab(item.id)}
                 title={item.label}
+                aria-label={item.label}
                 aria-current={active ? 'page' : undefined}
                 className={`w-full min-h-[44px] px-2.5 lg:px-3.5 rounded-xl flex items-center justify-center lg:justify-between gap-2.5 text-sm font-semibold transition-colors ${
                   active
