@@ -503,18 +503,25 @@ export function StudyHelpersDrawer({
                     </div>
                   </div>
 
-                  <div className="space-y-2">
+                  <div className="space-y-2.5">
                     {CHEM_MEMORY_CARDS.map((card) => (
                       <div
                         key={card.title}
-                        className="p-3 rounded-xl bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] space-y-1"
+                        className="p-3 rounded-xl bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] space-y-1.5"
                       >
-                        <div className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                        <div className="text-xs font-bold text-indigo-600 dark:text-indigo-400">
                           {card.title}
                         </div>
-                        <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                          {card.body}
-                        </p>
+                        <ul className="divide-y divide-[#EAEAE5] dark:divide-[#20242E]">
+                          {card.items.map((line, i) => (
+                            <li
+                              key={i}
+                              className="py-1.5 first:pt-0.5 last:pb-0 text-xs text-slate-700 dark:text-slate-200 leading-relaxed"
+                            >
+                              {line}
+                            </li>
+                          ))}
+                        </ul>
                       </div>
                     ))}
                   </div>
@@ -698,16 +705,25 @@ export function StudyHelpersDrawer({
               )}
 
               {physSub === 'formulas' && (
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   {PHYSICS_FORMULAS.map((f) => (
                     <div
                       key={f.topic}
-                      className="p-3 rounded-xl bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36]"
+                      className="p-3 rounded-xl bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] space-y-1.5"
                     >
                       <div className="text-xs font-bold text-indigo-600 dark:text-indigo-400">
                         {f.topic}
                       </div>
-                      <div className="text-xs font-mono mt-1 leading-relaxed">{f.eq}</div>
+                      <ul className="divide-y divide-[#EAEAE5] dark:divide-[#20242E]">
+                        {f.items.map((line, i) => (
+                          <li
+                            key={i}
+                            className="py-1.5 first:pt-0.5 last:pb-0 text-xs font-mono text-slate-800 dark:text-slate-100 leading-relaxed"
+                          >
+                            {line}
+                          </li>
+                        ))}
+                      </ul>
                     </div>
                   ))}
                 </div>
@@ -975,16 +991,25 @@ export function StudyHelpersDrawer({
                     </div>
                   </div>
 
-                  <div className="space-y-2">
+                  <div className="space-y-2.5">
                     {MATH_FORMULAS.map((f) => (
                       <div
                         key={f.topic}
-                        className="p-3 rounded-xl bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36]"
+                        className="p-3 rounded-xl bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] space-y-1.5"
                       >
                         <div className="text-xs font-bold text-indigo-600 dark:text-indigo-400">
                           {f.topic}
                         </div>
-                        <div className="text-xs font-mono mt-1 leading-relaxed">{f.eq}</div>
+                        <ul className="divide-y divide-[#EAEAE5] dark:divide-[#20242E]">
+                          {f.items.map((line, i) => (
+                            <li
+                              key={i}
+                              className="py-1.5 first:pt-0.5 last:pb-0 text-xs font-mono text-slate-800 dark:text-slate-100 leading-relaxed"
+                            >
+                              {line}
+                            </li>
+                          ))}
+                        </ul>
                       </div>
                     ))}
                   </div>
@@ -1144,14 +1169,21 @@ export function StudyHelpersDrawer({
                   {BIO_MEMORY_CARDS.map((card) => (
                     <div
                       key={card.title}
-                      className="p-3 rounded-xl bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] space-y-1"
+                      className="p-3 rounded-xl bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] space-y-1.5"
                     >
                       <div className="text-xs font-bold text-emerald-700 dark:text-emerald-300">
                         {card.title}
                       </div>
-                      <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                        {card.body}
-                      </p>
+                      <ul className="divide-y divide-[#EAEAE5] dark:divide-[#20242E]">
+                        {card.items.map((line, i) => (
+                          <li
+                            key={i}
+                            className="py-1.5 first:pt-0.5 last:pb-0 text-xs text-slate-700 dark:text-slate-200 leading-relaxed"
+                          >
+                            {line}
+                          </li>
+                        ))}
+                      </ul>
                     </div>
                   ))}
                 </div>
@@ -1248,14 +1280,21 @@ export function StudyHelpersDrawer({
                   {ENGLISH_GRAMMAR_CARDS.map((card) => (
                     <div
                       key={card.title}
-                      className="p-3 rounded-xl bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] space-y-1"
+                      className="p-3 rounded-xl bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] space-y-1.5"
                     >
                       <div className="text-xs font-bold text-indigo-600 dark:text-indigo-400">
                         {card.title}
                       </div>
-                      <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                        {card.body}
-                      </p>
+                      <ul className="divide-y divide-[#EAEAE5] dark:divide-[#20242E]">
+                        {card.items.map((line, i) => (
+                          <li
+                            key={i}
+                            className="py-1.5 first:pt-0.5 last:pb-0 text-xs text-slate-700 dark:text-slate-200 leading-relaxed"
+                          >
+                            {line}
+                          </li>
+                        ))}
+                      </ul>
                     </div>
                   ))}
                 </div>
@@ -1286,15 +1325,22 @@ export function StudyHelpersDrawer({
                 {filteredTsCards.map((card) => (
                   <div
                     key={card.title}
-                    className="p-3.5 rounded-xl bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] space-y-1"
+                    className="p-3.5 rounded-xl bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] space-y-1.5"
                   >
                     <span className="inline-block px-2 py-0.5 rounded bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] text-[10px] font-bold text-slate-500">
                       {card.category}
                     </span>
                     <div className="text-xs font-bold">{card.title}</div>
-                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                      {card.body}
-                    </p>
+                    <ul className="divide-y divide-[#EAEAE5] dark:divide-[#20242E]">
+                      {card.items.map((line, i) => (
+                        <li
+                          key={i}
+                          className="py-1.5 first:pt-0.5 last:pb-0 text-xs text-slate-700 dark:text-slate-200 leading-relaxed"
+                        >
+                          {line}
+                        </li>
+                      ))}
+                    </ul>
                   </div>
                 ))}
               </div>
