@@ -26,6 +26,7 @@ import {
 } from '@/lib/helpers/calculator';
 import {
   BIO_MEMORY_CARDS,
+  CHEM_FORMULAS,
   CHEM_MEMORY_CARDS,
   CHEM_POLYATOMIC_IONS,
   ENGLISH_12_TENSES,
@@ -50,6 +51,7 @@ import {
   transcribeAndTranslateDna,
 } from '@/lib/helpers/stem-tools';
 import type { FeatureFlags } from '@/types/domain';
+import { MathFormula } from './MathFormula';
 import { PeriodicTableWidget } from './PeriodicTableWidget';
 
 type HelperTab =
@@ -505,6 +507,30 @@ export function StudyHelpersDrawer({
                   </div>
 
                   <div className="space-y-2.5">
+                    {CHEM_FORMULAS.map((f) => (
+                      <div
+                        key={f.topic}
+                        className="p-3 rounded-xl bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] space-y-1.5"
+                      >
+                        <div className="text-xs font-bold text-indigo-600 dark:text-indigo-400">
+                          {f.topic}
+                        </div>
+                        <ul className="divide-y divide-[#EAEAE5] dark:divide-[#20242E]">
+                          {f.items.map((item, i) => (
+                            <li key={i} className="py-2 first:pt-1 last:pb-0.5 space-y-1">
+                              {item.label && (
+                                <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                                  {item.label}
+                                </div>
+                              )}
+                              <div className="text-sm text-slate-900 dark:text-slate-100">
+                                <MathFormula tex={item.tex} />
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
                     {CHEM_MEMORY_CARDS.map((card) => (
                       <div
                         key={card.title}
@@ -716,12 +742,16 @@ export function StudyHelpersDrawer({
                         {f.topic}
                       </div>
                       <ul className="divide-y divide-[#EAEAE5] dark:divide-[#20242E]">
-                        {f.items.map((line, i) => (
-                          <li
-                            key={i}
-                            className="py-1.5 first:pt-0.5 last:pb-0 text-xs font-mono text-slate-800 dark:text-slate-100 leading-relaxed"
-                          >
-                            {line}
+                        {f.items.map((item, i) => (
+                          <li key={i} className="py-2 first:pt-1 last:pb-0.5 space-y-1">
+                            {item.label && (
+                              <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                                {item.label}
+                              </div>
+                            )}
+                            <div className="text-sm text-slate-900 dark:text-slate-100">
+                              <MathFormula tex={item.tex} />
+                            </div>
                           </li>
                         ))}
                       </ul>
@@ -980,11 +1010,11 @@ export function StudyHelpersDrawer({
                         <tbody className="divide-y divide-[#E5E5E0] dark:divide-[#262B36]">
                           {MATH_TRIG_TABLE.map((row) => (
                             <tr key={row.deg}>
-                              <td className="py-1.5 font-bold">{row.deg}</td>
-                              <td className="py-1.5 text-slate-500">{row.rad}</td>
-                              <td className="py-1.5">{row.sin}</td>
-                              <td className="py-1.5">{row.cos}</td>
-                              <td className="py-1.5">{row.tan}</td>
+                              <td className="py-2 font-bold">{row.deg}</td>
+                              <td className="py-2 text-slate-500"><MathFormula tex={row.rad} /></td>
+                              <td className="py-2"><MathFormula tex={row.sin} /></td>
+                              <td className="py-2"><MathFormula tex={row.cos} /></td>
+                              <td className="py-2"><MathFormula tex={row.tan} /></td>
                             </tr>
                           ))}
                         </tbody>
@@ -1002,12 +1032,16 @@ export function StudyHelpersDrawer({
                           {f.topic}
                         </div>
                         <ul className="divide-y divide-[#EAEAE5] dark:divide-[#20242E]">
-                          {f.items.map((line, i) => (
-                            <li
-                              key={i}
-                              className="py-1.5 first:pt-0.5 last:pb-0 text-xs font-mono text-slate-800 dark:text-slate-100 leading-relaxed"
-                            >
-                              {line}
+                          {f.items.map((item, i) => (
+                            <li key={i} className="py-2 first:pt-1 last:pb-0.5 space-y-1">
+                              {item.label && (
+                                <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                                  {item.label}
+                                </div>
+                              )}
+                              <div className="text-sm text-slate-900 dark:text-slate-100">
+                                <MathFormula tex={item.tex} />
+                              </div>
                             </li>
                           ))}
                         </ul>

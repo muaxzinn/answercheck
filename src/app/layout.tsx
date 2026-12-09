@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { IBM_Plex_Sans_Thai, Inter, JetBrains_Mono, Sarabun } from 'next/font/google';
+import 'katex/dist/katex.min.css';
 import './globals.css';
 
 const inter = Inter({
