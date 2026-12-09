@@ -10,6 +10,7 @@ import {
   Plus,
   Settings,
 } from 'lucide-react';
+import { BrandLogo } from '@/components/brand/BrandLogo';
 import type { AccentPalette } from '@/components/theme';
 
 export type ShellTab = 'home' | 'library' | 'catalog' | 'settings';
@@ -72,9 +73,7 @@ export function AppShell({
         className="no-print hidden md:flex md:flex-col md:w-[76px] lg:w-64 shrink-0 sticky top-0 h-dvh bg-white dark:bg-[#13161D] border-r border-black/[0.06] dark:border-white/[0.07]"
       >
         <div className="pt-safe pb-3 min-h-[68px] px-3 lg:px-5 flex items-center justify-center lg:justify-start gap-3 border-b border-black/[0.06] dark:border-white/[0.07]">
-          <div className={`w-9 h-9 rounded-xl ${theme.solid} flex items-center justify-center shrink-0`}>
-            <CheckCircle2 className="w-4 h-4" />
-          </div>
+          <BrandLogo size={38} />
           <div className="hidden lg:block min-w-0">
             <div className="font-bold text-[15px] tracking-tight truncate">{appName}</div>
             <div className="text-[11px] text-slate-500 dark:text-slate-400">Hybrid Answer Sheet</div>

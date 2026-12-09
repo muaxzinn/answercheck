@@ -27,13 +27,13 @@ const PAPER_PRESETS: Array<{
   {
     id: 'a4_full',
     label: 'A4 เต็มแผ่น',
-    desc: '1 ชุด/แผ่น (สแกน OMR แม่นสุด)',
+    desc: '1 ชุดต่อแผ่น รองรับสแกนอัตโนมัติ',
     defaultOrientation: 'portrait',
   },
   {
     id: 'a4_half_2up',
-    label: 'A4 พับครึ่ง (2 ชุด)',
-    desc: 'แบ่งครึ่งมีเส้นประ 2 ชุด/แผ่น',
+    label: 'A4 พับครึ่ง 2 ชุด',
+    desc: 'แบ่งครึ่งมีเส้นประ 2 ชุดต่อแผ่น',
     defaultOrientation: 'landscape',
   },
   {
@@ -140,10 +140,10 @@ export function OmrPrintModal({ open, onClose, config }: OmrPrintModalProps) {
         <div className="px-4 sm:px-5 py-3.5 border-b border-[#E5E5E0] dark:border-[#262B36] flex items-center justify-between gap-3 shrink-0">
           <div className="min-w-0">
             <h2 className="text-base font-bold truncate">
-              ปริ้นกระดาษคำตอบ OMR (ฟอนต์สารบรรณมาตรฐาน)
+              ปริ้นกระดาษคำตอบ OMR
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 truncate tabular-nums">
-              {config.subjectName} • {config.chapterName} • {config.numQuestions} ข้อ ({dims.label})
+              {config.subjectName} • {config.numQuestions} ข้อ • {dims.label}
             </p>
           </div>
           <button
@@ -197,8 +197,8 @@ export function OmrPrintModal({ open, onClose, config }: OmrPrintModalProps) {
             <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36]">
               {(
                 [
-                  ['portrait', 'แนวตั้ง (Portrait)'],
-                  ['landscape', 'แนวนอน (Landscape)'],
+                  ['portrait', 'แนวตั้ง'],
+                  ['landscape', 'แนวนอน'],
                 ] as const
               ).map(([orient, label]) => (
                 <button
@@ -247,8 +247,8 @@ export function OmrPrintModal({ open, onClose, config }: OmrPrintModalProps) {
         <div className="px-4 sm:px-5 py-3.5 border-t border-[#E5E5E0] dark:border-[#262B36] flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-safe shrink-0">
           <p className="text-xs text-slate-500 dark:text-slate-400">
             {isCanonicalScan
-              ? 'โหมด A4 แนวตั้ง รองรับกล้องสแกน OMR อัตโนมัติ • ตั้งค่า Scale 100% ปิด Header/Footer'
-              : 'โหมดประหยัดกระดาษ/พับครึ่ง — สั่งปริ้นหรือบันทึกเป็น PDF ได้ทันที (Scale 100%, Margin 0)'}
+              ? 'โหมด A4 แนวตั้ง รองรับกล้องสแกนอัตโนมัติ • ตั้งค่า Scale 100%'
+              : 'โหมดประหยัดกระดาษและพับครึ่ง • สั่งปริ้นหรือบันทึกเป็น PDF ได้ทันที'}
           </p>
           <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0">
             <button

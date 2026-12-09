@@ -530,7 +530,7 @@ export function WorkspaceView({
             >
               <Columns2 className="w-4 h-4" />
               <span className="hidden xl:inline">
-                {chapter.attachment ? 'โจทย์ (แนบแล้ว)' : 'เปิดโจทย์ Split'}
+                {chapter.attachment ? 'โจทย์แนบแล้ว' : 'เปิดโจทย์คู่'}
               </span>
               {chapter.attachment && (
                 <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />

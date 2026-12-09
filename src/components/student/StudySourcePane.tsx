@@ -156,7 +156,7 @@ export function StudySourcePane({
             <FileText className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
           )}
           <span className="text-xs font-bold truncate">
-            {attachment ? attachment.name : 'เปิดไฟล์โจทย์คู่กระดาษคำตอบ (Split-Screen)'}
+            {attachment ? attachment.name : 'เปิดไฟล์โจทย์คู่กระดาษคำตอบ'}
           </span>
         </div>
 
@@ -275,7 +275,7 @@ export function StudySourcePane({
               <div className="px-3 py-1.5 bg-[#F8F8F7] dark:bg-[#0F1115] border-t border-[#E5E5E0] dark:border-[#262B36] flex items-center justify-between gap-2 text-[11px] text-slate-500">
                 <span className="truncate">
                   {attachment.provider === 'gdrive'
-                    ? 'โหมดพรีวิว Google Drive (ต้องตั้งค่าสิทธิ์ลิงก์เป็น "ทุกคนที่มีลิงก์ดูได้")'
+                    ? 'โหมดพรีวิว Google Drive — ตั้งค่าสิทธิ์ลิงก์เป็นทุกคนที่มีลิงก์ดูได้'
                     : 'หากเว็บปลายทางไม่อนุญาตให้ฝังหน้าจอ สามารถกดเปิดแท็บใหม่ได้'}
                 </span>
                 {attachment.url && (

@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Copy,
   Download,
+  FileText,
   Flag,
   KeyRound,
   Lock,
@@ -37,8 +38,11 @@ import {
   type SiteSettings,
   type UserReportRecord,
 } from '@/types/domain';
+import { BrandLogo } from '@/components/brand/BrandLogo';
+import type { UniversalOmrTemplate } from '@/lib/omr/universal-presets';
 import { CatalogManagerTab } from './CatalogManagerTab';
 import { ReportsTab } from './ReportsTab';
+import { UniversalOmrTab } from './UniversalOmrTab';
 
 interface FlagDetail {
   key: FeatureFlagKey;
@@ -89,7 +93,7 @@ const FLAG_LABELS: Record<FeatureFlagKey, { title: string; desc: string }> = {
   },
 };
 
-type AdminTab = 'catalog' | 'reports' | 'keys' | 'flags' | 'settings' | 'security';
+type AdminTab = 'catalog' | 'omr' | 'reports' | 'keys' | 'flags' | 'settings' | 'security';
 
 export function AdminConsole() {
   const [authState, setAuthState] = useState<'loading' | 'unauth' | 'auth'>('loading');
@@ -100,8 +104,9 @@ export function AdminConsole() {
   const [tab, setTab] = useState<AdminTab>('catalog');
   const [toast, setToast] = useState<string | null>(null);
 
-  // Catalog & Reports state
+  // Catalog, Universal OMR & Reports state
   const [catalogBooks, setCatalogBooks] = useState<CatalogBook[]>([]);
+  const [omrTemplates, setOmrTemplates] = useState<UniversalOmrTemplate[]>([]);
   const [reports, setReports] = useState<UserReportRecord[]>([]);
 
   // Keys state
@@ -151,8 +156,9 @@ export function AdminConsole() {
       return;
     }
 
-    const [catalogRes, reportsRes, keysRes, flagsRes, settingsRes, auditRes] = await Promise.all([
+    const [catalogRes, omrRes, reportsRes, keysRes, flagsRes, settingsRes, auditRes] = await Promise.all([
       fetch('/api/admin/catalog', { cache: 'no-store' }),
+      fetch('/api/admin/omr-templates', { cache: 'no-store' }),
       fetch('/api/admin/reports', { cache: 'no-store' }),
       fetch('/api/admin/keys', { cache: 'no-store' }),
       fetch('/api/admin/flags', { cache: 'no-store' }),
@@ -165,8 +171,9 @@ export function AdminConsole() {
       return;
     }
 
-    const [catalogData, reportsData, keysData, flagsData, settingsData, auditData] = await Promise.all([
+    const [catalogData, omrData, reportsData, keysData, flagsData, settingsData, auditData] = await Promise.all([
       catalogRes.json(),
+      omrRes.json(),
       reportsRes.json(),
       keysRes.json(),
       flagsRes.json(),
@@ -175,6 +182,7 @@ export function AdminConsole() {
     ]);
 
     setCatalogBooks(catalogData.books || []);
+    setOmrTemplates(omrData.templates || []);
     setReports(reportsData.reports || []);
     setKeys(keysData.keys || []);
     setFlags({ ...DEFAULT_FEATURE_FLAGS, ...(flagsData.flags || {}) });
@@ -409,8 +417,11 @@ export function AdminConsole() {
   };
 
   const openReportCount = reports.filter((r) => r.status === 'open').length;
+  const activeKeyCount = keys.filter((k) => k.status === 'active').length;
+  const activeOmrCount = omrTemplates.filter((t) => t.active).length;
   const navItems: Array<{ id: AdminTab; label: string; shortLabel: string; icon: typeof Shield; badge?: number }> = [
     { id: 'catalog', label: 'คลังหนังสือกลาง', shortLabel: 'หนังสือ', icon: BookMarked },
+    { id: 'omr', label: 'กระดาษส่วนกลาง', shortLabel: 'กระดาษ', icon: FileText },
     { id: 'reports', label: 'รายงาน & ข้อความ', shortLabel: 'รายงาน', icon: MessageSquareWarning, badge: openReportCount },
     { id: 'keys', label: 'Access Keys', shortLabel: 'คีย์', icon: KeyRound },
     { id: 'flags', label: 'Feature Flags', shortLabel: 'Flags', icon: Flag },
@@ -433,10 +444,8 @@ export function AdminConsole() {
 
       {/* Tablet / Desktop Fixed Left Sidebar (matches Student AppShell!) */}
       <aside className="hidden md:flex md:flex-col md:w-[76px] lg:w-60 shrink-0 sticky top-0 h-dvh bg-white dark:bg-[#161920] border-r border-[#E5E5E0] dark:border-[#262B36]">
-        <div className="h-14 px-3 lg:px-4 flex items-center justify-center lg:justify-start gap-2.5 border-b border-[#E5E5E0] dark:border-[#262B36]">
-          <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
-            <Shield className="w-4 h-4" />
-          </div>
+        <div className="pt-safe pb-2.5 min-h-[60px] px-3 lg:px-4 flex items-center justify-center lg:justify-start gap-2.5 border-b border-[#E5E5E0] dark:border-[#262B36]">
+          <BrandLogo size={34} />
           <span className="hidden lg:inline font-bold text-sm truncate">AnswerCheck Admin</span>
         </div>
 
@@ -514,6 +523,34 @@ export function AdminConsole() {
         </header>
 
         <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 pt-5 space-y-5">
+          {/* Overview KPI Strip */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] rounded-xl p-3.5">
+              <div className="text-[11px] font-semibold text-slate-500">คลังหนังสือทางการ</div>
+              <div className="text-xl font-bold font-mono tabular-nums mt-1">{catalogBooks.length}</div>
+            </div>
+            <div className="bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] rounded-xl p-3.5">
+              <div className="text-[11px] font-semibold text-slate-500">กระดาษส่วนกลาง</div>
+              <div className="text-xl font-bold font-mono tabular-nums mt-1 text-indigo-600 dark:text-indigo-400">{activeOmrCount}</div>
+            </div>
+            <div className="bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] rounded-xl p-3.5">
+              <div className="text-[11px] font-semibold text-slate-500">คีย์ที่ใช้งานอยู่</div>
+              <div className="text-xl font-bold font-mono tabular-nums mt-1 text-emerald-600 dark:text-emerald-400">{activeKeyCount}</div>
+            </div>
+            <div className="bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] rounded-xl p-3.5">
+              <div className="text-[11px] font-semibold text-slate-500">รายงานรอตรวจสอบ</div>
+              <div className="text-xl font-bold font-mono tabular-nums mt-1 text-amber-600 dark:text-amber-400">{openReportCount}</div>
+            </div>
+          </div>
+
+          {tab === 'omr' && (
+            <UniversalOmrTab
+              templates={omrTemplates}
+              onRefresh={loadAllAdminData}
+              showToast={showToast}
+            />
+          )}
+
           {tab === 'reports' && (
             <ReportsTab
               reports={reports}

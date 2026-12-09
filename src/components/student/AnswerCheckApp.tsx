@@ -14,7 +14,14 @@ import {
   Wrench,
 } from 'lucide-react';
 import { StudyHelpersDrawer } from '@/components/helpers/StudyHelpersDrawer';
+import { BrandLogo } from '@/components/brand/BrandLogo';
 import { OmrPrintModal } from '@/components/omr/OmrPrintModal';
+import type { OmrSheetConfig } from '@/lib/omr/layout';
+import {
+  DEFAULT_UNIVERSAL_OMR_TEMPLATES,
+  universalTemplateToSheetConfig,
+  type UniversalOmrTemplate,
+} from '@/lib/omr/universal-presets';
 import { OmrScannerModal } from '@/components/omr/OmrScannerModal';
 import { ACCENT_THEMES } from '@/components/theme';
 import { syncCatalogBookToLocalDB } from '@/lib/storage/catalog-sync';
@@ -92,6 +99,8 @@ export function AnswerCheckApp() {
   // Central Book Catalog from Cloudflare D1
   const [catalogBooks, setCatalogBooks] = useState<CatalogBook[]>([]);
   const [catalogLoading, setCatalogLoading] = useState(false);
+  const [universalTemplates, setUniversalTemplates] = useState<UniversalOmrTemplate[]>(DEFAULT_UNIVERSAL_OMR_TEMPLATES);
+  const [universalPrintConfig, setUniversalPrintConfig] = useState<OmrSheetConfig | null>(null);
 
   // Unified Shell Navigation + Focused Detail Views
   const [shellTab, setShellTab] = useState<ShellTab>('home');
@@ -121,10 +130,19 @@ export function AnswerCheckApp() {
   const fetchCatalog = useCallback(async () => {
     setCatalogLoading(true);
     try {
-      const res = await fetch('/api/catalog', { cache: 'no-store' });
+      const [res, omrRes] = await Promise.all([
+        fetch('/api/catalog', { cache: 'no-store' }),
+        fetch('/api/omr-templates', { cache: 'no-store' }),
+      ]);
       if (res.ok) {
         const data = await res.json();
         setCatalogBooks(data.books || []);
+      }
+      if (omrRes.ok) {
+        const omrData = await omrRes.json();
+        if (omrData.ok && Array.isArray(omrData.templates) && omrData.templates.length > 0) {
+          setUniversalTemplates(omrData.templates);
+        }
       }
     } catch {
       // keep existing catalog cache in memory
@@ -470,9 +488,7 @@ export function AnswerCheckApp() {
         <div className="w-full max-w-md bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] rounded-xl p-6 sm:p-7 space-y-6">
           <div className="space-y-2">
             <div className="flex items-center gap-2.5">
-              <div className={`w-9 h-9 rounded-lg ${theme.solid} flex items-center justify-center`}>
-                <Lock className="w-4 h-4" />
-              </div>
+              <BrandLogo size={42} />
               <h1 className="text-xl font-bold tracking-tight">
                 {session.siteSettings.lockScreenTitle}
               </h1>
@@ -917,6 +933,8 @@ export function AnswerCheckApp() {
             onLoadSampleChapter={handleLoadSampleChapter}
             onGoToLibrary={() => setShellTab('library')}
             onGoToCatalog={() => setShellTab('catalog')}
+            universalTemplates={universalTemplates}
+            onPrintUniversalTemplate={(tpl) => setUniversalPrintConfig(universalTemplateToSheetConfig(tpl))}
             onSyncBook={handleSyncCatalogBook}
           />
         ) : shellTab === 'library' ? (
@@ -981,6 +999,14 @@ export function AnswerCheckApp() {
         onLoadSampleChapter={handleLoadSampleChapter}
       />
 
+      {universalPrintConfig && (
+        <OmrPrintModal
+          open
+          onClose={() => setUniversalPrintConfig(null)}
+          config={universalPrintConfig}
+        />
+      )}
+
       <CreateSheetModal
         open={createModalOpen}
         onClose={() => setCreateModalOpen(false)}
@@ -989,6 +1015,8 @@ export function AnswerCheckApp() {
         omrScannerEnabled={session.flags.omr_scanner_enabled}
         theme={theme}
         onCreate={handleCreateCustomChapter}
+        universalTemplates={universalTemplates}
+        onPrintUniversalTemplate={(tpl) => setUniversalPrintConfig(universalTemplateToSheetConfig(tpl))}
         onQuickScanChapter={(subId, chId, hasKey) => {
           openChapterWorkspace(subId, chId, false);
           if (hasKey) {

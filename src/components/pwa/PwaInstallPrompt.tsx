@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Download, Share, X } from 'lucide-react';
+import { Download, Share, X } from 'lucide-react';
+import { BrandLogo } from '@/components/brand/BrandLogo';
 import {
   detectIsIosOrIpadOs,
   detectIsStandalone,
@@ -105,9 +106,7 @@ export function PwaInstallPrompt() {
     >
       <div className="pointer-events-auto w-full sm:w-[360px] rounded-2xl bg-white/95 dark:bg-[#161920]/95 backdrop-blur-md border border-indigo-200/80 dark:border-indigo-500/30 shadow-[0_12px_36px_rgba(15,23,42,0.18)] p-3.5 space-y-2.5">
         <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
-            <CheckCircle2 className="w-5 h-5" />
-          </div>
+          <BrandLogo size={40} />
           <div className="flex-1 min-w-0">
             <div className="text-xs font-bold text-slate-900 dark:text-white">
               ติดตั้ง AnswerCheck เป็นแอปบนเครื่อง
@@ -133,17 +132,17 @@ export function PwaInstallPrompt() {
               <>
                 <div className="font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
                   <Share className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-                  <span>วิธีติดตั้งบน iPhone / iPad (Safari):</span>
+                  <span>วิธีติดตั้งบน iPhone และ iPad:</span>
                 </div>
-                <p>1. แตะปุ่มแชร์ (Share) ที่แถบเครื่องมือ Safari</p>
-                <p>2. เลือกเมนู &ldquo;เพิ่มไปยังหน้าจอโฮม&rdquo; (Add to Home Screen)</p>
+                <p>1. แตะปุ่มแชร์ที่แถบเครื่องมือด้านล่างหรือด้านบน</p>
+                <p>2. เลือกเมนู &ldquo;เพิ่มไปยังหน้าจอโฮม&rdquo;</p>
               </>
             ) : (
               <>
                 <div className="font-semibold text-slate-800 dark:text-slate-100">
                   วิธีติดตั้งบนเบราว์เซอร์ของคุณ:
                 </div>
-                <p>แตะไอคอนติดตั้งที่แถบที่อยู่ (Address Bar) หรือเปิดเมนูเบราว์เซอร์แล้วเลือก &ldquo;ติดตั้งแอป / Add to Home Screen&rdquo;</p>
+                <p>แตะไอคอนติดตั้งที่แถบด้านบน หรือเปิดเมนูเบราว์เซอร์แล้วเลือก &ldquo;ติดตั้งแอป&rdquo;</p>
               </>
             )}
           </div>
@@ -155,7 +154,7 @@ export function PwaInstallPrompt() {
             onClick={handleDismiss}
             className="min-h-[36px] px-2.5 rounded-xl text-[11px] font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1F2430]"
           >
-            ไว้ทีหลัง (ซ่อน 7 วัน)
+            ไว้ทีหลัง
           </button>
           <button
             type="button"

@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { AlertCircle, Camera, KeyRound, Plus, X } from 'lucide-react';
+import { AlertCircle, Camera, FileText, KeyRound, Plus, Printer, X } from 'lucide-react';
+import type { UniversalOmrTemplate } from '@/lib/omr/universal-presets';
 import type { AccentPalette } from '@/components/theme';
 import { CHOICE_PRESETS } from '@/lib/storage/db';
 import type { ChoicePresetKey, Subject } from '@/types/domain';
@@ -19,15 +20,17 @@ interface CreateSheetModalProps {
     numQuestions: number;
     choices: string[];
   }) => void;
+  universalTemplates?: UniversalOmrTemplate[];
+  onPrintUniversalTemplate?: (tpl: UniversalOmrTemplate) => void;
   onQuickScanChapter?: (subjectId: string, chapterId: string, hasKey: boolean) => void;
 }
 
 const EXAM_TEMPLATES = [
-  { label: "A-Level (30 ข้อ • 5 ตัวเลือก)", subject: "A-Level", chapter: "ชุดฝึกทำที่ 1", count: 30, preset: "th5" as ChoicePresetKey },
-  { label: "TGAT/TPAT (60 ข้อ • 5 ตัวเลือก)", subject: "TGAT ความถนัดทั่วไป", chapter: "พาร์ทฝึกทำที่ 1", count: 60, preset: "th5" as ChoicePresetKey },
-  { label: "ก.พ. ภาค ก. (50 ข้อ • ก-ง)", subject: "ก.พ. ภาค ก.", chapter: "ชุดความสามารถทั่วไป", count: 50, preset: "th4" as ChoicePresetKey },
-  { label: "TOEIC (100 ข้อ • A-D)", subject: "TOEIC Reading/Listening", chapter: "Practice Test 1", count: 100, preset: "en4" as ChoicePresetKey },
-  { label: "แบบฝึกท้ายบท (20 ข้อ • ก-ง)", subject: "", chapter: "แบบฝึกหัดท้ายบทที่ 1", count: 20, preset: "th4" as ChoicePresetKey },
+  { label: "A-Level • 30 ข้อ 5 ตัวเลือก", subject: "A-Level", chapter: "ชุดฝึกทำที่ 1", count: 30, preset: "th5" as ChoicePresetKey },
+  { label: "TGAT/TPAT • 60 ข้อ 5 ตัวเลือก", subject: "TGAT ความถนัดทั่วไป", chapter: "พาร์ทฝึกทำที่ 1", count: 60, preset: "th5" as ChoicePresetKey },
+  { label: "ก.พ. ภาค ก. • 50 ข้อ ก-ง", subject: "ก.พ. ภาค ก.", chapter: "ชุดความสามารถทั่วไป", count: 50, preset: "th4" as ChoicePresetKey },
+  { label: "TOEIC • 100 ข้อ A-D", subject: "TOEIC Reading/Listening", chapter: "Practice Test 1", count: 100, preset: "en4" as ChoicePresetKey },
+  { label: "แบบฝึกท้ายบท • 20 ข้อ ก-ง", subject: "", chapter: "แบบฝึกหัดท้ายบทที่ 1", count: 20, preset: "th4" as ChoicePresetKey },
 ];
 
 export function CreateSheetModal({
@@ -38,6 +41,8 @@ export function CreateSheetModal({
   omrScannerEnabled,
   theme,
   onCreate,
+  universalTemplates = [],
+  onPrintUniversalTemplate,
   onQuickScanChapter,
 }: CreateSheetModalProps) {
   const [sheetMode, setSheetMode] = useState<'create' | 'quick-scan'>('create');
@@ -152,6 +157,42 @@ export function CreateSheetModal({
 
         {sheetMode === 'quick-scan' && onQuickScanChapter ? (
           <div className="overflow-y-auto p-5 space-y-3 pb-safe">
+            {/* Universal Central OMR PDF Hub inside Scan Modal */}
+            {universalTemplates.length > 0 && onPrintUniversalTemplate && (
+              <div className="rounded-xl border border-indigo-200/80 dark:border-indigo-500/30 bg-indigo-50/60 dark:bg-indigo-500/10 p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-indigo-800 dark:text-indigo-200">
+                    <FileText className="w-4 h-4 shrink-0" />
+                    <span>กระดาษคำตอบส่วนกลาง PDF</span>
+                  </div>
+                  <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-300">
+                    ใช้ได้กับทุกข้อสอบ
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {universalTemplates.slice(0, 4).map((tpl) => (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onPrintUniversalTemplate(tpl);
+                      }}
+                      className="text-left p-2.5 rounded-lg bg-white dark:bg-[#13161D] border border-indigo-200/70 dark:border-indigo-500/25 hover:border-indigo-500 transition-colors flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold truncate">{tpl.title}</div>
+                        <div className="text-[10px] text-slate-500 tabular-nums truncate">
+                          {tpl.numQuestions} ข้อ • {tpl.choices.join(" ")}
+                        </div>
+                      </div>
+                      <Printer className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="flex items-start gap-2.5 p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200/80 dark:border-amber-500/25 text-amber-900 dark:text-amber-200 text-xs">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>
@@ -198,7 +239,7 @@ export function CreateSheetModal({
                       {ready ? (
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-semibold shrink-0 tabular-nums">
                           <Camera className="w-3.5 h-3.5" />
-                          <span>พร้อมสแกน ({item.keyCount}/{item.total})</span>
+                          <span>พร้อมสแกน {item.keyCount}/{item.total}</span>
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 text-xs font-semibold shrink-0">
@@ -217,7 +258,7 @@ export function CreateSheetModal({
             {!defaultSubjectName && (
               <div>
                 <span className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                  เทมเพลตข้อสอบมาตรฐาน (แตะเพื่อกรอกโครงสร้างอัตโนมัติ)
+                  เทมเพลตข้อสอบมาตรฐาน
                 </span>
                 <div className="flex flex-wrap gap-1.5">
                   {EXAM_TEMPLATES.map((tpl) => (

@@ -17,7 +17,9 @@ import {
   Sparkles,
   Target,
 } from 'lucide-react';
+import { BrandLogo } from '@/components/brand/BrandLogo';
 import { ACCENT_THEMES, type AccentPalette } from '@/components/theme';
+import type { UniversalOmrTemplate } from '@/lib/omr/universal-presets';
 import { computeStudyAnalytics } from '@/lib/storage/analytics';
 import { getChapterStats } from '@/lib/storage/db';
 import type { CatalogBook, StudentLocalDB } from '@/types/domain';
@@ -34,6 +36,8 @@ interface HomeViewProps {
   onLoadSampleChapter: () => void;
   onGoToLibrary: () => void;
   onGoToCatalog: () => void;
+  universalTemplates?: UniversalOmrTemplate[];
+  onPrintUniversalTemplate?: (tpl: UniversalOmrTemplate) => void;
   onSyncBook: (book: CatalogBook) => void;
 }
 
@@ -49,6 +53,8 @@ export function HomeView({
   onLoadSampleChapter,
   onGoToLibrary,
   onGoToCatalog,
+  universalTemplates = [],
+  onPrintUniversalTemplate,
   onSyncBook,
 }: HomeViewProps) {
   const stats = useMemo(() => computeStudyAnalytics(db), [db]);
@@ -88,7 +94,7 @@ export function HomeView({
               <span>เป้าหมายฝึกทำโจทย์วันนี้</span>
             </span>
             <span className="font-mono font-bold tabular-nums">
-              {stats.todayQuestionsCount} / {dailyGoal} ข้อ ({dailyPct}%)
+              {stats.todayQuestionsCount} / {dailyGoal} ข้อ • {dailyPct}%
             </span>
           </div>
           <div className="h-2 rounded-full bg-[#F0F0EC] dark:bg-[#1C202B] overflow-hidden">
@@ -215,6 +221,65 @@ export function HomeView({
               <Sparkles className="w-4 h-4" />
               <span>โหลดชุดทดลอง 10 ข้อ</span>
             </button>
+          </div>
+        </section>
+      )}
+
+      {/* 2.5 Free Universal OMR Answer Sheets Hub */}
+      {universalTemplates.length > 0 && onPrintUniversalTemplate && (
+        <section className="bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] rounded-2xl p-4 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] space-y-3.5">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <BrandLogo size={38} />
+              <div className="min-w-0">
+                <h2 className="text-sm sm:text-base font-bold truncate">
+                  แจกกระดาษคำตอบส่วนกลาง ฟรี
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                  กระดาษคำตอบ PDF มาตรฐาน ใช้ฝนและสแกนได้กับข้อสอบทุกชุด
+                </p>
+              </div>
+            </div>
+            <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[11px] font-bold shrink-0">
+              <Download className="w-3.5 h-3.5" />
+              <span>PDF พร้อมปริ้น</span>
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            {universalTemplates.map((tpl) => (
+              <button
+                key={tpl.id}
+                type="button"
+                onClick={() => onPrintUniversalTemplate(tpl)}
+                className="group text-left p-3.5 rounded-xl bg-[#F8F8F7] dark:bg-[#0F1115] border border-black/[0.06] dark:border-white/[0.07] hover:border-indigo-500 transition-colors flex flex-col justify-between gap-2.5"
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="text-xs font-bold group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                      {tpl.title}
+                    </span>
+                    {tpl.badge && (
+                      <span className="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold shrink-0">
+                        {tpl.badge}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2">
+                    {tpl.subtitle}
+                  </p>
+                </div>
+                <div className="flex items-center justify-between pt-2 border-t border-black/[0.05] dark:border-white/[0.06] text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">
+                  <span className="font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+                    {tpl.choices.join(" ")}
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>ปริ้น / PDF</span>
+                  </span>
+                </div>
+              </button>
+            ))}
           </div>
         </section>
       )}

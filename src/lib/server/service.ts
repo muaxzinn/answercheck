@@ -1,4 +1,9 @@
 import {
+  parseUniversalOmrTemplates,
+  UNIVERSAL_OMR_SETTINGS_KEY,
+  type UniversalOmrTemplate,
+} from '@/lib/omr/universal-presets';
+import {
   DEFAULT_SITE_SETTINGS,
   type AccessKeyExpiryMode,
   type AccessKeyMode,
@@ -426,4 +431,23 @@ export async function verifyActiveSessionKey(
     act.id,
   ]);
   return { valid: true, key };
+}
+
+export async function getUniversalOmrTemplates(db: SqlAdapter): Promise<UniversalOmrTemplate[]> {
+  const row = await db.first<{ value_json: string }>(
+    'SELECT value_json FROM site_settings WHERE key = ?',
+    [UNIVERSAL_OMR_SETTINGS_KEY]
+  );
+  return parseUniversalOmrTemplates(row?.value_json);
+}
+
+export async function saveUniversalOmrTemplates(
+  db: SqlAdapter,
+  templates: UniversalOmrTemplate[]
+): Promise<void> {
+  await db.run(
+    `INSERT INTO site_settings (key, value_json, updated_at) VALUES (?, ?, ?)
+     ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`,
+    [UNIVERSAL_OMR_SETTINGS_KEY, JSON.stringify(templates), new Date().toISOString()]
+  );
 }
