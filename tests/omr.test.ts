@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { scanOmrImage } from '@/lib/omr/engine';
-import { buildOmrLayout, getPageDimensionsMm, renderOmrDocumentSvg, renderOmrSheetSvg, type OmrSheetConfig } from '@/lib/omr/layout';
+import { buildOmrLayout, getPageDimensionsMm, inspectOmrBubbleSpec, OMR_BUBBLE_STANDARD_MM, renderOmrDocumentSvg, renderOmrSheetSvg, type OmrSheetConfig } from '@/lib/omr/layout';
 
 /**
  * Renders a synthetic RGBA raster image of an AnswerCheck OMR sheet
@@ -172,5 +172,20 @@ describe('OMR Layout & Pure TS Scanner Engine', () => {
     expect(a5.w).toBe(210);
     expect(a5.h).toBe(148);
     expect(a5.cssPageSize).toBe('A5 landscape');
+  });
+
+  it('auto-optimizes bubble diameter strictly within official OMR standard (3.2–4.6 mm) on A4', () => {
+    for (const numQuestions of [10, 20, 30, 50, 60, 100]) {
+      const cfg: OmrSheetConfig = {
+        subjectName: 'กระดาษคำตอบ',
+        chapterName: 'มาตรฐาน',
+        numQuestions,
+        choices: ['1', '2', '3', '4', '5'],
+      };
+      const spec = inspectOmrBubbleSpec(cfg, { preset: 'a4_full', orientation: 'portrait' });
+      expect(spec.diameterMm).toBeGreaterThanOrEqual(OMR_BUBBLE_STANDARD_MM.minDiameter);
+      expect(spec.diameterMm).toBeLessThanOrEqual(OMR_BUBBLE_STANDARD_MM.maxDiameter);
+      expect(spec.inStandardRange).toBe(true);
+    }
   });
 });

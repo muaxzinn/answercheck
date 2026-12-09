@@ -69,6 +69,22 @@ export interface OmrLayout {
 export const A4_MM = { w: 210, h: 297 } as const;
 export const A5_MM = { w: 148, h: 210 } as const;
 
+/**
+ * Official OMR Optical Scanning & 2B Pencil Ergonomic Standards (Scantron / TCAS / NIETS)
+ * - Golden Target Diameter: 4.0 mm (radius 2.0 mm)
+ * - Certified Standard Range: 3.2 mm – 4.6 mm (radius 1.6 mm – 2.3 mm)
+ * - Horizontal Center-to-Center Pitch: >= 1.38 × diameter (clean white separation)
+ * - Vertical Row Pitch: >= 1.48 × diameter
+ */
+export const OMR_BUBBLE_STANDARD_MM = {
+  minDiameter: 3.2,
+  idealDiameter: 4.0,
+  maxDiameter: 4.6,
+  minPitchRatio: 1.38,
+  idealPitchRatio: 1.48,
+  minRowPitchRatio: 1.48,
+} as const;
+
 // 4 solid black corner fiducial markers framing the canonical A4 Portrait answer grid
 export const CORNER_MARKERS: OmrMarker[] = [
   { id: 'TL', x: 14, y: 52, size: 8 },
@@ -136,55 +152,92 @@ function buildPanelLayout(config: OmrSheetConfig, panel: PanelGeometry): OmrLayo
     gridBottom = mBottom - (isCompact ? 5.5 : 7);
   }
 
-  // Choose balanced column count based on question count & panel aspect ratio
-  let columns: number;
-  if (canonicalA4) {
-    columns = numQuestions <= 20 ? 1 : numQuestions <= 50 ? 2 : numQuestions <= 75 ? 3 : 4;
-  } else if (isWide && h < 175) {
-    // A5 Landscape (210 × 148.5 mm): short & wide -> prefer 2–5 columns
-    columns = numQuestions <= 15 ? 2 : numQuestions <= 36 ? 3 : numQuestions <= 64 ? 4 : 5;
-  } else if (isWide) {
-    // A4 Landscape (297 × 210 mm)
-    columns = numQuestions <= 20 ? 2 : numQuestions <= 45 ? 3 : numQuestions <= 80 ? 4 : 5;
-  } else {
-    // A5 Portrait (148 × 210 mm)
-    columns = numQuestions <= 20 ? 1 : numQuestions <= 50 ? 2 : numQuestions <= 78 ? 3 : 4;
-  }
-
-  const rowsPerCol = Math.ceil(numQuestions / columns);
   const gridW = gridRight - gridLeft;
   const gridH = gridBottom - gridTop;
 
-  const colGap =
-    columns === 1
-      ? 0
-      : columns === 2
-        ? isCompact
-          ? 6
-          : 12
-        : columns === 3
+  // Automatic OMR Standard Solver: evaluate candidate column counts (1..5) and pick the layout
+  // whose bubble diameter lands closest to the golden standard (Ø 4.0 mm, range Ø 3.2–4.6 mm)
+  const maxCols = isWide ? 5 : 4;
+  let best = {
+    columns: 1,
+    rowsPerCol: numQuestions,
+    colGap: 0,
+    colWidth: gridW,
+    labelReserve: 9,
+    rowStep: 7.5,
+    bubbleRadius: OMR_BUBBLE_STANDARD_MM.idealDiameter / 2,
+    bubbleStep: OMR_BUBBLE_STANDARD_MM.idealDiameter * OMR_BUBBLE_STANDARD_MM.idealPitchRatio,
+    score: -Infinity,
+  };
+
+  for (let c = 1; c <= maxCols; c++) {
+    if (c > numQuestions) break;
+    const rows = Math.ceil(numQuestions / c);
+    const gap =
+      c === 1
+        ? 0
+        : c === 2
           ? isCompact
-            ? 4.5
-            : 7
-          : isCompact
-            ? 3.2
-            : 4.5;
+            ? 5.5
+            : 11
+          : c === 3
+            ? isCompact
+              ? 4
+              : 6.5
+            : isCompact
+              ? 2.8
+              : 4.5;
+    const colW = (gridW - gap * (c - 1)) / c;
+    const lblReserve = c >= 4 ? (isCompact ? 5.4 : 7.2) : isCompact ? 6.8 : 9.5;
+    const bubbleArea = colW - lblReserve - (isCompact ? 1.2 : 2.0);
+    if (bubbleArea <= 0) continue;
 
-  const colWidth = (gridW - colGap * (columns - 1)) / columns;
-  const maxRowStep = canonicalA4 ? 9.5 : isCompact ? 7.2 : 8.8;
-  const rowStep = Math.min(maxRowStep, gridH / Math.max(rowsPerCol, 1));
+    const rawRowStep = gridH / Math.max(rows, 1);
+    const maxDiamByRow = rawRowStep / OMR_BUBBLE_STANDARD_MM.minRowPitchRatio;
+    const maxDiamByCol = bubbleArea / (numChoices * OMR_BUBBLE_STANDARD_MM.minPitchRatio);
+    const achievableDiam = Math.min(maxDiamByRow, maxDiamByCol);
 
-  const labelReserve = columns >= 4 ? (isCompact ? 5.8 : 7.5) : isCompact ? 7.2 : 10;
-  const minR = canonicalA4 ? 1.85 : 1.35;
-  const maxR = canonicalA4 ? 2.7 : isCompact ? 2.1 : 2.55;
-  const bubbleRadius = Math.max(
-    minR,
-    Math.min(maxR, rowStep * 0.31, (colWidth - labelReserve - 1.5) / (numChoices * 2.65))
-  );
+    // Clamp to certified standard ceiling (4.6 mm) and ergonomic floor (2.6 mm on ultra-dense A5 100Q)
+    const hardFloor = canonicalA4 ? OMR_BUBBLE_STANDARD_MM.minDiameter : 2.6;
+    const diameter = Math.max(
+      hardFloor,
+      Math.min(OMR_BUBBLE_STANDARD_MM.maxDiameter, achievableDiam)
+    );
+    const radius = Number((diameter / 2).toFixed(2));
 
-  const bubbleAreaW = colWidth - labelReserve - (isCompact ? 1.2 : 2);
-  const bubbleStep =
-    numChoices > 1 ? Math.min(bubbleRadius * 2.9, bubbleAreaW / numChoices) : bubbleRadius * 2.8;
+    // Comfortable row step (proportional to bubble diameter, never overly stretched)
+    const idealRowStep = diameter * 1.82;
+    const rowStep = Math.min(rawRowStep, Math.max(diameter * OMR_BUBBLE_STANDARD_MM.minRowPitchRatio, idealRowStep));
+
+    // Comfortable horizontal center-to-center pitch
+    const maxStep = bubbleArea / Math.max(numChoices, 1);
+    const bubbleStep = Math.min(maxStep, diameter * OMR_BUBBLE_STANDARD_MM.idealPitchRatio);
+
+    // Score: strongly prefer diameters inside [3.2, 4.6] mm closest to golden 4.0 mm,
+    // with a gentle tie-breaker favoring fewer wasted columns & clean vertical rhythm
+    const inStandard =
+      achievableDiam >= OMR_BUBBLE_STANDARD_MM.minDiameter ? 100 : achievableDiam * 25;
+    const distFromIdeal = Math.abs(diameter - OMR_BUBBLE_STANDARD_MM.idealDiameter);
+    const fillBalance = Math.min(1, (rows * rowStep) / gridH);
+    const score = inStandard - distFromIdeal * 14 + fillBalance * 3 - c * 0.4;
+
+    if (score > best.score) {
+      best = {
+        columns: c,
+        rowsPerCol: rows,
+        colGap: gap,
+        colWidth: colW,
+        labelReserve: lblReserve,
+        rowStep,
+        bubbleRadius: radius,
+        bubbleStep,
+        score,
+      };
+    }
+  }
+
+  const { columns, rowsPerCol, colGap, colWidth, labelReserve, rowStep, bubbleRadius, bubbleStep } =
+    best;
 
   const questions: OmrQuestionLayout[] = [];
   const columnHeaders: OmrLayout['columnHeaders'] = [];
@@ -540,4 +593,23 @@ export function renderOmrDocumentSvg(
  */
 export function renderOmrSheetSvg(config: OmrSheetConfig): string {
   return renderOmrDocumentSvg(config, DEFAULT_OMR_PRINT_OPTIONS);
+}
+
+export function inspectOmrBubbleSpec(
+  config: OmrSheetConfig,
+  options: Pick<OmrPrintOptions, 'preset' | 'orientation'>
+): { diameterMm: number; columns: number; inStandardRange: boolean } {
+  const { w, h } = getPageDimensionsMm(options);
+  const panelW = options.preset === 'a4_half_2up' && options.orientation === 'landscape' ? w / 2 : w;
+  const panelH = options.preset === 'a4_half_2up' && options.orientation === 'portrait' ? h / 2 : h;
+  const canonicalA4 = options.preset === 'a4_full' && options.orientation === 'portrait';
+  const layout = buildPanelLayout(config, { w: panelW, h: panelH, canonicalA4 });
+  const diameterMm = Number((layout.bubbleRadius * 2).toFixed(1));
+  return {
+    diameterMm,
+    columns: layout.columns,
+    inStandardRange:
+      diameterMm >= OMR_BUBBLE_STANDARD_MM.minDiameter &&
+      diameterMm <= OMR_BUBBLE_STANDARD_MM.maxDiameter,
+  };
 }
