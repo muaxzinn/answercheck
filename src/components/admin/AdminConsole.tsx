@@ -13,6 +13,7 @@ import {
   KeyRound,
   Lock,
   LogOut,
+  MessageSquareWarning,
   Palette,
   Plus,
   RefreshCw,
@@ -34,8 +35,10 @@ import {
   type FeatureFlagKey,
   type FeatureFlags,
   type SiteSettings,
+  type UserReportRecord,
 } from '@/types/domain';
 import { CatalogManagerTab } from './CatalogManagerTab';
+import { ReportsTab } from './ReportsTab';
 
 interface FlagDetail {
   key: FeatureFlagKey;
@@ -86,7 +89,7 @@ const FLAG_LABELS: Record<FeatureFlagKey, { title: string; desc: string }> = {
   },
 };
 
-type AdminTab = 'catalog' | 'keys' | 'flags' | 'settings' | 'security';
+type AdminTab = 'catalog' | 'reports' | 'keys' | 'flags' | 'settings' | 'security';
 
 export function AdminConsole() {
   const [authState, setAuthState] = useState<'loading' | 'unauth' | 'auth'>('loading');
@@ -97,8 +100,9 @@ export function AdminConsole() {
   const [tab, setTab] = useState<AdminTab>('catalog');
   const [toast, setToast] = useState<string | null>(null);
 
-  // Catalog state
+  // Catalog & Reports state
   const [catalogBooks, setCatalogBooks] = useState<CatalogBook[]>([]);
+  const [reports, setReports] = useState<UserReportRecord[]>([]);
 
   // Keys state
   const [keys, setKeys] = useState<AccessKeyRecord[]>([]);
@@ -136,8 +140,9 @@ export function AdminConsole() {
   }, []);
 
   const loadAllAdminData = useCallback(async () => {
-    const [catalogRes, keysRes, flagsRes, settingsRes, auditRes] = await Promise.all([
+    const [catalogRes, reportsRes, keysRes, flagsRes, settingsRes, auditRes] = await Promise.all([
       fetch('/api/admin/catalog', { cache: 'no-store' }),
+      fetch('/api/admin/reports', { cache: 'no-store' }),
       fetch('/api/admin/keys', { cache: 'no-store' }),
       fetch('/api/admin/flags', { cache: 'no-store' }),
       fetch('/api/admin/settings', { cache: 'no-store' }),
@@ -149,8 +154,9 @@ export function AdminConsole() {
       return;
     }
 
-    const [catalogData, keysData, flagsData, settingsData, auditData] = await Promise.all([
+    const [catalogData, reportsData, keysData, flagsData, settingsData, auditData] = await Promise.all([
       catalogRes.json(),
+      reportsRes.json(),
       keysRes.json(),
       flagsRes.json(),
       settingsRes.json(),
@@ -158,6 +164,7 @@ export function AdminConsole() {
     ]);
 
     setCatalogBooks(catalogData.books || []);
+    setReports(reportsData.reports || []);
     setKeys(keysData.keys || []);
     setFlags({ ...DEFAULT_FEATURE_FLAGS, ...(flagsData.flags || {}) });
     setFlagDetails(flagsData.details || []);
@@ -390,8 +397,10 @@ export function AdminConsole() {
     showToast('ลบคีย์แล้ว');
   };
 
-  const navItems: Array<{ id: AdminTab; label: string; shortLabel: string; icon: typeof Shield }> = [
+  const openReportCount = reports.filter((r) => r.status === 'open').length;
+  const navItems: Array<{ id: AdminTab; label: string; shortLabel: string; icon: typeof Shield; badge?: number }> = [
     { id: 'catalog', label: 'คลังหนังสือกลาง', shortLabel: 'หนังสือ', icon: BookMarked },
+    { id: 'reports', label: 'รายงาน & ข้อความ', shortLabel: 'รายงาน', icon: MessageSquareWarning, badge: openReportCount },
     { id: 'keys', label: 'Access Keys', shortLabel: 'คีย์', icon: KeyRound },
     { id: 'flags', label: 'Feature Flags', shortLabel: 'Flags', icon: Flag },
     { id: 'settings', label: 'ตั้งค่าเว็บไซต์', shortLabel: 'ตั้งค่า', icon: Palette },
@@ -437,7 +446,12 @@ export function AdminConsole() {
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" />
-                <span className="hidden lg:inline truncate">{item.label}</span>
+                <span className="hidden lg:inline truncate flex-1 text-left">{item.label}</span>
+                {item.badge && item.badge > 0 ? (
+                  <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-bold tabular-nums shrink-0">
+                    {item.badge}
+                  </span>
+                ) : null}
               </button>
             );
           })}
@@ -488,6 +502,14 @@ export function AdminConsole() {
         </header>
 
         <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 pt-5 space-y-5">
+          {tab === 'reports' && (
+            <ReportsTab
+              reports={reports}
+              onRefresh={loadAllAdminData}
+              showToast={showToast}
+            />
+          )}
+
           {tab === 'catalog' && (
             <CatalogManagerTab
               books={catalogBooks}

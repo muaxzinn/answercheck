@@ -51,6 +51,10 @@ export interface Chapter {
   questions: QuestionItem[];
   /** Saved Answer Key (question number -> correct choice label), set once & reused on every retake */
   answerKey: Record<number, string>;
+  /** User-toggled lock to prevent accidental edits to personal answer keys */
+  answerKeyLocked?: boolean;
+  /** Question numbers whose answer key came from the Official Central Catalog (permanently read-only) */
+  officialKeyNums?: number[];
   attempts: AttemptRecord[];
   scratchpad: string;
   updatedAt: number;
@@ -268,4 +272,30 @@ export interface SessionPayload {
   mode?: AccessKeyMode;
   iat: number;
   exp: number;
+}
+
+// ============================================================================
+// User Reports & Official Answer Key Errata (Student -> Admin)
+// ============================================================================
+
+export type UserReportKind = 'key_errata' | 'feedback' | 'bug' | 'book_request';
+export type UserReportStatus = 'open' | 'resolved' | 'dismissed';
+
+export interface UserReportRecord {
+  id: string;
+  kind: UserReportKind;
+  status: UserReportStatus;
+  subjectTitle: string;
+  chapterTitle: string;
+  catalogBookId: string | null;
+  catalogChapterId: string | null;
+  questionNum: number | null;
+  currentAnswer: string;
+  suggestedAnswer: string;
+  message: string;
+  contactInfo: string;
+  reporterKeyLabel: string;
+  adminNote: string;
+  createdAt: string;
+  updatedAt: string;
 }

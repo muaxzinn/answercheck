@@ -1,13 +1,17 @@
 'use client';
 
 import Link from 'next/link';
+import { useState } from 'react';
 import {
   AlertTriangle,
   BookOpen,
   Download,
   KeyRound,
+  CheckCircle2,
   LogOut,
+  MessageSquare,
   Moon,
+  Send,
   Shield,
   Sun,
   Upload,
@@ -56,6 +60,45 @@ export function SettingsView({
   onOpenGuide,
   onLogout,
 }: SettingsViewProps) {
+  const [msgKind, setMsgKind] = useState<'feedback' | 'bug' | 'book_request' | 'key_errata'>('feedback');
+  const [msgText, setMsgText] = useState('');
+  const [msgContact, setMsgContact] = useState('');
+  const [msgSending, setMsgSending] = useState(false);
+  const [msgStatus, setMsgStatus] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const handleSendAdminMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (msgText.trim().length < 3) {
+      setMsgStatus({ ok: false, text: 'กรุณาพิมพ์ข้อความอย่างน้อย 3 ตัวอักษร' });
+      return;
+    }
+    setMsgSending(true);
+    setMsgStatus(null);
+    try {
+      const res = await fetch('/api/reports', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          kind: msgKind,
+          message: msgText.trim(),
+          contactInfo: msgContact.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        setMsgStatus({ ok: false, text: data.error || 'ส่งข้อความไม่สำเร็จ' });
+        return;
+      }
+      setMsgText('');
+      setMsgContact('');
+      setMsgStatus({ ok: true, text: 'ส่งข้อความถึงแอดมินเรียบร้อยแล้ว ทีมงานจะตรวจสอบโดยเร็วที่สุด' });
+    } catch {
+      setMsgStatus({ ok: false, text: 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้' });
+    } finally {
+      setMsgSending(false);
+    }
+  };
+
   return (
     <div className="space-y-5 max-w-2xl">
       {/* Help & Guide Banner */}
@@ -259,6 +302,88 @@ export function SettingsView({
             <span>นำเข้าไฟล์สำรองข้อมูล</span>
           </button>
         </div>
+      </section>
+
+      {/* Contact / Send Message to Admin */}
+      <section className="bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] rounded-2xl p-4 sm:p-5 space-y-4">
+        <div>
+          <h2 className="text-sm font-bold flex items-center gap-2">
+            <MessageSquare className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+            <span>ติดต่อ / ส่งข้อความถึงแอดมิน</span>
+          </h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            ขอเพิ่มหนังสือหรือข้อสอบทางการ แจ้งปัญหาการใช้งาน แจ้งเฉลยผิด หรือส่งข้อเสนอแนะถึงผู้ดูแลระบบโดยตรง
+          </p>
+        </div>
+
+        <form onSubmit={handleSendAdminMessage} className="space-y-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+            {(
+              [
+                ['feedback', 'ข้อเสนอแนะ'],
+                ['book_request', 'ขอเพิ่มข้อสอบ'],
+                ['bug', 'แจ้งปัญหา'],
+                ['key_errata', 'แจ้งเฉลยผิด'],
+              ] as const
+            ).map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setMsgKind(k)}
+                className={`min-h-[38px] px-2.5 rounded-xl text-xs font-semibold border transition-colors ${
+                  msgKind === k
+                    ? 'bg-indigo-600 text-white border-indigo-600'
+                    : 'bg-[#F8F8F7] dark:bg-[#0F1115] border-black/[0.08] dark:border-white/[0.1]'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <textarea
+            rows={3}
+            required
+            value={msgText}
+            onChange={(e) => {
+              setMsgText(e.target.value);
+              setMsgStatus(null);
+            }}
+            placeholder="พิมพ์รายละเอียดข้อความถึงแอดมิน (เช่น อยากให้เพิ่มข้อสอบ A-Level ปี 68 หรือพบปัญหา...)"
+            className="w-full p-3 rounded-xl bg-[#F8F8F7] dark:bg-[#0F1115] border border-black/[0.08] dark:border-white/[0.1] text-base sm:text-sm focus:outline-none focus:border-indigo-500"
+          />
+
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              type="text"
+              value={msgContact}
+              onChange={(e) => setMsgContact(e.target.value)}
+              placeholder="ช่องทางติดต่อกลับ LINE / อีเมล (ไม่บังคับ)"
+              className="flex-1 min-h-[42px] px-3 rounded-xl bg-[#F8F8F7] dark:bg-[#0F1115] border border-black/[0.08] dark:border-white/[0.1] text-base sm:text-sm"
+            />
+            <button
+              type="submit"
+              disabled={msgSending}
+              className="min-h-[42px] px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 disabled:opacity-60"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>{msgSending ? 'กำลังส่ง...' : 'ส่งข้อความ'}</span>
+            </button>
+          </div>
+
+          {msgStatus && (
+            <div
+              className={`p-3 rounded-xl text-xs font-semibold flex items-center gap-2 ${
+                msgStatus.ok
+                  ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30'
+                  : 'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30'
+              }`}
+            >
+              {msgStatus.ok && <CheckCircle2 className="w-4 h-4 shrink-0" />}
+              <span>{msgStatus.text}</span>
+            </div>
+          )}
+        </form>
       </section>
 
       {/* Access Key & Account */}
