@@ -83,3 +83,38 @@ describe('All-Subjects STEM Helpers (Chemistry, Biology, Math, Physics)', () => 
     }
   });
 });
+
+import {
+  calculatePh,
+  PERIODIC_ELEMENTS,
+  solveDilution,
+  solveOhm,
+} from '@/lib/helpers/stem-tools';
+
+describe('Full 118-Element Periodic Table, pH, Dilution & Ohm Calculators', () => {
+  it('contains all 118 IUPAC elements in exact Z=1..118 order with valid electron configs', () => {
+    expect(PERIODIC_ELEMENTS).toHaveLength(118);
+    expect(PERIODIC_ELEMENTS[0].symbol).toBe('H');
+    expect(PERIODIC_ELEMENTS[117].symbol).toBe('Og');
+    expect(PERIODIC_ELEMENTS.every((e, i) => e.z === i + 1)).toBe(true);
+    expect(PERIODIC_ELEMENTS[23].config).toBe('[Ar] 3d⁵ 4s¹'); // Cr exception
+    expect(PERIODIC_ELEMENTS[28].config).toBe('[Ar] 3d¹⁰ 4s¹'); // Cu exception
+
+    const wo3 = calculateMolarMass('WO3');
+    expect(wo3.ok).toBe(true);
+    if (wo3.ok) expect(wo3.molarMass).toBeCloseTo(231.837, 2);
+  });
+
+  it('computes pH/pOH, dilution C1V1=C2V2, and Ohm V=IR/P=IV accurately', () => {
+    const ph = calculatePh('h_conc', 0.001);
+    expect(ph.ok).toBe(true);
+    if (ph.ok) {
+      expect(ph.ph).toBe(3);
+      expect(ph.poh).toBe(11);
+      expect(ph.nature).toContain('กรด');
+    }
+
+    expect(solveDilution(2, 50, 0.5)).toBe(200);
+    expect(solveOhm(12, 3, null)).toEqual({ v: 12, i: 3, r: 4, p: 36 });
+  });
+});

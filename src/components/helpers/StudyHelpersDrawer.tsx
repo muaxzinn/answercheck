@@ -3,11 +3,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Atom,
+  BookOpen,
   Calculator,
   Clock,
   Dna,
   FileText,
   FlaskConical,
+  Globe2,
+  Maximize2,
+  Minimize2,
   Pause,
   Play,
   RotateCcw,
@@ -21,19 +25,42 @@ import {
   type UnitCategory,
 } from '@/lib/helpers/calculator';
 import {
+  BIO_MEMORY_CARDS,
+  CHEM_MEMORY_CARDS,
+  CHEM_POLYATOMIC_IONS,
+  ENGLISH_12_TENSES,
+  ENGLISH_GRAMMAR_CARDS,
+  ENGLISH_IRREGULAR_VERBS,
+  MATH_FORMULAS,
+  MATH_TRIG_TABLE,
+  SI_PREFIXES,
+  THAI_SOCIAL_GENERAL_CARDS,
+} from '@/lib/helpers/reference-bank';
+import {
   calculateMolarMass,
+  calculatePh,
   computeCombinatorics,
   computePunnettSquare,
   computeQuickStats,
   PHYSICS_CONSTANTS,
   PHYSICS_FORMULAS,
-  searchElements,
+  solveDilution,
+  solveOhm,
   solveQuadratic,
   transcribeAndTranslateDna,
 } from '@/lib/helpers/stem-tools';
 import type { FeatureFlags } from '@/types/domain';
+import { PeriodicTableWidget } from './PeriodicTableWidget';
 
-type HelperTab = 'timer' | 'math' | 'physics' | 'chemistry' | 'biology' | 'scratchpad';
+type HelperTab =
+  | 'timer'
+  | 'math'
+  | 'physics'
+  | 'chemistry'
+  | 'biology'
+  | 'english'
+  | 'thaisoc'
+  | 'scratchpad';
 
 interface StudyHelpersDrawerProps {
   open: boolean;
@@ -60,11 +87,15 @@ export function StudyHelpersDrawer({
   onToggleTimer,
   onResetTimer,
 }: StudyHelpersDrawerProps) {
-  const [tab, setTab] = useState<HelperTab>('timer');
+  const [tab, setTab] = useState<HelperTab>('chemistry');
+  const [expanded, setExpanded] = useState(false);
+
+  // Timer state
   const [countdownMin, setCountdownMin] = useState(90);
   const [timerMode, setTimerMode] = useState<'stopwatch' | 'countdown'>('stopwatch');
 
-  // Math / Calculator state
+  // Math state
+  const [mathSub, setMathSub] = useState<'calc' | 'tools' | 'memory'>('calc');
   const [expr, setExpr] = useState('');
   const [angleMode, setAngleMode] = useState<'deg' | 'rad'>('deg');
   const [calcOutput, setCalcOutput] = useState<string>('0');
@@ -76,20 +107,37 @@ export function StudyHelpersDrawer({
   const [combR, setCombR] = useState('2');
   const [statsInput, setStatsInput] = useState('10, 20, 30, 40');
 
-  // Physics Unit Converter state
+  // Physics state
+  const [physSub, setPhysSub] = useState<'calc' | 'constants' | 'formulas'>('calc');
   const [unitCat, setUnitCat] = useState<UnitCategory>('length');
   const [unitVal, setUnitVal] = useState('1');
   const [unitFrom, setUnitFrom] = useState('m');
   const [unitTo, setUnitTo] = useState('cm');
+  const [ohmV, setOhmV] = useState('12');
+  const [ohmI, setOhmI] = useState('3');
+  const [ohmR, setOhmR] = useState('');
 
   // Chemistry state
+  const [chemSub, setChemSub] = useState<'periodic' | 'calc' | 'memory'>('periodic');
   const [chemFormula, setChemFormula] = useState('H2SO4');
-  const [elemQuery, setElemQuery] = useState('');
+  const [phMode, setPhMode] = useState<'ph' | 'h_conc'>('h_conc');
+  const [phVal, setPhVal] = useState('0.001');
+  const [dilC1, setDilC1] = useState('2');
+  const [dilV1, setDilV1] = useState('50');
+  const [dilC2, setDilC2] = useState('0.5');
 
   // Biology state
+  const [bioSub, setBioSub] = useState<'tools' | 'memory'>('tools');
   const [dnaInput, setDnaInput] = useState('ATGGCTTAA');
   const [p1Genotype, setP1Genotype] = useState('Aa');
   const [p2Genotype, setP2Genotype] = useState('Aa');
+
+  // English state
+  const [engSub, setEngSub] = useState<'tenses' | 'verbs' | 'grammar'>('tenses');
+  const [verbQuery, setVerbQuery] = useState('');
+
+  // Thai / Social / General Knowledge filter
+  const [tsFilter, setTsFilter] = useState<'ทั้งหมด' | 'ภาษาไทย' | 'สังคม' | 'ความรู้ทั่วไป'>('ทั้งหมด');
 
   useEffect(() => {
     const units = UNIT_CATEGORIES[unitCat].units;
@@ -106,13 +154,38 @@ export function StudyHelpersDrawer({
     [combN, combR]
   );
   const statsRes = useMemo(() => computeQuickStats(statsInput), [statsInput]);
+  const ohmRes = useMemo(
+    () =>
+      solveOhm(
+        ohmV.trim() ? Number(ohmV) : null,
+        ohmI.trim() ? Number(ohmI) : null,
+        ohmR.trim() ? Number(ohmR) : null
+      ),
+    [ohmV, ohmI, ohmR]
+  );
   const molarRes = useMemo(() => calculateMolarMass(chemFormula), [chemFormula]);
-  const elemMatches = useMemo(() => searchElements(elemQuery), [elemQuery]);
+  const phRes = useMemo(() => calculatePh(phMode, Number(phVal)), [phMode, phVal]);
+  const dilV2 = useMemo(
+    () => solveDilution(Number(dilC1), Number(dilV1), Number(dilC2)),
+    [dilC1, dilV1, dilC2]
+  );
   const dnaRes = useMemo(() => transcribeAndTranslateDna(dnaInput), [dnaInput]);
   const punnettRes = useMemo(
     () => computePunnettSquare(p1Genotype, p2Genotype),
     [p1Genotype, p2Genotype]
   );
+  const filteredVerbs = useMemo(() => {
+    const q = verbQuery.trim().toLowerCase();
+    if (!q) return ENGLISH_IRREGULAR_VERBS;
+    return ENGLISH_IRREGULAR_VERBS.filter(
+      ([v1, v2, v3, th]) =>
+        v1.includes(q) || v2.includes(q) || v3.includes(q) || th.toLowerCase().includes(q)
+    );
+  }, [verbQuery]);
+  const filteredTsCards = useMemo(() => {
+    if (tsFilter === 'ทั้งหมด') return THAI_SOCIAL_GENERAL_CARDS;
+    return THAI_SOCIAL_GENERAL_CARDS.filter((c) => c.category.includes(tsFilter));
+  }, [tsFilter]);
 
   if (!open) return null;
 
@@ -140,54 +213,75 @@ export function StudyHelpersDrawer({
   const sendToCalc = (valExpr: string) => {
     setExpr((prev) => (prev ? `${prev}${valExpr}` : valExpr));
     setTab('math');
+    setMathSub('calc');
   };
 
   const converted = convertUnit(unitCat, Number(unitVal), unitFrom, unitTo);
 
   const tabs: Array<{ id: HelperTab; label: string; icon: typeof Clock; enabled: boolean }> = [
-    { id: 'timer', label: 'เวลา', icon: Clock, enabled: flags.study_timer_enabled },
-    { id: 'math', label: 'คณิต', icon: Calculator, enabled: flags.study_calculator_enabled },
-    { id: 'physics', label: 'ฟิสิกส์', icon: Atom, enabled: flags.study_calculator_enabled },
     { id: 'chemistry', label: 'เคมี', icon: FlaskConical, enabled: flags.study_calculator_enabled },
+    { id: 'physics', label: 'ฟิสิกส์', icon: Atom, enabled: flags.study_calculator_enabled },
+    { id: 'math', label: 'คณิต', icon: Calculator, enabled: flags.study_calculator_enabled },
     { id: 'biology', label: 'ชีวะ', icon: Dna, enabled: flags.study_calculator_enabled },
+    { id: 'english', label: 'อังกฤษ', icon: BookOpen, enabled: flags.study_calculator_enabled },
+    { id: 'thaisoc', label: 'ไทย/สังคม', icon: Globe2, enabled: flags.study_calculator_enabled },
+    { id: 'timer', label: 'เวลา', icon: Clock, enabled: flags.study_timer_enabled },
     { id: 'scratchpad', label: 'ทดเลข', icon: FileText, enabled: flags.study_scratchpad_enabled },
   ];
 
   return (
-    <div className="fixed inset-0 z-50 lg:pointer-events-none flex items-end lg:items-stretch lg:justify-end">
-      {/* Backdrop on Mobile/Tablet */}
+    <div className="fixed inset-0 z-50 flex items-end lg:items-stretch lg:justify-end">
+      {/* Backdrop */}
       <div
         onClick={onClose}
-        className="fixed inset-0 bg-black/45 lg:hidden"
+        className={`fixed inset-0 bg-black/45 transition-opacity ${expanded ? 'block' : 'lg:hidden'}`}
         aria-hidden="true"
       />
 
-      {/* Bottom Sheet on Mobile -> Docked Right Sidebar on Desktop */}
+      {/* Drawer / Expanded Studio */}
       <aside
-        aria-label="ตัวช่วยครบทุกสายวิชา"
-        className="relative z-10 pointer-events-auto w-full lg:w-[400px] max-h-[86dvh] lg:max-h-dvh bg-white dark:bg-[#161920] border-t lg:border-t-0 lg:border-l border-[#E5E5E0] dark:border-[#262B36] rounded-t-xl lg:rounded-none flex flex-col"
+        aria-label="ศูนย์ตัวช่วย & คลังความจำครบทุกวิชา"
+        className={`relative z-10 w-full bg-white dark:bg-[#161920] border-t lg:border-t-0 lg:border-l border-[#E5E5E0] dark:border-[#262B36] rounded-t-2xl lg:rounded-none flex flex-col shadow-2xl transition-[width] duration-200 ${
+          expanded
+            ? 'h-[92dvh] lg:h-dvh lg:w-[820px]'
+            : 'max-h-[88dvh] lg:max-h-dvh lg:w-[440px]'
+        }`}
       >
         <div className="pt-2.5 pb-1 flex justify-center lg:hidden">
           <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700" />
         </div>
 
-        <div className="px-4 py-3 border-b border-[#E5E5E0] dark:border-[#262B36] flex items-center justify-between">
-          <div>
-            <h2 className="text-sm font-bold">ตัวช่วยครบทุกสายวิชา</h2>
-            <p className="text-[11px] text-slate-500">คณิต • ฟิสิกส์ • เคมี • ชีวะ • จับเวลา • กระดาษทด</p>
+        {/* Header */}
+        <div className="px-4 py-3 border-b border-[#E5E5E0] dark:border-[#262B36] flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="text-sm font-bold truncate">ตัวช่วยคำนวณ &amp; คลังสูตรครบทุกวิชา</h2>
+            <p className="text-[11px] text-slate-500 truncate">
+              ตารางธาตุ 118 ธาตุ • ฟิสิกส์ • คณิต • ชีวะ • อังกฤษ • ไทย/สังคม • ความรู้ทั่วไป
+            </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="ปิดตัวช่วย"
-            className="w-10 h-10 rounded-lg hover:bg-slate-100 dark:hover:bg-[#1D212B] flex items-center justify-center text-slate-500"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => setExpanded((e) => !e)}
+              title={expanded ? 'ย่อขนาดแถบตัวช่วย' : 'ขยายกว้างเพื่อดูตารางธาตุและสูตรชัดเจน'}
+              className="hidden lg:inline-flex h-9 px-2.5 rounded-lg border border-[#E5E5E0] dark:border-[#262B36] hover:bg-slate-100 dark:hover:bg-[#1D212B] items-center gap-1 text-xs font-semibold text-slate-600 dark:text-slate-300"
+            >
+              {expanded ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+              <span>{expanded ? 'ย่อ' : 'ขยายกว้าง'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="ปิดตัวช่วย"
+              className="w-9 h-9 rounded-lg hover:bg-slate-100 dark:hover:bg-[#1D212B] flex items-center justify-center text-slate-500"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
-        {/* All-Subjects Tab Strip */}
-        <div className="px-3 py-2 flex gap-1 overflow-x-auto border-b border-[#E5E5E0] dark:border-[#262B36]">
+        {/* 8-Subject Tab Strip */}
+        <div className="px-3 py-2 flex gap-1 overflow-x-auto border-b border-[#E5E5E0] dark:border-[#262B36] bg-[#F8F8F7]/60 dark:bg-[#0F1115]/60">
           {tabs
             .filter((t) => t.enabled)
             .map((t) => {
@@ -197,10 +291,10 @@ export function StudyHelpersDrawer({
                   key={t.id}
                   type="button"
                   onClick={() => setTab(t.id)}
-                  className={`min-h-[38px] px-2.5 inline-flex items-center justify-center gap-1 rounded-lg text-xs font-semibold border shrink-0 transition-colors ${
+                  className={`min-h-[36px] px-2.5 inline-flex items-center justify-center gap-1 rounded-lg text-xs font-semibold border shrink-0 transition-colors ${
                     tab === t.id
                       ? 'bg-indigo-600 text-white border-indigo-600'
-                      : 'bg-[#F8F8F7] dark:bg-[#0F1115] border-[#E5E5E0] dark:border-[#262B36] text-slate-600 dark:text-slate-300'
+                      : 'bg-white dark:bg-[#161920] border-[#E5E5E0] dark:border-[#262B36] text-slate-600 dark:text-slate-300 hover:border-indigo-400'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -210,8 +304,1004 @@ export function StudyHelpersDrawer({
             })}
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 space-y-5 pb-safe">
-          {/* 1. TIMER */}
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto p-4 space-y-4 pb-safe">
+          {/* ================= CHEMISTRY ================= */}
+          {tab === 'chemistry' && flags.study_calculator_enabled && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36]">
+                {(
+                  [
+                    ['periodic', 'ตารางธาตุ 118'],
+                    ['calc', 'คำนวณเคมี'],
+                    ['memory', 'คลังต้องจำ'],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setChemSub(id)}
+                    className={`min-h-[34px] rounded-lg text-xs font-semibold ${
+                      chemSub === id
+                        ? 'bg-white dark:bg-[#161920] shadow-sm text-slate-900 dark:text-white'
+                        : 'text-slate-500'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              {chemSub === 'periodic' && (
+                <PeriodicTableWidget onSendMassToCalc={sendToCalc} />
+              )}
+
+              {chemSub === 'calc' && (
+                <div className="space-y-5">
+                  {/* Molar Mass */}
+                  <div className="space-y-2">
+                    <span className="block text-xs font-bold text-slate-500">
+                      คำนวณมวลโมเลกุล (รองรับทั้ง 118 ธาตุ วงเล็บ และไฮเดรต)
+                    </span>
+                    <input
+                      type="text"
+                      value={chemFormula}
+                      onChange={(e) => setChemFormula(e.target.value)}
+                      placeholder="เช่น H2SO4, Ca(OH)2, CuSO4.5H2O"
+                      className="w-full min-h-[42px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm font-mono font-bold"
+                    />
+                    <div className="flex flex-wrap gap-1.5">
+                      {['H2O', 'H2SO4', 'Ca(OH)2', 'C6H12O6', 'CuSO4.5H2O', 'KMnO4'].map((f) => (
+                        <button
+                          key={f}
+                          type="button"
+                          onClick={() => setChemFormula(f)}
+                          className="px-2 py-1 rounded bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-[11px] font-mono hover:border-indigo-500"
+                        >
+                          {f}
+                        </button>
+                      ))}
+                    </div>
+                    {molarRes.ok ? (
+                      <div className="p-3 rounded-xl bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] space-y-2">
+                        <div className="flex items-baseline justify-between">
+                          <span className="text-xs text-slate-500">มวลโมเลกุลรวม</span>
+                          <button
+                            type="button"
+                            onClick={() => sendToCalc(String(molarRes.molarMass))}
+                            className="text-lg font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400 hover:underline"
+                          >
+                            {molarRes.molarMass} g/mol
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-2 gap-1.5 pt-1 border-t border-black/[0.06] dark:border-white/[0.06]">
+                          {molarRes.breakdown.map((b) => (
+                            <div
+                              key={b.symbol}
+                              className="text-[11px] font-mono flex items-center justify-between px-2 py-1 rounded bg-white dark:bg-[#161920]"
+                            >
+                              <span className="font-bold">
+                                {b.symbol} × {b.count}
+                              </span>
+                              <span className="text-slate-500 tabular-nums">{b.percent}%</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-rose-500">{molarRes.error}</p>
+                    )}
+                  </div>
+
+                  {/* pH / pOH Calculator */}
+                  <div className="pt-4 border-t border-[#E5E5E0] dark:border-[#262B36] space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-slate-500">คำนวณกรด–เบส (pH / pOH)</span>
+                      <div className="flex gap-1">
+                        {(['h_conc', 'ph'] as const).map((m) => (
+                          <button
+                            key={m}
+                            type="button"
+                            onClick={() => {
+                              setPhMode(m);
+                              setPhVal(m === 'ph' ? '3' : '0.001');
+                            }}
+                            className={`px-2 py-0.5 rounded text-[11px] font-semibold border ${
+                              phMode === m
+                                ? 'bg-indigo-600 text-white border-indigo-600'
+                                : 'border-[#E5E5E0] dark:border-[#262B36]'
+                            }`}
+                          >
+                            {m === 'h_conc' ? 'จาก [H⁺]' : 'จากค่า pH'}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <input
+                      type="number"
+                      step="any"
+                      value={phVal}
+                      onChange={(e) => setPhVal(e.target.value)}
+                      placeholder={phMode === 'h_conc' ? 'เช่น 0.001 (mol/L)' : 'เช่น 3.5'}
+                      className="w-full min-h-[40px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm font-mono font-bold"
+                    />
+                    {phRes.ok ? (
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-center font-mono text-xs tabular-nums">
+                        <div className="p-2 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36]">
+                          <div className="text-[10px] text-slate-500">pH</div>
+                          <div className="font-bold">{phRes.ph}</div>
+                        </div>
+                        <div className="p-2 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36]">
+                          <div className="text-[10px] text-slate-500">pOH</div>
+                          <div className="font-bold">{phRes.poh}</div>
+                        </div>
+                        <div className="p-2 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36]">
+                          <div className="text-[10px] text-slate-500">[H⁺]</div>
+                          <div className="font-bold text-[11px]">{phRes.hConc}</div>
+                        </div>
+                        <div className="p-2 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36]">
+                          <div className="text-[10px] text-slate-500">สมบัติ</div>
+                          <div className="font-sans font-bold text-[11px]">{phRes.nature}</div>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-rose-500">{phRes.error}</p>
+                    )}
+                  </div>
+
+                  {/* Dilution C1V1 = C2V2 */}
+                  <div className="pt-4 border-t border-[#E5E5E0] dark:border-[#262B36] space-y-2">
+                    <span className="block text-xs font-bold text-slate-500">
+                      การเจือจางสารละลาย (C₁V₁ = C₂V₂)
+                    </span>
+                    <div className="grid grid-cols-3 gap-2">
+                      {[
+                        { label: 'C₁ (M)', val: dilC1, set: setDilC1 },
+                        { label: 'V₁ (mL)', val: dilV1, set: setDilV1 },
+                        { label: 'C₂ (M)', val: dilC2, set: setDilC2 },
+                      ].map((item) => (
+                        <label key={item.label} className="block">
+                          <span className="text-[10px] text-slate-500">{item.label}</span>
+                          <input
+                            type="number"
+                            step="any"
+                            value={item.val}
+                            onChange={(e) => item.set(e.target.value)}
+                            className="w-full min-h-[38px] px-2.5 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-xs font-mono font-bold"
+                          />
+                        </label>
+                      ))}
+                    </div>
+                    <div className="p-2.5 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 border border-indigo-200 dark:border-indigo-500/30 text-xs font-mono font-bold text-indigo-700 dark:text-indigo-300 tabular-nums">
+                      ปริมาตรสุดท้าย V₂ = {dilV2 !== null ? `${dilV2} mL` : '—'}
+                      {dilV2 !== null && Number(dilV1) <= dilV2
+                        ? ` (เติมน้ำเพิ่ม ${Number((dilV2 - Number(dilV1)).toFixed(2))} mL)`
+                        : ''}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {chemSub === 'memory' && (
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <span className="block text-xs font-bold text-slate-500">
+                      ไอออนหลายอะตอมที่ต้องจำ (Polyatomic Ions)
+                    </span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                      {CHEM_POLYATOMIC_IONS.map((ion) => (
+                        <div
+                          key={ion.formula}
+                          className="px-3 py-2 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] flex items-center justify-between gap-2 text-xs"
+                        >
+                          <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400">
+                            {ion.formula}
+                          </span>
+                          <span className="text-slate-600 dark:text-slate-300 truncate">{ion.name}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    {CHEM_MEMORY_CARDS.map((card) => (
+                      <div
+                        key={card.title}
+                        className="p-3 rounded-xl bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] space-y-1"
+                      >
+                        <div className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                          {card.title}
+                        </div>
+                        <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                          {card.body}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ================= PHYSICS ================= */}
+          {tab === 'physics' && flags.study_calculator_enabled && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36]">
+                {(
+                  [
+                    ['calc', 'แปลงหน่วย & โอห์ม'],
+                    ['constants', 'ค่าคงตัว & คำอุปสรรค'],
+                    ['formulas', 'คลังสูตร 9 บท'],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setPhysSub(id)}
+                    className={`min-h-[34px] rounded-lg text-xs font-semibold ${
+                      physSub === id
+                        ? 'bg-white dark:bg-[#161920] shadow-sm text-slate-900 dark:text-white'
+                        : 'text-slate-500'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              {physSub === 'calc' && (
+                <div className="space-y-5">
+                  <div className="space-y-2.5">
+                    <span className="block text-xs font-bold text-slate-500">แปลงหน่วย SI ฟิสิกส์</span>
+                    <select
+                      value={unitCat}
+                      onChange={(e) => setUnitCat(e.target.value as UnitCategory)}
+                      className="w-full min-h-[42px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm font-semibold"
+                    >
+                      {(Object.keys(UNIT_CATEGORIES) as UnitCategory[]).map((k) => (
+                        <option key={k} value={k}>
+                          {UNIT_CATEGORIES[k].name}
+                        </option>
+                      ))}
+                    </select>
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        value={unitVal}
+                        onChange={(e) => setUnitVal(e.target.value)}
+                        className="min-h-[42px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm font-mono font-bold tabular-nums"
+                      />
+                      <div className="min-h-[42px] px-3 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 border border-indigo-200 dark:border-indigo-500/30 text-sm font-mono font-bold tabular-nums text-indigo-700 dark:text-indigo-300 flex items-center justify-end">
+                        {converted !== null ? converted : '—'}
+                      </div>
+                      <select
+                        value={unitFrom}
+                        onChange={(e) => setUnitFrom(e.target.value)}
+                        className="min-h-[38px] px-2 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-xs font-medium"
+                      >
+                        {UNIT_CATEGORIES[unitCat].units.map((u) => (
+                          <option key={u.id} value={u.id}>
+                            {u.label}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        value={unitTo}
+                        onChange={(e) => setUnitTo(e.target.value)}
+                        className="min-h-[38px] px-2 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-xs font-medium"
+                      >
+                        {UNIT_CATEGORIES[unitCat].units.map((u) => (
+                          <option key={u.id} value={u.id}>
+                            {u.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Ohm's Law & Power */}
+                  <div className="pt-4 border-t border-[#E5E5E0] dark:border-[#262B36] space-y-2">
+                    <span className="block text-xs font-bold text-slate-500">
+                      กฎของโอห์ม &amp; กำลังไฟฟ้า (กรอก 2 ค่า เว้น 1 ค่า)
+                    </span>
+                    <div className="grid grid-cols-3 gap-2">
+                      {[
+                        { label: 'V (โวลต์)', val: ohmV, set: setOhmV },
+                        { label: 'I (แอมแปร์)', val: ohmI, set: setOhmI },
+                        { label: 'R (โอห์ม)', val: ohmR, set: setOhmR },
+                      ].map((item) => (
+                        <label key={item.label} className="block">
+                          <span className="text-[10px] text-slate-500">{item.label}</span>
+                          <input
+                            type="number"
+                            step="any"
+                            value={item.val}
+                            onChange={(e) => item.set(e.target.value)}
+                            placeholder="ว่างไว้"
+                            className="w-full min-h-[38px] px-2.5 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-xs font-mono font-bold"
+                          />
+                        </label>
+                      ))}
+                    </div>
+                    {ohmRes && (
+                      <div className="grid grid-cols-4 gap-1.5 text-center font-mono text-xs tabular-nums">
+                        <div className="p-2 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36]">
+                          <div className="text-[10px] text-slate-500">V</div>
+                          <div className="font-bold">{ohmRes.v}V</div>
+                        </div>
+                        <div className="p-2 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36]">
+                          <div className="text-[10px] text-slate-500">I</div>
+                          <div className="font-bold">{ohmRes.i}A</div>
+                        </div>
+                        <div className="p-2 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36]">
+                          <div className="text-[10px] text-slate-500">R</div>
+                          <div className="font-bold">{ohmRes.r}Ω</div>
+                        </div>
+                        <div className="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30">
+                          <div className="text-[10px] text-emerald-700 dark:text-emerald-300">P</div>
+                          <div className="font-bold text-emerald-700 dark:text-emerald-300">
+                            {ohmRes.p}W
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {physSub === 'constants' && (
+                <div className="space-y-4">
+                  <div className="space-y-1.5">
+                    <span className="block text-xs font-bold text-slate-500">
+                      ค่าคงตัวฟิสิกส์ (แตะเพื่อส่งเข้าเครื่องคิดเลข)
+                    </span>
+                    {PHYSICS_CONSTANTS.map((c) => (
+                      <button
+                        key={c.symbol}
+                        type="button"
+                        onClick={() => sendToCalc(c.expr)}
+                        className="w-full px-3 py-2 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] hover:border-indigo-500 flex items-center justify-between gap-2 text-left"
+                      >
+                        <div className="min-w-0">
+                          <span className="font-mono font-bold text-xs text-indigo-600 dark:text-indigo-400">
+                            {c.symbol}
+                          </span>{' '}
+                          <span className="text-xs text-slate-600 dark:text-slate-300">{c.name}</span>
+                        </div>
+                        <span className="text-[11px] font-mono font-semibold tabular-nums shrink-0">
+                          {c.value} <span className="text-slate-400">{c.unit}</span>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="pt-3 border-t border-[#E5E5E0] dark:border-[#262B36] space-y-2">
+                    <span className="block text-xs font-bold text-slate-500">
+                      คำอุปสรรค SI (Prefixes)
+                    </span>
+                    <div className="grid grid-cols-3 gap-1.5 text-xs">
+                      {SI_PREFIXES.map((p) => (
+                        <div
+                          key={p.sym}
+                          className="p-2 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] flex items-center justify-between"
+                        >
+                          <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400">
+                            {p.sym}
+                          </span>
+                          <span className="font-mono text-[11px] tabular-nums">{p.factor}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {physSub === 'formulas' && (
+                <div className="space-y-2">
+                  {PHYSICS_FORMULAS.map((f) => (
+                    <div
+                      key={f.topic}
+                      className="p-3 rounded-xl bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36]"
+                    >
+                      <div className="text-xs font-bold text-indigo-600 dark:text-indigo-400">
+                        {f.topic}
+                      </div>
+                      <div className="text-xs font-mono mt-1 leading-relaxed">{f.eq}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ================= MATH ================= */}
+          {tab === 'math' && flags.study_calculator_enabled && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36]">
+                {(
+                  [
+                    ['calc', 'คิดเลขวิทย์'],
+                    ['tools', 'สมการ & สถิติ'],
+                    ['memory', 'ตรีโกณ & สูตร'],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setMathSub(id)}
+                    className={`min-h-[34px] rounded-lg text-xs font-semibold ${
+                      mathSub === id
+                        ? 'bg-white dark:bg-[#161920] shadow-sm text-slate-900 dark:text-white'
+                        : 'text-slate-500'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              {mathSub === 'calc' && (
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-500">เครื่องคิดเลขวิทยาศาสตร์</span>
+                    <button
+                      type="button"
+                      onClick={() => setAngleMode((m) => (m === 'deg' ? 'rad' : 'deg'))}
+                      className="px-2.5 py-1 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-xs font-mono font-semibold"
+                    >
+                      {angleMode.toUpperCase()}
+                    </button>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-[#0F1115] text-right border border-[#262B36] space-y-1">
+                    <input
+                      type="text"
+                      value={expr}
+                      onChange={(e) => setExpr(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') runCalc();
+                      }}
+                      placeholder="เช่น sin(30) + sqrt(16)"
+                      className="w-full bg-transparent text-right text-base sm:text-sm text-slate-300 focus:outline-none font-mono"
+                    />
+                    <div className="text-2xl font-bold font-mono tabular-nums text-white truncate">
+                      {calcOutput}
+                    </div>
+                    {calcError && <p className="text-xs text-rose-400">{calcError}</p>}
+                  </div>
+
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {[
+                      'sin(', 'cos(', 'tan(', 'sqrt(',
+                      'log(', 'ln(', '^', 'pi',
+                      '7', '8', '9', '/',
+                      '4', '5', '6', '*',
+                      '1', '2', '3', '-',
+                      '0', '.', '(', ')',
+                    ].map((key) => (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setExpr((prev) => prev + key)}
+                        className="min-h-[42px] rounded-lg bg-[#F8F8F7] hover:bg-slate-200 dark:bg-[#1D212B] dark:hover:bg-[#262B36] border border-[#E5E5E0] dark:border-[#262B36] text-xs sm:text-sm font-semibold font-mono tabular-nums"
+                      >
+                        {key}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setExpr('');
+                        setCalcOutput('0');
+                        setCalcError(null);
+                      }}
+                      className="min-h-[42px] rounded-lg bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-300 text-xs font-bold"
+                    >
+                      C
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setExpr((p) => p.slice(0, -1))}
+                      className="min-h-[42px] rounded-lg bg-slate-200 dark:bg-[#262B36] text-xs font-bold"
+                    >
+                      DEL
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setExpr((p) => p + '+')}
+                      className="min-h-[42px] rounded-lg bg-[#F8F8F7] dark:bg-[#1D212B] border border-[#E5E5E0] dark:border-[#262B36] text-sm font-bold font-mono"
+                    >
+                      +
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => runCalc()}
+                      className="min-h-[42px] rounded-lg bg-indigo-600 text-white text-sm font-bold"
+                    >
+                      =
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {mathSub === 'tools' && (
+                <div className="space-y-5">
+                  <div className="space-y-2">
+                    <span className="block text-xs font-bold text-slate-500">
+                      แก้สมการกำลังสอง (ax² + bx + c = 0)
+                    </span>
+                    <div className="grid grid-cols-3 gap-2">
+                      {[
+                        { label: 'a', val: quadA, set: setQuadA },
+                        { label: 'b', val: quadB, set: setQuadB },
+                        { label: 'c', val: quadC, set: setQuadC },
+                      ].map((item) => (
+                        <label key={item.label} className="block">
+                          <span className="text-[11px] font-mono text-slate-500">{item.label}</span>
+                          <input
+                            type="number"
+                            inputMode="decimal"
+                            value={item.val}
+                            onChange={(e) => item.set(e.target.value)}
+                            className="w-full min-h-[38px] px-2.5 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm font-mono font-bold tabular-nums"
+                          />
+                        </label>
+                      ))}
+                    </div>
+                    <div className="p-2.5 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-xs space-y-1 font-mono tabular-nums">
+                      {quadRes.ok ? (
+                        <>
+                          <p className="font-bold text-indigo-600 dark:text-indigo-400">
+                            {quadRes.rootsLabel}
+                          </p>
+                          <p className="text-[11px] text-slate-500">
+                            Δ = {quadRes.discriminant} • จุดยอด {quadRes.vertex}
+                          </p>
+                        </>
+                      ) : (
+                        <p className="text-rose-500">{quadRes.error}</p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="pt-4 border-t border-[#E5E5E0] dark:border-[#262B36] space-y-2">
+                    <span className="block text-xs font-bold text-slate-500">
+                      ความน่าจะเป็น &amp; จัดหมู่ (n!, nPr, nCr)
+                    </span>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="block">
+                        <span className="text-[11px] font-mono text-slate-500">n (0–20)</span>
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          value={combN}
+                          onChange={(e) => setCombN(e.target.value)}
+                          className="w-full min-h-[38px] px-2.5 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm font-mono font-bold tabular-nums"
+                        />
+                      </label>
+                      <label className="block">
+                        <span className="text-[11px] font-mono text-slate-500">r</span>
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          value={combR}
+                          onChange={(e) => setCombR(e.target.value)}
+                          className="w-full min-h-[38px] px-2.5 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm font-mono font-bold tabular-nums"
+                        />
+                      </label>
+                    </div>
+                    {combRes.ok ? (
+                      <div className="grid grid-cols-3 gap-1.5 text-center font-mono tabular-nums">
+                        <div className="p-2 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36]">
+                          <div className="text-[10px] text-slate-500">nCr</div>
+                          <div className="text-xs font-bold">{combRes.nCr.toLocaleString()}</div>
+                        </div>
+                        <div className="p-2 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36]">
+                          <div className="text-[10px] text-slate-500">nPr</div>
+                          <div className="text-xs font-bold">{combRes.nPr.toLocaleString()}</div>
+                        </div>
+                        <div className="p-2 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36]">
+                          <div className="text-[10px] text-slate-500">n!</div>
+                          <div className="text-xs font-bold truncate">
+                            {combRes.nFact.toLocaleString()}
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-rose-500">{combRes.error}</p>
+                    )}
+                  </div>
+
+                  <div className="pt-4 border-t border-[#E5E5E0] dark:border-[#262B36] space-y-2">
+                    <span className="block text-xs font-bold text-slate-500">
+                      สถิติเบื้องต้น (Mean / Median / SD)
+                    </span>
+                    <input
+                      type="text"
+                      value={statsInput}
+                      onChange={(e) => setStatsInput(e.target.value)}
+                      className="w-full min-h-[38px] px-2.5 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-xs font-mono"
+                    />
+                    {statsRes.ok && (
+                      <div className="grid grid-cols-3 gap-1.5 text-center font-mono tabular-nums text-xs">
+                        <div className="p-2 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36]">
+                          <div className="text-[10px] text-slate-500">Mean</div>
+                          <div className="font-bold">{statsRes.mean}</div>
+                        </div>
+                        <div className="p-2 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36]">
+                          <div className="text-[10px] text-slate-500">Median</div>
+                          <div className="font-bold">{statsRes.median}</div>
+                        </div>
+                        <div className="p-2 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36]">
+                          <div className="text-[10px] text-slate-500">SD (σ)</div>
+                          <div className="font-bold">{statsRes.sd}</div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {mathSub === 'memory' && (
+                <div className="space-y-4">
+                  <div className="space-y-1.5">
+                    <span className="block text-xs font-bold text-slate-500">
+                      ตารางค่ามุมตรีโกณมิติที่ต้องจำ
+                    </span>
+                    <div className="overflow-x-auto rounded-xl border border-[#E5E5E0] dark:border-[#262B36]">
+                      <table className="w-full text-xs font-mono text-center">
+                        <thead className="bg-[#F8F8F7] dark:bg-[#0F1115] text-slate-500">
+                          <tr>
+                            <th className="py-2 px-2">มุม</th>
+                            <th className="py-2 px-2">Rad</th>
+                            <th className="py-2 px-2">sin</th>
+                            <th className="py-2 px-2">cos</th>
+                            <th className="py-2 px-2">tan</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#E5E5E0] dark:divide-[#262B36]">
+                          {MATH_TRIG_TABLE.map((row) => (
+                            <tr key={row.deg}>
+                              <td className="py-1.5 font-bold">{row.deg}</td>
+                              <td className="py-1.5 text-slate-500">{row.rad}</td>
+                              <td className="py-1.5">{row.sin}</td>
+                              <td className="py-1.5">{row.cos}</td>
+                              <td className="py-1.5">{row.tan}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    {MATH_FORMULAS.map((f) => (
+                      <div
+                        key={f.topic}
+                        className="p-3 rounded-xl bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36]"
+                      >
+                        <div className="text-xs font-bold text-indigo-600 dark:text-indigo-400">
+                          {f.topic}
+                        </div>
+                        <div className="text-xs font-mono mt-1 leading-relaxed">{f.eq}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ================= BIOLOGY ================= */}
+          {tab === 'biology' && flags.study_calculator_enabled && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36]">
+                {(
+                  [
+                    ['tools', 'แปลง DNA & พันเนตต์'],
+                    ['memory', 'คลังความจำชีวะ'],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setBioSub(id)}
+                    className={`min-h-[34px] rounded-lg text-xs font-semibold ${
+                      bioSub === id
+                        ? 'bg-white dark:bg-[#161920] shadow-sm text-slate-900 dark:text-white'
+                        : 'text-slate-500'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              {bioSub === 'tools' && (
+                <div className="space-y-5">
+                  <div className="space-y-2">
+                    <span className="block text-xs font-bold text-slate-500">
+                      แปลงรหัสพันธุกรรม (DNA / mRNA → กรดอะมิโน)
+                    </span>
+                    <input
+                      type="text"
+                      value={dnaInput}
+                      onChange={(e) => setDnaInput(e.target.value)}
+                      placeholder="เช่น ATGGCTTAA หรือ AUGGCUUAA"
+                      className="w-full min-h-[42px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm font-mono uppercase tracking-wider"
+                    />
+                    {dnaRes.ok ? (
+                      <div className="p-3 rounded-xl bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] space-y-2">
+                        <div className="text-[11px] text-slate-500">
+                          mRNA:{' '}
+                          <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                            {dnaRes.codons.join(' - ')}
+                          </span>
+                          {dnaRes.remainder ? (
+                            <span className="text-slate-400"> (+{dnaRes.remainder})</span>
+                          ) : null}
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {dnaRes.aminoAcids.map((aa, i) => (
+                            <span
+                              key={`${dnaRes.codons[i]}-${i}`}
+                              className={`px-2 py-1 rounded-md text-xs font-mono font-bold border ${
+                                aa === 'STOP'
+                                  ? 'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/30'
+                                  : aa.includes('Start')
+                                    ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30'
+                                    : 'bg-white dark:bg-[#161920] border-[#E5E5E0] dark:border-[#262B36]'
+                              }`}
+                            >
+                              {dnaRes.codons[i]} → {aa}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-rose-500">{dnaRes.error}</p>
+                    )}
+                  </div>
+
+                  <div className="pt-4 border-t border-[#E5E5E0] dark:border-[#262B36] space-y-2">
+                    <span className="block text-xs font-bold text-slate-500">
+                      ตารางพันเนตต์ (พันธุศาสตร์เมนเดล 1 ยีน)
+                    </span>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="block">
+                        <span className="text-[11px] text-slate-500">พ่อ (Parent 1)</span>
+                        <input
+                          type="text"
+                          maxLength={2}
+                          value={p1Genotype}
+                          onChange={(e) => setP1Genotype(e.target.value)}
+                          className="w-full min-h-[40px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm font-mono font-bold text-center"
+                        />
+                      </label>
+                      <label className="block">
+                        <span className="text-[11px] text-slate-500">แม่ (Parent 2)</span>
+                        <input
+                          type="text"
+                          maxLength={2}
+                          value={p2Genotype}
+                          onChange={(e) => setP2Genotype(e.target.value)}
+                          className="w-full min-h-[40px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm font-mono font-bold text-center"
+                        />
+                      </label>
+                    </div>
+                    {punnettRes.ok ? (
+                      <div className="space-y-2">
+                        <div className="grid grid-cols-3 gap-1 text-center font-mono text-xs">
+                          <div className="p-2 text-slate-400">×</div>
+                          <div className="p-2 font-bold bg-indigo-50 dark:bg-indigo-500/15 rounded-lg">
+                            {punnettRes.p2Alleles[0]}
+                          </div>
+                          <div className="p-2 font-bold bg-indigo-50 dark:bg-indigo-500/15 rounded-lg">
+                            {punnettRes.p2Alleles[1]}
+                          </div>
+                          <div className="p-2 font-bold bg-indigo-50 dark:bg-indigo-500/15 rounded-lg">
+                            {punnettRes.p1Alleles[0]}
+                          </div>
+                          <div className="p-2 font-bold bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] rounded-lg">
+                            {punnettRes.grid[0][0]}
+                          </div>
+                          <div className="p-2 font-bold bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] rounded-lg">
+                            {punnettRes.grid[0][1]}
+                          </div>
+                          <div className="p-2 font-bold bg-indigo-50 dark:bg-indigo-500/15 rounded-lg">
+                            {punnettRes.p1Alleles[1]}
+                          </div>
+                          <div className="p-2 font-bold bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] rounded-lg">
+                            {punnettRes.grid[1][0]}
+                          </div>
+                          <div className="p-2 font-bold bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] rounded-lg">
+                            {punnettRes.grid[1][1]}
+                          </div>
+                        </div>
+                        <div className="p-2.5 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-[11px] space-y-1 tabular-nums">
+                          <div>
+                            <strong>Genotype:</strong>{' '}
+                            {Object.entries(punnettRes.genotypeCounts)
+                              .map(([g, c]) => `${g} (${(c / 4) * 100}%)`)
+                              .join(' • ')}
+                          </div>
+                          <div>
+                            <strong>Phenotype:</strong> เด่น {punnettRes.dominantPercent}% : ด้อย{' '}
+                            {punnettRes.recessivePercent}%
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-rose-500">{punnettRes.error}</p>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {bioSub === 'memory' && (
+                <div className="space-y-2.5">
+                  {BIO_MEMORY_CARDS.map((card) => (
+                    <div
+                      key={card.title}
+                      className="p-3 rounded-xl bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] space-y-1"
+                    >
+                      <div className="text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                        {card.title}
+                      </div>
+                      <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                        {card.body}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ================= ENGLISH ================= */}
+          {tab === 'english' && flags.study_calculator_enabled && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36]">
+                {(
+                  [
+                    ['tenses', '12 Tenses'],
+                    ['verbs', 'กริยา 3 ช่อง'],
+                    ['grammar', 'If-Clause & เชื่อม'],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setEngSub(id)}
+                    className={`min-h-[34px] rounded-lg text-xs font-semibold ${
+                      engSub === id
+                        ? 'bg-white dark:bg-[#161920] shadow-sm text-slate-900 dark:text-white'
+                        : 'text-slate-500'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              {engSub === 'tenses' && (
+                <div className="space-y-1.5">
+                  {ENGLISH_12_TENSES.map((t) => (
+                    <div
+                      key={t.name}
+                      className="p-2.5 rounded-xl bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] space-y-0.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400">
+                          {t.name}
+                        </span>
+                        <span className="text-[11px] font-mono font-semibold">{t.form}</span>
+                      </div>
+                      <p className="text-[11px] text-slate-500">{t.use}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {engSub === 'verbs' && (
+                <div className="space-y-2.5">
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="search"
+                      value={verbQuery}
+                      onChange={(e) => setVerbQuery(e.target.value)}
+                      placeholder="ค้นหากริยา 3 ช่อง (เช่น go, began, เขียน)..."
+                      className="w-full min-h-[40px] pl-8 pr-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-xs"
+                    />
+                  </div>
+                  <div className="overflow-x-auto rounded-xl border border-[#E5E5E0] dark:border-[#262B36]">
+                    <table className="w-full text-xs text-left">
+                      <thead className="bg-[#F8F8F7] dark:bg-[#0F1115] text-slate-500 font-mono">
+                        <tr>
+                          <th className="py-2 px-2.5">V.1</th>
+                          <th className="py-2 px-2.5">V.2</th>
+                          <th className="py-2 px-2.5">V.3</th>
+                          <th className="py-2 px-2.5 font-sans">ความหมาย</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#E5E5E0] dark:divide-[#262B36]">
+                        {filteredVerbs.map(([v1, v2, v3, th]) => (
+                          <tr key={v1}>
+                            <td className="py-1.5 px-2.5 font-mono font-bold text-indigo-600 dark:text-indigo-400">
+                              {v1}
+                            </td>
+                            <td className="py-1.5 px-2.5 font-mono">{v2}</td>
+                            <td className="py-1.5 px-2.5 font-mono">{v3}</td>
+                            <td className="py-1.5 px-2.5 text-slate-600 dark:text-slate-300">{th}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {engSub === 'grammar' && (
+                <div className="space-y-2.5">
+                  {ENGLISH_GRAMMAR_CARDS.map((card) => (
+                    <div
+                      key={card.title}
+                      className="p-3 rounded-xl bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] space-y-1"
+                    >
+                      <div className="text-xs font-bold text-indigo-600 dark:text-indigo-400">
+                        {card.title}
+                      </div>
+                      <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                        {card.body}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ================= THAI / SOCIAL / GENERAL KNOWLEDGE ================= */}
+          {tab === 'thaisoc' && flags.study_calculator_enabled && (
+            <div className="space-y-3">
+              <div className="flex flex-wrap gap-1.5">
+                {(['ทั้งหมด', 'ภาษาไทย', 'สังคม', 'ความรู้ทั่วไป'] as const).map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setTsFilter(cat)}
+                    className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold border ${
+                      tsFilter === cat
+                        ? 'bg-indigo-600 text-white border-indigo-600'
+                        : 'bg-[#F8F8F7] dark:bg-[#0F1115] border-[#E5E5E0] dark:border-[#262B36]'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+              <div className="space-y-2.5">
+                {filteredTsCards.map((card) => (
+                  <div
+                    key={card.title}
+                    className="p-3.5 rounded-xl bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] space-y-1"
+                  >
+                    <span className="inline-block px-2 py-0.5 rounded bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] text-[10px] font-bold text-slate-500">
+                      {card.category}
+                    </span>
+                    <div className="text-xs font-bold">{card.title}</div>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                      {card.body}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* ================= TIMER ================= */}
           {tab === 'timer' && flags.study_timer_enabled && (
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-2">
@@ -281,7 +1371,8 @@ export function StudyHelpersDrawer({
                   {formatTime(displaySec)}
                 </div>
                 <p className="text-xs text-slate-400 tabular-nums">
-                  เฉลี่ย {totalQuestions > 0 ? Math.round(elapsedSec / totalQuestions) : 0} วินาที/ข้อ • {totalQuestions} ข้อ
+                  เฉลี่ย {totalQuestions > 0 ? Math.round(elapsedSec / totalQuestions) : 0}{' '}
+                  วินาที/ข้อ • {totalQuestions} ข้อ
                 </p>
               </div>
 
@@ -306,534 +1397,7 @@ export function StudyHelpersDrawer({
             </div>
           )}
 
-          {/* 2. MATH — Scientific Calculator + Quadratic + Combinatorics + Stats */}
-          {tab === 'math' && flags.study_calculator_enabled && (
-            <div className="space-y-5">
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-500">เครื่องคิดเลขวิทยาศาสตร์</span>
-                  <button
-                    type="button"
-                    onClick={() => setAngleMode((m) => (m === 'deg' ? 'rad' : 'deg'))}
-                    className="px-2.5 py-1 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-xs font-mono font-semibold"
-                  >
-                    {angleMode.toUpperCase()}
-                  </button>
-                </div>
-
-                <div className="p-3 rounded-xl bg-[#0F1115] text-right border border-[#262B36] space-y-1">
-                  <input
-                    type="text"
-                    value={expr}
-                    onChange={(e) => setExpr(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') runCalc();
-                    }}
-                    placeholder="เช่น sin(30) + sqrt(16)"
-                    className="w-full bg-transparent text-right text-base sm:text-sm text-slate-300 focus:outline-none font-mono"
-                  />
-                  <div className="text-2xl font-bold font-mono tabular-nums text-white truncate">
-                    {calcOutput}
-                  </div>
-                  {calcError && <p className="text-xs text-rose-400">{calcError}</p>}
-                </div>
-
-                <div className="grid grid-cols-4 gap-1.5">
-                  {[
-                    'sin(', 'cos(', 'tan(', 'sqrt(',
-                    'log(', 'ln(', '^', 'pi',
-                    '7', '8', '9', '/',
-                    '4', '5', '6', '*',
-                    '1', '2', '3', '-',
-                    '0', '.', '(', ')',
-                  ].map((key) => (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => setExpr((prev) => prev + key)}
-                      className="min-h-[42px] rounded-lg bg-[#F8F8F7] hover:bg-slate-200 dark:bg-[#1D212B] dark:hover:bg-[#262B36] border border-[#E5E5E0] dark:border-[#262B36] text-xs sm:text-sm font-semibold font-mono tabular-nums"
-                    >
-                      {key}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setExpr('');
-                      setCalcOutput('0');
-                      setCalcError(null);
-                    }}
-                    className="min-h-[42px] rounded-lg bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-300 text-xs font-bold"
-                  >
-                    C
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setExpr((p) => p.slice(0, -1))}
-                    className="min-h-[42px] rounded-lg bg-slate-200 dark:bg-[#262B36] text-xs font-bold"
-                  >
-                    DEL
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setExpr((p) => p + '+')}
-                    className="min-h-[42px] rounded-lg bg-[#F8F8F7] dark:bg-[#1D212B] border border-[#E5E5E0] dark:border-[#262B36] text-sm font-bold font-mono"
-                  >
-                    +
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => runCalc()}
-                    className="min-h-[42px] rounded-lg bg-indigo-600 text-white text-sm font-bold"
-                  >
-                    =
-                  </button>
-                </div>
-              </div>
-
-              {/* Quadratic Solver */}
-              <div className="pt-4 border-t border-[#E5E5E0] dark:border-[#262B36] space-y-2.5">
-                <span className="block text-xs font-bold text-slate-500">
-                  แก้สมการกำลังสอง (ax² + bx + c = 0)
-                </span>
-                <div className="grid grid-cols-3 gap-2">
-                  {[
-                    { label: 'a', val: quadA, set: setQuadA },
-                    { label: 'b', val: quadB, set: setQuadB },
-                    { label: 'c', val: quadC, set: setQuadC },
-                  ].map((item) => (
-                    <label key={item.label} className="block">
-                      <span className="text-[11px] font-mono text-slate-500">{item.label}</span>
-                      <input
-                        type="number"
-                        inputMode="decimal"
-                        value={item.val}
-                        onChange={(e) => item.set(e.target.value)}
-                        className="w-full min-h-[38px] px-2.5 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm font-mono font-bold tabular-nums"
-                      />
-                    </label>
-                  ))}
-                </div>
-                <div className="p-2.5 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-xs space-y-1 font-mono tabular-nums">
-                  {quadRes.ok ? (
-                    <>
-                      <p className="font-bold text-indigo-600 dark:text-indigo-400">
-                        {quadRes.rootsLabel}
-                      </p>
-                      <p className="text-[11px] text-slate-500">
-                        Δ = {quadRes.discriminant} • จุดยอด {quadRes.vertex}
-                      </p>
-                    </>
-                  ) : (
-                    <p className="text-rose-500">{quadRes.error}</p>
-                  )}
-                </div>
-              </div>
-
-              {/* Combinatorics nCr / nPr */}
-              <div className="pt-4 border-t border-[#E5E5E0] dark:border-[#262B36] space-y-2.5">
-                <span className="block text-xs font-bold text-slate-500">
-                  ความน่าจะเป็น &amp; จัดหมู่ (n!, nPr, nCr)
-                </span>
-                <div className="grid grid-cols-2 gap-2">
-                  <label className="block">
-                    <span className="text-[11px] font-mono text-slate-500">n (0–20)</span>
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      value={combN}
-                      onChange={(e) => setCombN(e.target.value)}
-                      className="w-full min-h-[38px] px-2.5 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm font-mono font-bold tabular-nums"
-                    />
-                  </label>
-                  <label className="block">
-                    <span className="text-[11px] font-mono text-slate-500">r</span>
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      value={combR}
-                      onChange={(e) => setCombR(e.target.value)}
-                      className="w-full min-h-[38px] px-2.5 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm font-mono font-bold tabular-nums"
-                    />
-                  </label>
-                </div>
-                {combRes.ok ? (
-                  <div className="grid grid-cols-3 gap-1.5 text-center font-mono tabular-nums">
-                    <div className="p-2 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36]">
-                      <div className="text-[10px] text-slate-500">nCr</div>
-                      <div className="text-xs font-bold">{combRes.nCr.toLocaleString()}</div>
-                    </div>
-                    <div className="p-2 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36]">
-                      <div className="text-[10px] text-slate-500">nPr</div>
-                      <div className="text-xs font-bold">{combRes.nPr.toLocaleString()}</div>
-                    </div>
-                    <div className="p-2 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36]">
-                      <div className="text-[10px] text-slate-500">n!</div>
-                      <div className="text-xs font-bold truncate">{combRes.nFact.toLocaleString()}</div>
-                    </div>
-                  </div>
-                ) : (
-                  <p className="text-xs text-rose-500">{combRes.error}</p>
-                )}
-              </div>
-
-              {/* Quick Statistics */}
-              <div className="pt-4 border-t border-[#E5E5E0] dark:border-[#262B36] space-y-2">
-                <span className="block text-xs font-bold text-slate-500">
-                  สถิติเบื้องต้น (ค่าเฉลี่ย / มัธยฐาน / SD)
-                </span>
-                <input
-                  type="text"
-                  value={statsInput}
-                  onChange={(e) => setStatsInput(e.target.value)}
-                  placeholder="เช่น 10, 20, 30, 40"
-                  className="w-full min-h-[38px] px-2.5 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-xs font-mono"
-                />
-                {statsRes.ok && (
-                  <div className="grid grid-cols-3 gap-1.5 text-center font-mono tabular-nums text-xs">
-                    <div className="p-2 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36]">
-                      <div className="text-[10px] text-slate-500">Mean</div>
-                      <div className="font-bold">{statsRes.mean}</div>
-                    </div>
-                    <div className="p-2 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36]">
-                      <div className="text-[10px] text-slate-500">Median</div>
-                      <div className="font-bold">{statsRes.median}</div>
-                    </div>
-                    <div className="p-2 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36]">
-                      <div className="text-[10px] text-slate-500">SD (σ)</div>
-                      <div className="font-bold">{statsRes.sd}</div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* 3. PHYSICS — Unit Converter + SI Constants + Key Formulas */}
-          {tab === 'physics' && flags.study_calculator_enabled && (
-            <div className="space-y-5">
-              {/* Unit Converter */}
-              <div className="space-y-2.5">
-                <span className="block text-xs font-bold text-slate-500">แปลงหน่วย SI ฟิสิกส์</span>
-                <select
-                  value={unitCat}
-                  onChange={(e) => setUnitCat(e.target.value as UnitCategory)}
-                  className="w-full min-h-[42px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm font-semibold"
-                >
-                  {(Object.keys(UNIT_CATEGORIES) as UnitCategory[]).map((k) => (
-                    <option key={k} value={k}>
-                      {UNIT_CATEGORIES[k].name}
-                    </option>
-                  ))}
-                </select>
-                <div className="grid grid-cols-2 gap-2">
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    value={unitVal}
-                    onChange={(e) => setUnitVal(e.target.value)}
-                    className="min-h-[42px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm font-mono font-bold tabular-nums"
-                  />
-                  <div className="min-h-[42px] px-3 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 border border-indigo-200 dark:border-indigo-500/30 text-sm font-mono font-bold tabular-nums text-indigo-700 dark:text-indigo-300 flex items-center justify-end">
-                    {converted !== null ? converted : '—'}
-                  </div>
-                  <select
-                    value={unitFrom}
-                    onChange={(e) => setUnitFrom(e.target.value)}
-                    className="min-h-[38px] px-2 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-xs font-medium"
-                  >
-                    {UNIT_CATEGORIES[unitCat].units.map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.label}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    value={unitTo}
-                    onChange={(e) => setUnitTo(e.target.value)}
-                    className="min-h-[38px] px-2 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-xs font-medium"
-                  >
-                    {UNIT_CATEGORIES[unitCat].units.map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              {/* SI Constants */}
-              <div className="pt-4 border-t border-[#E5E5E0] dark:border-[#262B36] space-y-2">
-                <span className="block text-xs font-bold text-slate-500">
-                  ค่าคงตัวฟิสิกส์ (แตะเพื่อส่งเข้าเครื่องคิดเลข)
-                </span>
-                <div className="space-y-1.5">
-                  {PHYSICS_CONSTANTS.map((c) => (
-                    <button
-                      key={c.symbol}
-                      type="button"
-                      onClick={() => sendToCalc(c.expr)}
-                      className="w-full px-3 py-2 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] hover:border-indigo-500 flex items-center justify-between gap-2 text-left"
-                    >
-                      <div className="min-w-0">
-                        <span className="font-mono font-bold text-xs text-indigo-600 dark:text-indigo-400">
-                          {c.symbol}
-                        </span>{' '}
-                        <span className="text-xs text-slate-600 dark:text-slate-300">{c.name}</span>
-                      </div>
-                      <span className="text-[11px] font-mono font-semibold tabular-nums shrink-0">
-                        {c.value} <span className="text-slate-400">{c.unit}</span>
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Quick Formulas */}
-              <div className="pt-4 border-t border-[#E5E5E0] dark:border-[#262B36] space-y-2">
-                <span className="block text-xs font-bold text-slate-500">สรุปสูตรฟิสิกส์ออกสอบบ่อย</span>
-                <div className="space-y-1.5">
-                  {PHYSICS_FORMULAS.map((f) => (
-                    <div
-                      key={f.topic}
-                      className="px-3 py-2 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36]"
-                    >
-                      <div className="text-[11px] font-bold text-slate-500">{f.topic}</div>
-                      <div className="text-xs font-mono mt-0.5">{f.eq}</div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* 4. CHEMISTRY — Molar Mass Calculator & Searchable Periodic Table */}
-          {tab === 'chemistry' && flags.study_calculator_enabled && (
-            <div className="space-y-5">
-              <div className="space-y-2.5">
-                <span className="block text-xs font-bold text-slate-500">
-                  คำนวณมวลโมเลกุล (Molar Mass • รองรับวงเล็บและไฮเดรต)
-                </span>
-                <input
-                  type="text"
-                  value={chemFormula}
-                  onChange={(e) => setChemFormula(e.target.value)}
-                  placeholder="เช่น H2SO4, Ca(OH)2, CuSO4.5H2O"
-                  className="w-full min-h-[42px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm font-mono font-bold"
-                />
-                <div className="flex flex-wrap gap-1.5">
-                  {['H2O', 'H2SO4', 'Ca(OH)2', 'C6H12O6', 'CuSO4.5H2O'].map((f) => (
-                    <button
-                      key={f}
-                      type="button"
-                      onClick={() => setChemFormula(f)}
-                      className="px-2 py-1 rounded bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-[11px] font-mono hover:border-indigo-500"
-                    >
-                      {f}
-                    </button>
-                  ))}
-                </div>
-
-                {molarRes.ok ? (
-                  <div className="p-3.5 rounded-xl bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] space-y-2">
-                    <div className="flex items-baseline justify-between">
-                      <span className="text-xs text-slate-500">มวลโมเลกุลรวม</span>
-                      <button
-                        type="button"
-                        onClick={() => sendToCalc(String(molarRes.molarMass))}
-                        title="ส่งค่าเข้าเครื่องคิดเลข"
-                        className="text-lg font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400 hover:underline"
-                      >
-                        {molarRes.molarMass} g/mol
-                      </button>
-                    </div>
-                    <div className="grid grid-cols-2 gap-1.5 pt-1 border-t border-black/[0.06] dark:border-white/[0.06]">
-                      {molarRes.breakdown.map((b) => (
-                        <div
-                          key={b.symbol}
-                          className="text-[11px] font-mono flex items-center justify-between px-2 py-1 rounded bg-white dark:bg-[#161920]"
-                        >
-                          <span className="font-bold">
-                            {b.symbol} × {b.count}
-                          </span>
-                          <span className="text-slate-500 tabular-nums">{b.percent}%</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ) : (
-                  <p className="text-xs text-rose-500">{molarRes.error}</p>
-                )}
-              </div>
-
-              {/* Searchable Periodic Table */}
-              <div className="pt-4 border-t border-[#E5E5E0] dark:border-[#262B36] space-y-2.5">
-                <span className="block text-xs font-bold text-slate-500">
-                  ตารางธาตุออกสอบ (ค้นหาชื่อ / สัญลักษณ์ / เลขอะตอม)
-                </span>
-                <div className="relative">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="search"
-                    value={elemQuery}
-                    onChange={(e) => setElemQuery(e.target.value)}
-                    placeholder="เช่น Fe, 26, เหล็ก, ออกซิเจน..."
-                    className="w-full min-h-[40px] pl-8 pr-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-xs"
-                  />
-                </div>
-                <div className="space-y-1.5 max-h-[260px] overflow-y-auto pr-1">
-                  {elemMatches.map((el) => (
-                    <button
-                      key={el.z}
-                      type="button"
-                      onClick={() => sendToCalc(String(el.mass))}
-                      className="w-full px-3 py-2 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] hover:border-indigo-500 flex items-center justify-between gap-2 text-left"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="w-9 h-9 rounded-lg bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] flex flex-col items-center justify-center shrink-0">
-                          <span className="text-[9px] text-slate-400 leading-none">{el.z}</span>
-                          <span className="text-xs font-bold font-mono text-indigo-600 dark:text-indigo-400">
-                            {el.symbol}
-                          </span>
-                        </span>
-                        <div className="min-w-0">
-                          <div className="text-xs font-bold truncate">{el.nameTh}</div>
-                          <div className="text-[10px] text-slate-500 truncate">
-                            {el.nameEn} • {el.group}
-                          </div>
-                        </div>
-                      </div>
-                      <span className="text-xs font-mono font-bold tabular-nums shrink-0">
-                        {el.mass}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* 5. BIOLOGY — DNA->mRNA->Amino Acid Codon Translator & Punnett Square */}
-          {tab === 'biology' && flags.study_calculator_enabled && (
-            <div className="space-y-5">
-              {/* Codon Translator */}
-              <div className="space-y-2.5">
-                <span className="block text-xs font-bold text-slate-500">
-                  แปลงรหัสพันธุกรรม (DNA / mRNA → กรดอะมิโน)
-                </span>
-                <input
-                  type="text"
-                  value={dnaInput}
-                  onChange={(e) => setDnaInput(e.target.value)}
-                  placeholder="เช่น ATGGCTTAA หรือ AUGGCUUAA"
-                  className="w-full min-h-[42px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm font-mono uppercase tracking-wider"
-                />
-                {dnaRes.ok ? (
-                  <div className="p-3 rounded-xl bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] space-y-2">
-                    <div className="text-[11px] text-slate-500">
-                      mRNA: <span className="font-mono font-bold text-slate-800 dark:text-slate-200">{dnaRes.codons.join(' - ')}</span>
-                      {dnaRes.remainder ? <span className="text-slate-400"> (+{dnaRes.remainder})</span> : null}
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {dnaRes.aminoAcids.map((aa, i) => (
-                        <span
-                          key={`${dnaRes.codons[i]}-${i}`}
-                          className={`px-2 py-1 rounded-md text-xs font-mono font-bold border ${
-                            aa === 'STOP'
-                              ? 'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/30'
-                              : aa.includes('Start')
-                                ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30'
-                                : 'bg-white dark:bg-[#161920] border-[#E5E5E0] dark:border-[#262B36]'
-                          }`}
-                        >
-                          {dnaRes.codons[i]} → {aa}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                ) : (
-                  <p className="text-xs text-rose-500">{dnaRes.error}</p>
-                )}
-              </div>
-
-              {/* Punnett Square */}
-              <div className="pt-4 border-t border-[#E5E5E0] dark:border-[#262B36] space-y-2.5">
-                <span className="block text-xs font-bold text-slate-500">
-                  ตารางพันเนตต์ (พันธุศาสตร์เมนเดล 1 ยีน)
-                </span>
-                <div className="grid grid-cols-2 gap-2">
-                  <label className="block">
-                    <span className="text-[11px] text-slate-500">พ่อ (Parent 1)</span>
-                    <input
-                      type="text"
-                      maxLength={2}
-                      value={p1Genotype}
-                      onChange={(e) => setP1Genotype(e.target.value)}
-                      className="w-full min-h-[40px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm font-mono font-bold text-center"
-                    />
-                  </label>
-                  <label className="block">
-                    <span className="text-[11px] text-slate-500">แม่ (Parent 2)</span>
-                    <input
-                      type="text"
-                      maxLength={2}
-                      value={p2Genotype}
-                      onChange={(e) => setP2Genotype(e.target.value)}
-                      className="w-full min-h-[40px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm font-mono font-bold text-center"
-                    />
-                  </label>
-                </div>
-
-                {punnettRes.ok ? (
-                  <div className="space-y-2">
-                    <div className="grid grid-cols-3 gap-1 text-center font-mono text-xs">
-                      <div className="p-2 text-slate-400">×</div>
-                      <div className="p-2 font-bold bg-indigo-50 dark:bg-indigo-500/15 rounded-lg">
-                        {punnettRes.p2Alleles[0]}
-                      </div>
-                      <div className="p-2 font-bold bg-indigo-50 dark:bg-indigo-500/15 rounded-lg">
-                        {punnettRes.p2Alleles[1]}
-                      </div>
-                      <div className="p-2 font-bold bg-indigo-50 dark:bg-indigo-500/15 rounded-lg">
-                        {punnettRes.p1Alleles[0]}
-                      </div>
-                      <div className="p-2 font-bold bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] rounded-lg">
-                        {punnettRes.grid[0][0]}
-                      </div>
-                      <div className="p-2 font-bold bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] rounded-lg">
-                        {punnettRes.grid[0][1]}
-                      </div>
-                      <div className="p-2 font-bold bg-indigo-50 dark:bg-indigo-500/15 rounded-lg">
-                        {punnettRes.p1Alleles[1]}
-                      </div>
-                      <div className="p-2 font-bold bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] rounded-lg">
-                        {punnettRes.grid[1][0]}
-                      </div>
-                      <div className="p-2 font-bold bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] rounded-lg">
-                        {punnettRes.grid[1][1]}
-                      </div>
-                    </div>
-                    <div className="p-2.5 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-[11px] space-y-1 tabular-nums">
-                      <div>
-                        <strong>Genotype:</strong>{' '}
-                        {Object.entries(punnettRes.genotypeCounts)
-                          .map(([g, c]) => `${g} (${(c / 4) * 100}%)`)
-                          .join(' • ')}
-                      </div>
-                      <div>
-                        <strong>Phenotype:</strong> เด่น {punnettRes.dominantPercent}% : ด้อย{' '}
-                        {punnettRes.recessivePercent}%
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <p className="text-xs text-rose-500">{punnettRes.error}</p>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* 6. SCRATCHPAD */}
+          {/* ================= SCRATCHPAD ================= */}
           {tab === 'scratchpad' && flags.study_scratchpad_enabled && (
             <div className="space-y-2 h-full flex flex-col">
               <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -843,7 +1407,7 @@ export function StudyHelpersDrawer({
                 value={scratchpad}
                 onChange={(e) => onScratchpadChange(e.target.value)}
                 placeholder="จดสูตร วิธีคิด หรือข้อควรจำ..."
-                className="flex-1 min-h-[280px] w-full p-3.5 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm leading-relaxed focus:outline-none focus:border-indigo-500 resize-none"
+                className="flex-1 min-h-[300px] w-full p-3.5 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm leading-relaxed focus:outline-none focus:border-indigo-500 resize-none"
               />
             </div>
           )}

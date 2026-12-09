@@ -460,7 +460,7 @@ export function WorkspaceView({
   return (
     <div className="min-h-dvh pb-24 md:pb-12">
       {/* Distraction-Free Focus Header */}
-      <header className="no-print sticky top-0 z-30 pt-safe bg-white dark:bg-[#13161D] border-b border-black/[0.06] dark:border-white/[0.07]">
+      <header className="no-print sticky top-0 z-30 pt-safe bg-white/95 dark:bg-[#13161D]/95 backdrop-blur-md border-b border-black/[0.06] dark:border-white/[0.07]">
         <div className="max-w-5xl mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
@@ -566,7 +566,7 @@ export function WorkspaceView({
       <main
         className={`mx-auto px-3 sm:px-5 pt-4 transition-[padding] duration-150 ${
           splitOpen ? 'max-w-[1440px]' : 'max-w-5xl'
-        } ${helpersOpen ? 'lg:pr-[400px]' : ''}`}
+        } ${helpersOpen ? 'lg:pr-[456px]' : ''}`}
       >
         <div className={splitOpen ? 'grid grid-cols-1 lg:grid-cols-12 gap-4 items-start' : ''}>
           {splitOpen && (
@@ -796,7 +796,7 @@ export function WorkspaceView({
                       </button>
                     </div>
 
-                    <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap justify-end">
+                    <div className="flex items-center gap-1.5 sm:gap-2.5 flex-wrap justify-end">
                       {chapter.choices.map((c) => {
                         const active = q.answer === c;
                         const elim = q.eliminated.includes(c);
@@ -1061,7 +1061,7 @@ export function WorkspaceView({
                   <div
                     key={q.num}
                     id={`q-row-${q.num}`}
-                    className={`flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-2xl border ${
+                    className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-3.5 py-3 rounded-2xl border transition-colors ${
                       q.grade === 'correct'
                         ? 'bg-emerald-50/70 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30'
                         : q.grade === 'wrong'

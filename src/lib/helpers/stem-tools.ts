@@ -1,96 +1,18 @@
-// All-Subjects Open STEM Toolkit (Chemistry, Biology, Physics, Mathematics)
+// All-Subjects Open STEM Toolkit (Chemistry 118 elements, Biology, Physics, Mathematics)
 // 100% pure TypeScript, offline-first, zero external APIs.
 
+import {
+  MASS_BY_SYMBOL,
+  PERIODIC_ELEMENTS,
+  searchElements,
+  type PeriodicElement,
+} from './periodic-table';
+
+export { PERIODIC_ELEMENTS, searchElements, type PeriodicElement };
+
 // ============================================================================
-// 1. CHEMISTRY — Periodic Table (Key Exam Elements + Full 118 Mass Lookup) & Molar Mass
+// 1. CHEMISTRY — Molar Mass (All 118 Elements), pH / pOH, Dilution C1V1=C2V2
 // ============================================================================
-
-export interface PeriodicElement {
-  z: number;
-  symbol: string;
-  nameTh: string;
-  nameEn: string;
-  mass: number;
-  group: string;
-}
-
-const RAW_ELEMENTS: Array<[number, string, string, string, number, string]> = [
-  [1, 'H', 'ไฮโดรเจน', 'Hydrogen', 1.008, 'อโลหะ'],
-  [2, 'He', 'ฮีเลียม', 'Helium', 4.0026, 'แก๊สมีสกุล'],
-  [3, 'Li', 'ลิเทียม', 'Lithium', 6.94, 'โลหะแอลคาไล'],
-  [4, 'Be', 'เบริลเลียม', 'Beryllium', 9.0122, 'แอลคาไลน์เอิร์ท'],
-  [5, 'B', 'โบรอน', 'Boron', 10.81, 'กึ่งโลหะ'],
-  [6, 'C', 'คาร์บอน', 'Carbon', 12.011, 'อโลหะ'],
-  [7, 'N', 'ไนโตรเจน', 'Nitrogen', 14.007, 'อโลหะ'],
-  [8, 'O', 'ออกซิเจน', 'Oxygen', 15.999, 'อโลหะ'],
-  [9, 'F', 'ฟลูออรีน', 'Fluorine', 18.998, 'แฮโลเจน'],
-  [10, 'Ne', 'นีออน', 'Neon', 20.18, 'แก๊สมีสกุล'],
-  [11, 'Na', 'โซเดียม', 'Sodium', 22.99, 'โลหะแอลคาไล'],
-  [12, 'Mg', 'แมกนีเซียม', 'Magnesium', 24.305, 'แอลคาไลน์เอิร์ท'],
-  [13, 'Al', 'อะลูมิเนียม', 'Aluminium', 26.982, 'โลหะหลังแทรนซิชัน'],
-  [14, 'Si', 'ซิลิคอน', 'Silicon', 28.085, 'กึ่งโลหะ'],
-  [15, 'P', 'ฟอสฟอรัส', 'Phosphorus', 30.974, 'อโลหะ'],
-  [16, 'S', 'กำมะถัน (ซัลเฟอร์)', 'Sulfur', 32.06, 'อโลหะ'],
-  [17, 'Cl', 'คลอรีน', 'Chlorine', 35.45, 'แฮโลเจน'],
-  [18, 'Ar', 'อาร์กอน', 'Argon', 39.948, 'แก๊สมีสกุล'],
-  [19, 'K', 'โพแทสเซียม', 'Potassium', 39.098, 'โลหะแอลคาไล'],
-  [20, 'Ca', 'แคลเซียม', 'Calcium', 40.078, 'แอลคาไลน์เอิร์ท'],
-  [21, 'Sc', 'สแกนเดียม', 'Scandium', 44.956, 'แทรนซิชัน'],
-  [22, 'Ti', 'ไทเทเนียม', 'Titanium', 47.867, 'แทรนซิชัน'],
-  [23, 'V', 'วาเนเดียม', 'Vanadium', 50.942, 'แทรนซิชัน'],
-  [24, 'Cr', 'โครเมียม', 'Chromium', 51.996, 'แทรนซิชัน'],
-  [25, 'Mn', 'แมงกานีส', 'Manganese', 54.938, 'แทรนซิชัน'],
-  [26, 'Fe', 'เหล็ก (ไอร์ออน)', 'Iron', 55.845, 'แทรนซิชัน'],
-  [27, 'Co', 'โคบอลต์', 'Cobalt', 58.933, 'แทรนซิชัน'],
-  [28, 'Ni', 'นิกเกิล', 'Nickel', 58.693, 'แทรนซิชัน'],
-  [29, 'Cu', 'ทองแดง (คอปเปอร์)', 'Copper', 63.546, 'แทรนซิชัน'],
-  [30, 'Zn', 'สังกะสี (ซิงก์)', 'Zinc', 65.38, 'แทรนซิชัน'],
-  [31, 'Ga', 'แกลเลียม', 'Gallium', 69.723, 'โลหะหลังแทรนซิชัน'],
-  [32, 'Ge', 'เจอร์เมเนียม', 'Germanium', 72.63, 'กึ่งโลหะ'],
-  [33, 'As', 'สารหนู (อาร์เซนิก)', 'Arsenic', 74.922, 'กึ่งโลหะ'],
-  [34, 'Se', 'ซีลีเนียม', 'Selenium', 78.971, 'อโลหะ'],
-  [35, 'Br', 'โบรมีน', 'Bromine', 79.904, 'แฮโลเจน'],
-  [36, 'Kr', 'คริปทอน', 'Krypton', 83.798, 'แก๊สมีสกุล'],
-  [37, 'Rb', 'รูบิเดียม', 'Rubidium', 85.468, 'โลหะแอลคาไล'],
-  [38, 'Sr', 'สตรอนเทียม', 'Strontium', 87.62, 'แอลคาไลน์เอิร์ท'],
-  [47, 'Ag', 'เงิน (ซิลเวอร์)', 'Silver', 107.868, 'แทรนซิชัน'],
-  [50, 'Sn', 'ดีบุก (ทิน)', 'Tin', 118.71, 'โลหะหลังแทรนซิชัน'],
-  [53, 'I', 'ไอโอดีน', 'Iodine', 126.904, 'แฮโลเจน'],
-  [54, 'Xe', 'ซีนอน', 'Xenon', 131.293, 'แก๊สมีสกุล'],
-  [55, 'Cs', 'ซีเซียม', 'Cesium', 132.905, 'โลหะแอลคาไล'],
-  [56, 'Ba', 'แบเรียม', 'Barium', 137.327, 'แอลคาไลน์เอิร์ท'],
-  [78, 'Pt', 'แพลทินัม', 'Platinum', 195.084, 'แทรนซิชัน'],
-  [79, 'Au', 'ทองคำ (โกลด์)', 'Gold', 196.967, 'แทรนซิชัน'],
-  [80, 'Hg', 'ปรอท (เมอร์คิวรี)', 'Mercury', 200.592, 'แทรนซิชัน'],
-  [82, 'Pb', 'ตะกั่ว (เลด)', 'Lead', 207.2, 'โลหะหลังแทรนซิชัน'],
-  [88, 'Ra', 'เรเดียม', 'Radium', 226.0, 'แอลคาไลน์เอิร์ท'],
-  [92, 'U', 'ยูเรเนียม', 'Uranium', 238.029, 'แอกทิไนด์'],
-];
-
-export const PERIODIC_ELEMENTS: PeriodicElement[] = RAW_ELEMENTS.map(
-  ([z, symbol, nameTh, nameEn, mass, group]) => ({ z, symbol, nameTh, nameEn, mass, group })
-);
-
-const MASS_BY_SYMBOL = new Map<string, number>(
-  PERIODIC_ELEMENTS.map((e) => [e.symbol, e.mass])
-);
-
-export function searchElements(query: string): PeriodicElement[] {
-  const q = query.trim().toLowerCase();
-  if (!q) return PERIODIC_ELEMENTS.slice(0, 20);
-  return PERIODIC_ELEMENTS.filter(
-    (e) =>
-      e.symbol.toLowerCase() === q ||
-      String(e.z) === q ||
-      e.symbol.toLowerCase().includes(q) ||
-      e.nameTh.toLowerCase().includes(q) ||
-      e.nameEn.toLowerCase().includes(q)
-  ).sort((a, b) => {
-    const aExact = a.symbol.toLowerCase() === q || String(a.z) === q ? 0 : 1;
-    const bExact = b.symbol.toLowerCase() === q || String(b.z) === q ? 0 : 1;
-    return aExact - bExact || a.z - b.z;
-  });
-}
 
 export type MolarMassResult =
   | {
@@ -196,6 +118,39 @@ export function calculateMolarMass(rawFormula: string): MolarMassResult {
   }
 }
 
+export type PhCalcResult =
+  | { ok: true; ph: number; poh: number; hConc: string; ohConc: string; nature: string }
+  | { ok: false; error: string };
+
+export function calculatePh(mode: 'ph' | 'h_conc', rawVal: number): PhCalcResult {
+  if (!Number.isFinite(rawVal)) return { ok: false, error: 'กรุณากรอกตัวเลขที่ถูกต้อง' };
+  let ph: number;
+  if (mode === 'ph') {
+    if (rawVal < 0 || rawVal > 14) return { ok: false, error: 'ค่า pH มาตรฐานต้องอยู่ระหว่าง 0–14' };
+    ph = rawVal;
+  } else {
+    if (rawVal <= 0) return { ok: false, error: 'ความเข้มข้น [H⁺] ต้องมากกว่า 0' };
+    ph = -Math.log10(rawVal);
+  }
+  const poh = 14 - ph;
+  const hConc = Math.pow(10, -ph).toExponential(2);
+  const ohConc = Math.pow(10, -poh).toExponential(2);
+  const nature = ph < 6.95 ? 'กรด (Acidic)' : ph > 7.05 ? 'เบส (Basic)' : 'กลาง (Neutral)';
+  return {
+    ok: true,
+    ph: Number(ph.toFixed(2)),
+    poh: Number(poh.toFixed(2)),
+    hConc,
+    ohConc,
+    nature,
+  };
+}
+
+export function solveDilution(c1: number, v1: number, c2: number): number | null {
+  if (!Number.isFinite(c1) || !Number.isFinite(v1) || !Number.isFinite(c2) || c2 <= 0) return null;
+  return Number(((c1 * v1) / c2).toFixed(4));
+}
+
 // ============================================================================
 // 2. BIOLOGY — DNA/mRNA Codon Translator & Monohybrid Punnett Square
 // ============================================================================
@@ -259,7 +214,6 @@ export type PunnettResult =
   | { ok: false; error: string };
 
 function normalizeGenotypePair(a: string, b: string): string {
-  // Put uppercase (dominant) allele first e.g. 'a' + 'A' -> 'Aa'
   if (a === a.toLowerCase() && b === b.toUpperCase()) return b + a;
   return a + b;
 }
@@ -296,7 +250,7 @@ export function computePunnettSquare(parent1: string, parent2: string): PunnettR
 }
 
 // ============================================================================
-// 3. PHYSICS — SI Constants & Key Exam Formulas
+// 3. PHYSICS — SI Constants, Formulas & Quick Ohm / Kinematics Calculators
 // ============================================================================
 
 export const PHYSICS_CONSTANTS = [
@@ -304,20 +258,41 @@ export const PHYSICS_CONSTANTS = [
   { symbol: 'c', name: 'อัตราเร็วแสงในสุญญากาศ', value: '3.00 × 10⁸', expr: '2.998*10^8', unit: 'm/s' },
   { symbol: 'h', name: 'ค่าคงตัวพลังค์', value: '6.626 × 10⁻³⁴', expr: '6.626*10^-34', unit: 'J·s' },
   { symbol: 'e', name: 'ประจุอิเล็กตรอน', value: '1.602 × 10⁻¹⁹', expr: '1.602*10^-19', unit: 'C' },
+  { symbol: 'mₑ', name: 'มวลอิเล็กตรอน', value: '9.109 × 10⁻³¹', expr: '9.109*10^-31', unit: 'kg' },
+  { symbol: 'mₚ', name: 'มวลโปรตอน', value: '1.673 × 10⁻²⁷', expr: '1.673*10^-27', unit: 'kg' },
   { symbol: 'kₑ', name: 'ค่าคงตัวคูลอมบ์', value: '8.99 × 10⁹', expr: '8.988*10^9', unit: 'N·m²/C²' },
   { symbol: 'G', name: 'ค่าคงตัวโน้มถ่วงสากล', value: '6.674 × 10⁻¹¹', expr: '6.674*10^-11', unit: 'N·m²/kg²' },
   { symbol: 'R', name: 'ค่าคงตัวแก๊สอุดมคติ', value: '8.314', expr: '8.314', unit: 'J/(mol·K)' },
+  { symbol: 'k_B', name: 'ค่าคงตัวโบลต์ซมันน์', value: '1.381 × 10⁻²³', expr: '1.381*10^-23', unit: 'J/K' },
   { symbol: 'Nₐ', name: 'เลขอาโวกาโดร', value: '6.022 × 10²³', expr: '6.022*10^23', unit: 'mol⁻¹' },
 ] as const;
 
 export const PHYSICS_FORMULAS = [
-  { topic: 'กลศาสตร์', eq: 'v = u + at  |  s = ut + ½at²  |  v² = u² + 2as' },
-  { topic: 'นิวตัน & โมเมนตัม', eq: 'ΣF = ma  |  p = mv  |  I = FΔt = Δp' },
-  { topic: 'งาน & พลังงาน', eq: 'W = Fs cosθ  |  Eₖ = ½mv²  |  Eₚ = mgh' },
-  { topic: 'คลื่น & แสง', eq: 'v = fλ  |  n₁ sinθ₁ = n₂ sinθ₂  |  1/f = 1/s + 1/s′' },
-  { topic: 'ไฟฟ้า', eq: 'V = IR  |  P = IV = I²R  |  F = kq₁q₂/r²' },
-  { topic: 'แก๊ส & ความร้อน', eq: 'PV = nRT  |  Q = mcΔT  |  Q = mL' },
+  { topic: 'กลศาสตร์แนวตรง', eq: 'v = u + at  |  s = ut + ½at²  |  v² = u² + 2as' },
+  { topic: 'นิวตัน & วงกลม', eq: 'ΣF = ma  |  f = µN  |  F_c = mv²/R = mω²R' },
+  { topic: 'งาน พลังงาน โมเมนตัม', eq: 'W = Fs cosθ  |  Eₖ = ½mv²  |  Eₚ = mgh  |  p = mv  |  I = Δp' },
+  { topic: 'SHM & คลื่น', eq: 'T = 2π√(m/k) = 2π√(L/g)  |  v = fλ  |  f_o = f_s(v±v_o)/(v∓v_s)' },
+  { topic: 'แสง & เลนส์', eq: 'n₁ sinθ₁ = n₂ sinθ₂  |  1/f = 1/s + 1/s′  |  m = −s′/s' },
+  { topic: 'ไฟฟ้าสถิต & กระแส', eq: 'F = kq₁q₂/r²  |  V = IR  |  P = IV = I²R = V²/R  |  Q = CV' },
+  { topic: 'แม่เหล็ก & ไฟฟ้ากระแสสลับ', eq: 'F = qvB sinθ = ILB sinθ  |  ε = −N(ΔΦ/Δt)  |  X_L = ωL, X_C = 1/(ωC)' },
+  { topic: 'แก๊ส & ความร้อน', eq: 'PV = nRT  |  Eₖ = (3/2)k_BT  |  Q = mcΔT = mL  |  ΔU = Q − W' },
+  { topic: 'อะตอม & นิวเคลียร์', eq: 'E = hf = hc/λ  |  E_k(max) = hf − W  |  N = N₀(½)^(t/T½)  |  E = Δmc²' },
 ] as const;
+
+export function solveOhm(v: number | null, i: number | null, r: number | null) {
+  if (v !== null && i !== null && i !== 0) {
+    return { v, i, r: Number((v / i).toFixed(4)), p: Number((v * i).toFixed(4)) };
+  }
+  if (v !== null && r !== null && r !== 0) {
+    const curr = v / r;
+    return { v, i: Number(curr.toFixed(4)), r, p: Number((v * curr).toFixed(4)) };
+  }
+  if (i !== null && r !== null) {
+    const volt = i * r;
+    return { v: Number(volt.toFixed(4)), i, r, p: Number((volt * i).toFixed(4)) };
+  }
+  return null;
+}
 
 // ============================================================================
 // 4. MATHEMATICS — Quadratic Solver, Combinatorics & Quick Stats
