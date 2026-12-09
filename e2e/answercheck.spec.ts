@@ -142,7 +142,11 @@ test.describe('AnswerCheck Full-Stack E2E & Multi-Viewport Responsive Gate', () 
       await expect(helpersDrawer).toBeVisible();
       await assertLayoutAndHealth(page, consoleErrors, 'StudyHelpersPeriodicTable');
 
-      // Search Fe (Iron) in 118-element Periodic Table
+      // Math is the first & default most-versatile tab
+      await expect(helpersDrawer.getByRole('button', { name: 'คิดเลขวิทย์' })).toBeVisible();
+
+      // Switch to Chemistry & search Fe (Iron) in 118-element Periodic Table
+      await helpersDrawer.getByRole('button', { name: 'เคมี', exact: true }).click();
       await helpersDrawer.getByPlaceholder(/ค้นหาธาตุทั้ง 118 ธาตุ/).fill('Fe');
       await expect(helpersDrawer.getByText('เหล็ก')).toBeVisible();
       await expect(helpersDrawer.getByText('(Iron)')).toBeVisible();

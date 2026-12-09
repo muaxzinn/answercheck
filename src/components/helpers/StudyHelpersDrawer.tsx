@@ -87,7 +87,7 @@ export function StudyHelpersDrawer({
   onToggleTimer,
   onResetTimer,
 }: StudyHelpersDrawerProps) {
-  const [tab, setTab] = useState<HelperTab>('chemistry');
+  const [tab, setTab] = useState<HelperTab>('math');
   const [expanded, setExpanded] = useState(false);
 
   // Timer state
@@ -219,14 +219,14 @@ export function StudyHelpersDrawer({
   const converted = convertUnit(unitCat, Number(unitVal), unitFrom, unitTo);
 
   const tabs: Array<{ id: HelperTab; label: string; icon: typeof Clock; enabled: boolean }> = [
-    { id: 'chemistry', label: 'เคมี', icon: FlaskConical, enabled: flags.study_calculator_enabled },
-    { id: 'physics', label: 'ฟิสิกส์', icon: Atom, enabled: flags.study_calculator_enabled },
     { id: 'math', label: 'คณิต', icon: Calculator, enabled: flags.study_calculator_enabled },
-    { id: 'biology', label: 'ชีวะ', icon: Dna, enabled: flags.study_calculator_enabled },
+    { id: 'scratchpad', label: 'ทดเลข', icon: FileText, enabled: flags.study_scratchpad_enabled },
+    { id: 'timer', label: 'เวลา', icon: Clock, enabled: flags.study_timer_enabled },
     { id: 'english', label: 'อังกฤษ', icon: BookOpen, enabled: flags.study_calculator_enabled },
     { id: 'thaisoc', label: 'ไทย/สังคม', icon: Globe2, enabled: flags.study_calculator_enabled },
-    { id: 'timer', label: 'เวลา', icon: Clock, enabled: flags.study_timer_enabled },
-    { id: 'scratchpad', label: 'ทดเลข', icon: FileText, enabled: flags.study_scratchpad_enabled },
+    { id: 'physics', label: 'ฟิสิกส์', icon: Atom, enabled: flags.study_calculator_enabled },
+    { id: 'chemistry', label: 'เคมี', icon: FlaskConical, enabled: flags.study_calculator_enabled },
+    { id: 'biology', label: 'ชีวะ', icon: Dna, enabled: flags.study_calculator_enabled },
   ];
 
   return (
