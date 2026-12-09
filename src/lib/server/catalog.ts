@@ -1,4 +1,9 @@
-import type { AccentThemeKey, CatalogBook, CatalogChapter } from '@/types/domain';
+import type {
+  AccentThemeKey,
+  CatalogBook,
+  CatalogChapter,
+  OfficialSourceType,
+} from '@/types/domain';
 import { randomId } from './crypto';
 import type { SqlAdapter } from './db';
 
@@ -10,6 +15,9 @@ interface BookRow {
   edition: string;
   description: string;
   cover_accent: AccentThemeKey;
+  source_url: string;
+  source_type: OfficialSourceType;
+  source_label: string;
   version: number;
   published: number;
   created_at: string;
@@ -24,6 +32,9 @@ interface ChapterRow {
   num_questions: number;
   choices_json: string;
   answer_key_json: string;
+  source_url: string;
+  source_type: string;
+  source_label: string;
   updated_at: string;
 }
 
@@ -33,6 +44,9 @@ export interface UpsertCatalogChapterInput {
   numQuestions: number;
   choices: string[];
   answerKey?: Record<number, string>;
+  sourceUrl?: string;
+  sourceType?: OfficialSourceType | '';
+  sourceLabel?: string;
 }
 
 export interface UpsertCatalogBookInput {
@@ -42,8 +56,23 @@ export interface UpsertCatalogBookInput {
   edition?: string;
   description?: string;
   coverAccent?: AccentThemeKey;
+  sourceUrl?: string;
+  sourceType?: OfficialSourceType;
+  sourceLabel?: string;
   published?: boolean;
   chapters: UpsertCatalogChapterInput[];
+}
+
+function sanitizeSafeUrl(raw?: string): string {
+  const s = (raw || '').trim();
+  if (!s) return '';
+  try {
+    const u = new URL(s);
+    if (u.protocol === 'https:' || u.protocol === 'http:') return u.toString();
+  } catch {
+    // ignore invalid url
+  }
+  return '';
 }
 
 function parseChapterRow(row: ChapterRow): CatalogChapter {
@@ -78,6 +107,9 @@ function parseChapterRow(row: ChapterRow): CatalogChapter {
     numQuestions: Number(row.num_questions),
     choices,
     answerKey,
+    sourceUrl: row.source_url || '',
+    sourceType: (row.source_type || undefined) as OfficialSourceType | undefined,
+    sourceLabel: row.source_label || '',
     updatedAt: row.updated_at,
   };
 }
@@ -113,6 +145,9 @@ export async function listCatalogBooks(
     edition: b.edition,
     description: b.description,
     coverAccent: b.cover_accent,
+    sourceUrl: b.source_url || '',
+    sourceType: (b.source_type || 'official_portal') as OfficialSourceType,
+    sourceLabel: b.source_label || '',
     version: Number(b.version),
     published: Number(b.published) === 1,
     createdAt: b.created_at,
@@ -139,6 +174,9 @@ export async function getCatalogBookById(
     edition: b.edition,
     description: b.description,
     coverAccent: b.cover_accent,
+    sourceUrl: b.source_url || '',
+    sourceType: (b.source_type || 'official_portal') as OfficialSourceType,
+    sourceLabel: b.source_label || '',
     version: Number(b.version),
     published: Number(b.published) === 1,
     createdAt: b.created_at,
@@ -172,8 +210,8 @@ export async function createCatalogBook(
 
   await db.run(
     `INSERT INTO catalog_books
-      (id, title, subject_category, publisher, edition, description, cover_accent, version, published, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
+      (id, title, subject_category, publisher, edition, description, cover_accent, source_url, source_type, source_label, version, published, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
     [
       id,
       input.title.trim(),
@@ -182,6 +220,9 @@ export async function createCatalogBook(
       (input.edition || '').trim(),
       (input.description || '').trim(),
       input.coverAccent || 'indigo',
+      sanitizeSafeUrl(input.sourceUrl),
+      input.sourceType || 'official_portal',
+      (input.sourceLabel || '').trim(),
       input.published === false ? 0 : 1,
       now,
       now,
@@ -194,8 +235,9 @@ export async function createCatalogBook(
     const numQuestions = Math.max(1, Math.min(100, Math.round(ch.numQuestions)));
     const cleanKey = sanitizeAnswerKey(ch.answerKey, choices, numQuestions);
     await db.run(
-      `INSERT INTO catalog_chapters (id, book_id, sort_order, title, num_questions, choices_json, answer_key_json, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO catalog_chapters
+        (id, book_id, sort_order, title, num_questions, choices_json, answer_key_json, source_url, source_type, source_label, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         ch.id || randomId('cch'),
         id,
@@ -204,6 +246,9 @@ export async function createCatalogBook(
         numQuestions,
         JSON.stringify(choices),
         JSON.stringify(cleanKey),
+        sanitizeSafeUrl(ch.sourceUrl),
+        ch.sourceType || '',
+        (ch.sourceLabel || '').trim(),
         now,
       ]
     );
@@ -226,7 +271,8 @@ export async function updateCatalogBook(
   await db.run(
     `UPDATE catalog_books
      SET title = ?, subject_category = ?, publisher = ?, edition = ?, description = ?,
-         cover_accent = ?, published = ?, version = ?, updated_at = ?
+         cover_accent = ?, source_url = ?, source_type = ?, source_label = ?,
+         published = ?, version = ?, updated_at = ?
      WHERE id = ?`,
     [
       input.title.trim(),
@@ -235,6 +281,9 @@ export async function updateCatalogBook(
       (input.edition || '').trim(),
       (input.description || '').trim(),
       input.coverAccent || existing.coverAccent,
+      sanitizeSafeUrl(input.sourceUrl ?? existing.sourceUrl),
+      input.sourceType || existing.sourceType || 'official_portal',
+      (input.sourceLabel ?? existing.sourceLabel ?? '').trim(),
       input.published === false ? 0 : 1,
       nextVersion,
       now,
@@ -253,16 +302,32 @@ export async function updateCatalogBook(
     const cleanKey = sanitizeAnswerKey(ch.answerKey, choices, numQuestions);
 
     await db.run(
-      `INSERT INTO catalog_chapters (id, book_id, sort_order, title, num_questions, choices_json, answer_key_json, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO catalog_chapters
+        (id, book_id, sort_order, title, num_questions, choices_json, answer_key_json, source_url, source_type, source_label, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET
          sort_order = excluded.sort_order,
          title = excluded.title,
          num_questions = excluded.num_questions,
          choices_json = excluded.choices_json,
          answer_key_json = excluded.answer_key_json,
+         source_url = excluded.source_url,
+         source_type = excluded.source_type,
+         source_label = excluded.source_label,
          updated_at = excluded.updated_at`,
-      [chId, bookId, i, ch.title.trim(), numQuestions, JSON.stringify(choices), JSON.stringify(cleanKey), now]
+      [
+        chId,
+        bookId,
+        i,
+        ch.title.trim(),
+        numQuestions,
+        JSON.stringify(choices),
+        JSON.stringify(cleanKey),
+        sanitizeSafeUrl(ch.sourceUrl),
+        ch.sourceType || '',
+        (ch.sourceLabel || '').trim(),
+        now,
+      ]
     );
   }
 

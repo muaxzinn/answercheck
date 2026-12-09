@@ -117,6 +117,9 @@ export function syncCatalogBookToLocalDB(
       answerKey: { ...cch.answerKey },
       attempts: [],
       scratchpad: '',
+      sourceUrl: cch.sourceUrl || book.sourceUrl || '',
+      sourceType: cch.sourceType || book.sourceType,
+      sourceLabel: cch.sourceLabel || book.sourceLabel || '',
       updatedAt: now,
     }));
 
@@ -128,6 +131,9 @@ export function syncCatalogBookToLocalDB(
       catalogCategory: book.subjectCategory,
       publisher: book.publisher,
       coverAccent: book.coverAccent,
+      sourceUrl: book.sourceUrl || '',
+      sourceType: book.sourceType,
+      sourceLabel: book.sourceLabel || '',
       updatedAt: now,
       chapters,
     };
@@ -166,6 +172,9 @@ export function syncCatalogBookToLocalDB(
         answerKey: { ...cch.answerKey },
         attempts: [],
         scratchpad: '',
+        sourceUrl: cch.sourceUrl || book.sourceUrl || '',
+        sourceType: cch.sourceType || book.sourceType,
+        sourceLabel: cch.sourceLabel || book.sourceLabel || '',
         updatedAt: now,
       };
     }
@@ -197,6 +206,10 @@ export function syncCatalogBookToLocalDB(
       choices: [...cch.choices],
       questions: regraded,
       answerKey: mergedKey,
+      sourceUrl: cch.sourceUrl || book.sourceUrl || local.sourceUrl || '',
+      sourceType: cch.sourceType || book.sourceType || local.sourceType,
+      sourceLabel: cch.sourceLabel || book.sourceLabel || local.sourceLabel || '',
+      attachment: local.attachment,
       updatedAt: now,
     };
   });
@@ -214,6 +227,9 @@ export function syncCatalogBookToLocalDB(
     catalogCategory: book.subjectCategory,
     publisher: book.publisher,
     coverAccent: book.coverAccent,
+    sourceUrl: book.sourceUrl || existingSub.sourceUrl || '',
+    sourceType: book.sourceType || existingSub.sourceType,
+    sourceLabel: book.sourceLabel || existingSub.sourceLabel || '',
     updatedAt: now,
     chapters: [...mergedCatalogChapters, ...studentCustomChapters],
   };

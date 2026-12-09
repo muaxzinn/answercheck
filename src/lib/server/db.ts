@@ -96,6 +96,9 @@ CREATE TABLE IF NOT EXISTS catalog_books (
   edition TEXT NOT NULL DEFAULT '',
   description TEXT NOT NULL DEFAULT '',
   cover_accent TEXT NOT NULL DEFAULT 'indigo' CHECK (cover_accent IN ('indigo', 'emerald', 'sky', 'rose', 'amber')),
+  source_url TEXT NOT NULL DEFAULT '',
+  source_type TEXT NOT NULL DEFAULT 'official_portal',
+  source_label TEXT NOT NULL DEFAULT '',
   version INTEGER NOT NULL DEFAULT 1,
   published INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL,
@@ -110,6 +113,9 @@ CREATE TABLE IF NOT EXISTS catalog_chapters (
   num_questions INTEGER NOT NULL CHECK (num_questions >= 1 AND num_questions <= 100),
   choices_json TEXT NOT NULL,
   answer_key_json TEXT NOT NULL DEFAULT '{}',
+  source_url TEXT NOT NULL DEFAULT '',
+  source_type TEXT NOT NULL DEFAULT '',
+  source_label TEXT NOT NULL DEFAULT '',
   updated_at TEXT NOT NULL
 );
 

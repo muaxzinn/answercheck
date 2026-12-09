@@ -8,7 +8,9 @@ import {
   ClipboardCheck,
   ClipboardPaste,
   Clock,
+  Columns2,
   Copy,
+  ExternalLink,
   FileSpreadsheet,
   Flag,
   Grid2X2,
@@ -19,6 +21,8 @@ import {
   XCircle,
 } from 'lucide-react';
 import type { AccentPalette } from '@/components/theme';
+import { getOfficialSourceMeta } from '@/lib/catalog/source-meta';
+import { StudySourcePane } from './StudySourcePane';
 import { openPrintableScoreReport } from '@/lib/omr/report';
 import { findMissingKeyNumbers, parseBulkAnswerKey } from '@/lib/storage/catalog-sync';
 import {
@@ -90,6 +94,12 @@ export function WorkspaceView({
   const [bulkKeyText, setBulkKeyText] = useState('');
   const [scanNeedsKeyBanner, setScanNeedsKeyBanner] = useState(false);
   const [focusedQuestion, setFocusedQuestion] = useState<number>(1);
+  const [splitOpen, setSplitOpen] = useState<boolean>(Boolean(chapter.attachment));
+
+  const officialUrl = chapter.sourceUrl || subject.sourceUrl || '';
+  const officialType = chapter.sourceType || subject.sourceType;
+  const officialLabel = chapter.sourceLabel || subject.sourceLabel || '';
+  const officialMeta = officialUrl ? getOfficialSourceMeta(officialType) : null;
 
   const stats = useMemo(() => getChapterStats(chapter), [chapter]);
   const missingKeyNums = useMemo(
@@ -373,6 +383,25 @@ export function WorkspaceView({
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
+              onClick={() => setSplitOpen((o) => !o)}
+              aria-label="เปิดโจทย์คู่กระดาษ (Split-Screen)"
+              className={`min-h-[40px] px-2.5 sm:px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 ${
+                splitOpen
+                  ? theme.badge
+                  : 'border-black/[0.08] dark:border-white/[0.1] hover:bg-slate-100 dark:hover:bg-[#1C202B]'
+              }`}
+            >
+              <Columns2 className="w-4 h-4" />
+              <span className="hidden sm:inline">
+                {chapter.attachment ? 'โจทย์ (แนบแล้ว)' : 'เปิดโจทย์ Split'}
+              </span>
+              {chapter.attachment && (
+                <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
+              )}
+            </button>
+
+            <button
+              type="button"
               onClick={() => setJumpMapOpen((o) => !o)}
               aria-label="แผนที่ข้อสอบ"
               className={`min-h-[40px] px-2.5 sm:px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 ${
@@ -434,10 +463,66 @@ export function WorkspaceView({
       </header>
 
       <main
-        className={`max-w-5xl mx-auto px-3 sm:px-5 pt-4 space-y-4 transition-[padding] duration-150 ${
-          helpersOpen ? 'lg:pr-[400px]' : ''
-        }`}
+        className={`mx-auto px-3 sm:px-5 pt-4 transition-[padding] duration-150 ${
+          splitOpen ? 'max-w-[1440px]' : 'max-w-5xl'
+        } ${helpersOpen ? 'lg:pr-[400px]' : ''}`}
       >
+        <div className={splitOpen ? 'grid grid-cols-1 lg:grid-cols-12 gap-4 items-start' : ''}>
+          {splitOpen && (
+            <div className="no-print lg:col-span-6">
+              <StudySourcePane
+                attachment={chapter.attachment}
+                officialUrl={officialUrl}
+                officialType={officialType}
+                officialLabel={officialLabel}
+                theme={theme}
+                onChangeAttachment={(next) =>
+                  onUpdateChapter((ch) => ({
+                    ...ch,
+                    attachment: next,
+                    updatedAt: Date.now(),
+                  }))
+                }
+                onClose={() => setSplitOpen(false)}
+                showToast={showToast}
+              />
+            </div>
+          )}
+
+          <div className={splitOpen ? 'lg:col-span-6 space-y-4' : 'space-y-4'}>
+            {/* Official Source Strip (shown when Split pane is closed) */}
+            {!splitOpen && officialUrl && officialMeta && (
+              <div className="no-print bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className={`px-2 py-0.5 rounded border text-[11px] font-semibold shrink-0 ${officialMeta.badgeClass}`}>
+                    {officialMeta.shortLabel}
+                  </span>
+                  <span className="text-xs text-slate-600 dark:text-slate-300 truncate">
+                    {officialLabel || subject.publisher || 'แหล่งข้อสอบทางการ'}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <a
+                    href={officialUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="min-h-[34px] px-2.5 rounded-lg border border-black/[0.08] dark:border-white/[0.1] hover:bg-slate-100 dark:hover:bg-[#1C202B] text-xs font-semibold inline-flex items-center gap-1"
+                  >
+                    <span>เปิดเว็บทางการ</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => setSplitOpen(true)}
+                    className={`min-h-[34px] px-2.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1 ${theme.btn}`}
+                  >
+                    <Columns2 className="w-3.5 h-3.5" />
+                    <span>อัปโหลดโจทย์เปิด Split</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
         {/* Unified Mode Switch */}
         <div
           role="tablist"
@@ -984,6 +1069,8 @@ export function WorkspaceView({
             </div>
           </div>
         )}
+          </div>
+        </div>
       </main>
 
       {/* Mobile Slim Quick-Tool Dock */}

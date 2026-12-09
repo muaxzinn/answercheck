@@ -1,11 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { BookMarked, Edit3, Eye, EyeOff, Plus, Save, Sparkles, Trash2, X } from 'lucide-react';
+import { BookMarked, Edit3, ExternalLink, Eye, EyeOff, Plus, Save, Sparkles, Trash2, X } from 'lucide-react';
+import { OFFICIAL_SOURCE_OPTIONS, getOfficialSourceMeta } from '@/lib/catalog/source-meta';
 import { ACCENT_THEMES } from '@/components/theme';
 import { formatAnswerKeyAsText, parseBulkAnswerKey } from '@/lib/storage/catalog-sync';
 import { CHOICE_PRESETS } from '@/lib/storage/db';
-import type { AccentThemeKey, CatalogBook } from '@/types/domain';
+import type { AccentThemeKey, CatalogBook, OfficialSourceType } from '@/types/domain';
 
 interface EditableChapter {
   id?: string;
@@ -13,6 +14,9 @@ interface EditableChapter {
   numQuestions: number;
   choices: string[];
   answerKeyText: string;
+  sourceUrl: string;
+  sourceType: OfficialSourceType | "";
+  sourceLabel: string;
 }
 
 interface CatalogManagerTabProps {
@@ -23,10 +27,13 @@ interface CatalogManagerTabProps {
 
 function emptyChapter(idx: number): EditableChapter {
   return {
-    title: `บทที่ ${idx}`,
+    title: `ชุดที่ ${idx}`,
     numQuestions: 30,
-    choices: ['ก', 'ข', 'ค', 'ง'],
+    choices: ['1', '2', '3', '4', '5'],
     answerKeyText: '',
+    sourceUrl: '',
+    sourceType: '',
+    sourceLabel: '',
   };
 }
 
@@ -42,7 +49,7 @@ export function CatalogManagerTab({ books, onRefresh, showToast }: CatalogManage
       const data = await res.json();
       if (res.ok && data.ok) {
         await onRefresh();
-        showToast(`เติมหนังสือมาตรฐานสำเร็จ ${data.addedCount} เล่ม (ข้ามที่มีอยู่แล้ว ${data.skippedCount} เล่ม)`);
+        showToast(`อัปเดตคลังข้อสอบทางการสำเร็จ +${data.addedCount} ชุด (ลบชุดจำลองเก่า ${data.removedLegacyCount ?? 0}, ข้ามซ้ำ ${data.skippedCount})`);
       }
     } finally {
       setSeeding(false);
@@ -56,6 +63,9 @@ export function CatalogManagerTab({ books, onRefresh, showToast }: CatalogManage
   const [edition, setEdition] = useState('');
   const [description, setDescription] = useState('');
   const [coverAccent, setCoverAccent] = useState<AccentThemeKey>('indigo');
+  const [sourceUrl, setSourceUrl] = useState('');
+  const [sourceType, setSourceType] = useState<OfficialSourceType>('official_pdf');
+  const [sourceLabel, setSourceLabel] = useState('');
   const [published, setPublished] = useState(true);
   const [chapters, setChapters] = useState<EditableChapter[]>([emptyChapter(1)]);
 
@@ -67,6 +77,9 @@ export function CatalogManagerTab({ books, onRefresh, showToast }: CatalogManage
     setEdition('');
     setDescription('');
     setCoverAccent('indigo');
+    setSourceUrl('');
+    setSourceType('official_pdf');
+    setSourceLabel('');
     setPublished(true);
     setChapters([emptyChapter(1)]);
   };
@@ -79,6 +92,9 @@ export function CatalogManagerTab({ books, onRefresh, showToast }: CatalogManage
     setEdition(book.edition);
     setDescription(book.description);
     setCoverAccent(book.coverAccent);
+    setSourceUrl(book.sourceUrl || '');
+    setSourceType(book.sourceType || 'official_portal');
+    setSourceLabel(book.sourceLabel || '');
     setPublished(book.published);
     setChapters(
       book.chapters.length
@@ -88,6 +104,9 @@ export function CatalogManagerTab({ books, onRefresh, showToast }: CatalogManage
             numQuestions: c.numQuestions,
             choices: c.choices,
             answerKeyText: formatAnswerKeyAsText(c.answerKey, c.numQuestions),
+            sourceUrl: c.sourceUrl || '',
+            sourceType: (c.sourceType || '') as OfficialSourceType | '',
+            sourceLabel: c.sourceLabel || '',
           }))
         : [emptyChapter(1)]
     );
@@ -105,6 +124,9 @@ export function CatalogManagerTab({ books, onRefresh, showToast }: CatalogManage
         edition: edition.trim(),
         description: description.trim(),
         coverAccent,
+        sourceUrl: sourceUrl.trim(),
+        sourceType,
+        sourceLabel: sourceLabel.trim(),
         published,
         chapters: chapters.map((c) => {
           const parsedKey = parseBulkAnswerKey(c.answerKeyText, c.choices, c.numQuestions);
@@ -116,6 +138,9 @@ export function CatalogManagerTab({ books, onRefresh, showToast }: CatalogManage
             answerKey: Object.fromEntries(
               Object.entries(parsedKey).map(([k, v]) => [String(k), v])
             ),
+            sourceUrl: c.sourceUrl.trim(),
+            sourceType: c.sourceType,
+            sourceLabel: c.sourceLabel.trim(),
           };
         }),
       };
@@ -251,6 +276,43 @@ export function CatalogManagerTab({ books, onRefresh, showToast }: CatalogManage
               onChange={(e) => setDescription(e.target.value)}
               placeholder="รายละเอียดเพิ่มเติมหรือหมายเหตุเกี่ยวกับหนังสือเล่มนี้..."
               className="w-full p-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold mb-1">ประเภทลิงก์ต้นทาง (Official Link Type)</label>
+            <select
+              value={sourceType}
+              onChange={(e) => setSourceType(e.target.value as OfficialSourceType)}
+              className="w-full min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm"
+            >
+              {OFFICIAL_SOURCE_OPTIONS.map((opt) => (
+                <option key={opt.type} value={opt.type}>
+                  {opt.shortLabel}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold mb-1">คำอธิบายลิงก์ต้นทาง</label>
+            <input
+              type="text"
+              value={sourceLabel}
+              onChange={(e) => setSourceLabel(e.target.value)}
+              placeholder="เช่น mytcas.com — ข้อสอบจริงพร้อมเฉลยทางการ"
+              className="w-full min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm"
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-semibold mb-1">ลิงก์ทางการระดับเล่ม (URL ของหน่วยงานเจ้าของข้อสอบ)</label>
+            <input
+              type="url"
+              value={sourceUrl}
+              onChange={(e) => setSourceUrl(e.target.value)}
+              placeholder="https://www.mytcas.com/answers-t69/ หรือ https://www.niets.or.th/..."
+              className="w-full min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm"
             />
           </div>
 
@@ -406,6 +468,52 @@ export function CatalogManagerTab({ books, onRefresh, showToast }: CatalogManage
                       className="w-full p-2.5 rounded-lg bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-xs font-mono"
                     />
                   </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                        ประเภทลิงก์ชุดนี้ (ไม่บังคับ)
+                      </label>
+                      <select
+                        value={ch.sourceType}
+                        onChange={(e) =>
+                          setChapters((prev) =>
+                            prev.map((item, i) =>
+                              i === idx
+                                ? { ...item, sourceType: e.target.value as OfficialSourceType | "" }
+                                : item
+                            )
+                          )
+                        }
+                        className="w-full min-h-[40px] px-2.5 rounded-lg bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-xs"
+                      >
+                        <option value="">ใช้ตามระดับเล่ม</option>
+                        {OFFICIAL_SOURCE_OPTIONS.map((opt) => (
+                          <option key={opt.type} value={opt.type}>
+                            {opt.shortLabel}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                        ลิงก์ทางการของชุดนี้ (เช่น ลิงก์ PDF ตรงจาก ทปอ. / สอวน.)
+                      </label>
+                      <input
+                        type="url"
+                        value={ch.sourceUrl}
+                        onChange={(e) =>
+                          setChapters((prev) =>
+                            prev.map((item, i) =>
+                              i === idx ? { ...item, sourceUrl: e.target.value } : item
+                            )
+                          )
+                        }
+                        placeholder="https://assets.mytcas.com/..."
+                        className="w-full min-h-[40px] px-2.5 rounded-lg bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-xs"
+                      />
+                    </div>
+                  </div>
                 </div>
               );
             })}
@@ -450,7 +558,7 @@ export function CatalogManagerTab({ books, onRefresh, showToast }: CatalogManage
             className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3.5 rounded-lg border border-[#E5E5E0] dark:border-[#262B36] hover:bg-slate-100 dark:hover:bg-[#1D212B] text-xs font-semibold disabled:opacity-60"
           >
             <Sparkles className="w-4 h-4 text-amber-500" />
-            <span>{seeding ? "กำลังเติม..." : "เติมชุดมาตรฐานไทย (4 เล่ม)"}</span>
+            <span>{seeding ? "กำลังอัปเดต..." : "เติมคลังข้อสอบทางการ (6 ชุด + เฉลย TCAS69)"}</span>
           </button>
           <button
             type="button"
@@ -510,9 +618,20 @@ export function CatalogManagerTab({ books, onRefresh, showToast }: CatalogManage
                       </div>
                       <h3 className="font-bold text-sm mt-1 truncate">{book.title}</h3>
                       <p className="text-xs text-slate-500 tabular-nums">
-                        {book.chapters.length} บท • {totalQ} ข้อ
+                        {book.chapters.length} ชุด • {totalQ} ข้อ
                         {book.publisher ? ` • ${book.publisher}` : ''}
                       </p>
+                      {book.sourceUrl && (
+                        <a
+                          href={book.sourceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline mt-1"
+                        >
+                          <span>{getOfficialSourceMeta(book.sourceType).shortLabel}</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      )}
                     </div>
                   </div>
 

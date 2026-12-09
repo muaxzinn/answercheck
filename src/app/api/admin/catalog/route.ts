@@ -11,6 +11,9 @@ const ChapterSchema = z.object({
   numQuestions: z.number().int().min(1).max(100),
   choices: z.array(z.string().min(1).max(12)).min(2).max(5),
   answerKey: z.record(z.string(), z.string()).optional(),
+  sourceUrl: z.string().max(500).optional(),
+  sourceType: z.enum(["official_pdf", "official_portal", "official_blueprint", "official_online_test", "community_book", ""]).optional(),
+  sourceLabel: z.string().max(180).optional(),
 });
 
 const BookSchema = z.object({
@@ -20,6 +23,9 @@ const BookSchema = z.object({
   edition: z.string().max(60).optional(),
   description: z.string().max(400).optional(),
   coverAccent: z.enum(['indigo', 'emerald', 'sky', 'rose', 'amber']).default('indigo'),
+  sourceUrl: z.string().max(500).optional(),
+  sourceType: z.enum(["official_pdf", "official_portal", "official_blueprint", "official_online_test", "community_book"]).default("official_portal"),
+  sourceLabel: z.string().max(180).optional(),
   published: z.boolean().default(true),
   chapters: z.array(ChapterSchema).min(1, 'ต้องมีอย่างน้อย 1 บท/ชุดข้อสอบ'),
 });

@@ -8,6 +8,24 @@ export type ChoicePresetKey = 'th4' | 'th5' | 'en4' | 'en5' | 'num4' | 'custom';
 
 export type GradeMark = 'correct' | 'wrong' | null;
 
+export type OfficialSourceType =
+  | 'official_pdf'
+  | 'official_portal'
+  | 'official_blueprint'
+  | 'official_online_test'
+  | 'community_book';
+
+export interface UserStudyAttachment {
+  kind: 'local_file' | 'external_link';
+  name: string;
+  url?: string;
+  embedUrl?: string;
+  mimeType?: string;
+  blobId?: string;
+  provider?: 'gdrive' | 'dropbox' | 'pdf' | 'web' | 'local';
+  updatedAt: number;
+}
+
 export interface QuestionItem {
   num: number;
   answer: string | null;
@@ -38,6 +56,12 @@ export interface Chapter {
   updatedAt: number;
   /** Linked Central Catalog chapter ID if imported from shared book catalog */
   catalogChapterId?: string;
+  /** Official agency link metadata (points out to official site, never auto-loads copyrighted PDF) */
+  sourceUrl?: string;
+  sourceType?: OfficialSourceType;
+  sourceLabel?: string;
+  /** User-uploaded private exam PDF/image (IndexedDB blob) or external link (Google Drive/PDF) for Split-Screen */
+  attachment?: UserStudyAttachment;
 }
 
 export interface Subject {
@@ -51,6 +75,9 @@ export interface Subject {
   catalogCategory?: string;
   publisher?: string;
   coverAccent?: AccentThemeKey;
+  sourceUrl?: string;
+  sourceType?: OfficialSourceType;
+  sourceLabel?: string;
 }
 
 export interface StudentAppearanceSettings {
@@ -99,6 +126,9 @@ export interface CatalogChapter {
   numQuestions: number;
   choices: string[];
   answerKey: Record<number, string>;
+  sourceUrl?: string;
+  sourceType?: OfficialSourceType;
+  sourceLabel?: string;
   updatedAt: string;
 }
 
@@ -110,6 +140,9 @@ export interface CatalogBook {
   edition: string;
   description: string;
   coverAccent: AccentThemeKey;
+  sourceUrl?: string;
+  sourceType?: OfficialSourceType;
+  sourceLabel?: string;
   version: number;
   published: boolean;
   createdAt: string;

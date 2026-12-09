@@ -148,6 +148,14 @@ describe('Central Book Catalog CRUD, Bulk Key Parser & Non-Destructive Sync', ()
     ch.questions[1].answer = 'ง';
     ch.questions[1].flagged = true;
     ch.scratchpad = 'สูตรสำคัญ: v = u + at';
+    ch.attachment = {
+      kind: 'external_link',
+      name: 'My Exam Drive PDF',
+      url: 'https://drive.google.com/file/d/abc123/view',
+      embedUrl: 'https://drive.google.com/file/d/abc123/preview',
+      provider: 'gdrive',
+      updatedAt: 123456,
+    };
 
     const v2 = (await updateCatalogBook(sqlDb, v1.id, {
       title: 'A-Level คณิต 1',
@@ -181,16 +189,33 @@ describe('Central Book Catalog CRUD, Bulk Key Parser & Non-Destructive Sync', ()
     expect(mergedCh1.questions[1].flagged).toBe(true);
     expect(mergedCh1.scratchpad).toBe('สูตรสำคัญ: v = u + at');
     expect(mergedCh1.questions[1].grade).toBe('correct');
+    expect(mergedCh1.attachment?.embedUrl).toBe('https://drive.google.com/file/d/abc123/preview');
   });
 
-  it('seeds starter Thai exam books idempotently without duplicates', async () => {
+  it('seeds official Thai exam hub books with real TCAS69 answer keys and removes legacy placeholders', async () => {
     const db = await createLocalSqliteAdapter(':memory:');
+    // Simulate legacy placeholder book
+    await createCatalogBook(db, {
+      title: 'แนวข้อสอบ A-Level คณิตศาสตร์ประยุกต์ 1 (โครงสร้างมาตรฐาน ทปอ.)',
+      subjectCategory: 'คณิตศาสตร์',
+      chapters: [{ title: 'ชุด 1', numQuestions: 30, choices: ['1', '2', '3', '4', '5'] }],
+    });
+
     const first = await seedStarterCatalogBooks(db);
-    expect(first.addedCount).toBe(4);
+    expect(first.removedLegacyCount).toBe(1);
+    expect(first.addedCount).toBe(6);
     expect(first.skippedCount).toBe(0);
+
+    const books = await listCatalogBooks(db, { publishedOnly: true });
+    expect(books).toHaveLength(6);
+    const sciBook = books.find((b) => b.title.includes('สายวิทย์-คณิต'));
+    expect(sciBook?.sourceUrl).toBe('https://www.mytcas.com/answers-t69/');
+    expect(sciBook?.sourceType).toBe('official_pdf');
+    expect(sciBook?.chapters[0].answerKey[1]).toBe('3');
+    expect(Object.keys(sciBook?.chapters[0].answerKey || {}).length).toBe(25);
 
     const second = await seedStarterCatalogBooks(db);
     expect(second.addedCount).toBe(0);
-    expect(second.skippedCount).toBe(4);
+    expect(second.skippedCount).toBe(6);
   });
 });
