@@ -633,7 +633,7 @@ export function WorkspaceView({
         className={`mx-auto transition-[padding] duration-150 ${
           splitOpen
             ? 'w-full max-w-[1440px] flex-1 min-h-0 flex flex-col lg:px-5 lg:py-4'
-            : 'max-w-5xl px-3.5 sm:px-5 pt-5 sm:pt-6'
+            : 'max-w-3xl px-4 sm:px-6 pt-6 sm:pt-8'
         } ${helpersOpen ? 'lg:pr-[456px]' : ''}`}
       >
         <div
@@ -679,7 +679,7 @@ export function WorkspaceView({
           >
             {/* Official Source Strip (shown when Split pane is closed) */}
             {!splitOpen && officialUrl && officialMeta && (
-              <div className="no-print bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="no-print px-1 py-0.5 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
                   <span className={`px-2 py-0.5 rounded border text-[11px] font-semibold shrink-0 ${officialMeta.badgeClass}`}>
                     {officialMeta.shortLabel}

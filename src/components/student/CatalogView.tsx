@@ -81,7 +81,7 @@ export function CatalogView({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       {/* Official Exam Link Hub Notice */}
       <div className="bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] rounded-xl p-3.5 sm:p-4 flex items-start gap-3">
         <div className="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">

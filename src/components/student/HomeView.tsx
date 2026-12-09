@@ -2,22 +2,15 @@
 
 import { useMemo } from 'react';
 import {
-  AlertTriangle,
   ArrowRight,
   BookMarked,
-  BookOpen,
-  Camera,
-  CheckCircle2,
-  Download,
   Flame,
   HelpCircle,
   Plus,
   Printer,
   RotateCcw,
   Sparkles,
-  Target,
 } from 'lucide-react';
-import { BrandLogo } from '@/components/brand/BrandLogo';
 import { ACCENT_THEMES, type AccentPalette } from '@/components/theme';
 import type { UniversalOmrTemplate } from '@/lib/omr/universal-presets';
 import { computeStudyAnalytics } from '@/lib/storage/analytics';
@@ -84,270 +77,199 @@ export function HomeView({
   );
 
   return (
-    <div className="space-y-6">
-      {/* 1. Daily Goal & Study Streak Strip */}
-      <section className="bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] rounded-2xl p-4 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex-1 space-y-2">
-          <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="font-bold flex items-center gap-1.5">
-              <Target className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-              <span>เป้าหมายฝึกทำโจทย์วันนี้</span>
+    <div className="space-y-9">
+      {/* 1. Quiet Daily Pulse + Primary Focal Hero */}
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-0.5 text-xs text-slate-500 dark:text-slate-400">
+          <div className="flex items-center gap-3 tabular-nums">
+            <span>
+              วันนี้ <strong className="text-slate-900 dark:text-slate-100">{stats.todayQuestionsCount}</strong> / {dailyGoal} ข้อ
             </span>
-            <span className="font-mono font-bold tabular-nums">
-              {stats.todayQuestionsCount} / {dailyGoal} ข้อ • {dailyPct}%
+            <span className="w-16 h-1.5 rounded-full bg-black/[0.06] dark:bg-white/[0.08] overflow-hidden inline-block align-middle">
+              <span
+                className={`block h-full rounded-full transition-[width] duration-300 ${
+                  dailyPct >= 100 ? 'bg-emerald-500' : theme.bar
+                }`}
+                style={{ width: `${dailyPct}%` }}
+              />
+            </span>
+            <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 font-semibold">
+              <Flame className="w-3.5 h-3.5" />
+              <span>{stats.studyStreakDays} วัน</span>
             </span>
           </div>
-          <div className="h-2 rounded-full bg-[#F0F0EC] dark:bg-[#1C202B] overflow-hidden">
-            <div
-              className={`h-full rounded-full transition-[width] duration-300 ${
-                dailyPct >= 100 ? 'bg-emerald-600' : theme.bar
-              }`}
-              style={{ width: `${dailyPct}%` }}
-            />
-          </div>
-        </div>
 
-        <div className="flex items-center justify-between sm:justify-end gap-2.5 sm:pl-4 sm:border-l border-black/[0.06] dark:border-white/[0.07]">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 text-xs font-bold tabular-nums">
-            <Flame className="w-4 h-4 text-amber-500" />
-            <span>ต่อเนื่อง {stats.studyStreakDays} วัน</span>
-          </div>
           <button
             type="button"
             onClick={onOpenGuide}
-            className="min-h-[36px] px-3 rounded-xl bg-[#F0F0EC] dark:bg-[#1C202B] hover:bg-slate-200/80 dark:hover:bg-[#252A38] text-xs font-semibold inline-flex items-center gap-1.5"
+            className="inline-flex items-center gap-1 font-medium text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors"
           >
             <HelpCircle className="w-3.5 h-3.5" />
             <span>คู่มือใช้งาน</span>
           </button>
         </div>
-      </section>
 
-      {/* 2. Primary Hero Card: Continue Studying OR Welcome */}
-      {resumeTarget ? (() => {
-        const chStats = getChapterStats(resumeTarget.ch);
-        const pct = chStats.total > 0 ? Math.round((chStats.answered / chStats.total) * 100) : 0;
-        const spine = ACCENT_THEMES[resumeTarget.sub.coverAccent || 'indigo'].swatch;
-        return (
-          <section className="bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] rounded-2xl p-5 sm:p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] space-y-4">
-            <div className="flex items-start justify-between gap-4">
-              <div className="space-y-1 min-w-0">
-                <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                  <span className={`w-2 h-2 rounded-full ${spine}`} />
-                  <span className="truncate">ทำต่อล่าสุด • {resumeTarget.sub.name}</span>
-                </div>
-                <h2 className="text-lg sm:text-xl font-bold tracking-tight truncate">
+        {resumeTarget ? (() => {
+          const chStats = getChapterStats(resumeTarget.ch);
+          const pct = chStats.total > 0 ? Math.round((chStats.answered / chStats.total) * 100) : 0;
+          return (
+            <div className="bg-white dark:bg-[#13161D] border border-black/[0.05] dark:border-white/[0.06] rounded-3xl p-6 sm:p-8 shadow-[0_1px_3px_rgba(0,0,0,0.03)] space-y-6">
+              <div className="space-y-1.5">
+                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                  ทำต่อจากล่าสุด • {resumeTarget.sub.name}
+                </span>
+                <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
                   {resumeTarget.ch.name}
                 </h2>
               </div>
-              <span className="px-2.5 py-1 rounded-lg bg-[#F0F0EC] dark:bg-[#1C202B] text-xs font-bold tabular-nums shrink-0">
-                {pct}%
-              </span>
-            </div>
 
-            <div className="space-y-2">
-              <div className="h-2 rounded-full bg-[#F0F0EC] dark:bg-[#1C202B] overflow-hidden">
-                <div className={`h-full rounded-full ${theme.bar}`} style={{ width: `${pct}%` }} />
-              </div>
-              <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                <span>
-                  ตอบแล้ว {chStats.answered}/{chStats.total} ข้อ
-                  {chStats.keyCount > 0 ? ` • มีเฉลยพร้อมตรวจ` : ' • ยังไม่ตั้งเฉลย'}
-                </span>
-                {chStats.graded > 0 && (
-                  <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                    ถูก {chStats.correct} • ผิด {chStats.wrong}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-xs text-slate-500 tabular-nums">
+                  <span>
+                    ตอบแล้ว {chStats.answered} จาก {chStats.total} ข้อ
+                    {chStats.graded > 0 ? ` • ถูก ${chStats.correct} ผิด ${chStats.wrong}` : ''}
                   </span>
-                )}
+                  <span className="font-mono font-semibold text-slate-700 dark:text-slate-200">{pct}%</span>
+                </div>
+                <div className="h-1.5 rounded-full bg-black/[0.05] dark:bg-white/[0.07] overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-[width] duration-300 ${theme.bar}`}
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={() => onOpenChapter(resumeTarget.sub.id, resumeTarget.ch.id)}
+                  className={`min-h-[46px] px-6 rounded-2xl text-sm font-semibold inline-flex items-center justify-center gap-2 ${theme.btn}`}
+                >
+                  <span>เปิดทำข้อสอบต่อ</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenQuickAction}
+                  className="min-h-[46px] px-4 rounded-2xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-black/[0.04] dark:hover:bg-white/[0.05] inline-flex items-center justify-center gap-2 transition-colors"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>สร้างชุดใหม่ / สแกน</span>
+                </button>
               </div>
             </div>
+          );
+        })() : (
+          <div className="bg-white dark:bg-[#13161D] border border-black/[0.05] dark:border-white/[0.06] rounded-3xl p-6 sm:p-8 shadow-[0_1px_3px_rgba(0,0,0,0.03)] space-y-6">
+            <div className="space-y-2.5 max-w-lg">
+              <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white leading-snug">
+                กระดาษคำตอบไฮบริดสำหรับทุกสนามสอบ
+              </h2>
+              <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+                เลือกชุดข้อสอบจากคลังกลาง ปริ้นกระดาษฝน หรือเปิดทำบนหน้าจอพร้อมตรวจคะแนนอัตโนมัติ
+              </p>
+            </div>
 
-            <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
-              <button
-                type="button"
-                onClick={() => onOpenChapter(resumeTarget.sub.id, resumeTarget.ch.id)}
-                className={`flex-1 min-h-[48px] px-5 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 ${theme.btn}`}
-              >
-                <span>เปิดทำข้อสอบต่อ</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
+            <div className="flex flex-wrap items-center gap-3">
+              {showCatalog && (
+                <button
+                  type="button"
+                  onClick={onGoToCatalog}
+                  className={`min-h-[46px] px-6 rounded-2xl text-sm font-semibold inline-flex items-center justify-center gap-2 ${theme.btn}`}
+                >
+                  <BookMarked className="w-4 h-4" />
+                  <span>เปิดคลังหนังสือกลาง</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onOpenQuickAction}
-                className="min-h-[48px] px-4 rounded-xl bg-[#F0F0EC] dark:bg-[#1C202B] hover:bg-slate-200/80 dark:hover:bg-[#252A38] text-sm font-semibold inline-flex items-center justify-center gap-2"
+                className="min-h-[46px] px-4 rounded-2xl text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-black/[0.04] dark:hover:bg-white/[0.05] inline-flex items-center justify-center gap-2 transition-colors"
               >
                 <Plus className="w-4 h-4" />
-                <span>/</span>
-                <Camera className="w-4 h-4" />
-                <span>สร้างชุดใหม่ / สแกน OMR</span>
+                <span>สร้างชุดข้อสอบเอง</span>
               </button>
-            </div>
-          </section>
-        );
-      })() : (
-        <section className="bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] rounded-2xl p-6 sm:p-7 shadow-[0_1px_2px_rgba(0,0,0,0.04)] space-y-5">
-          <div className="space-y-2 max-w-xl">
-            <h2 className="text-xl font-bold tracking-tight">
-              เปลี่ยนหนังสือโจทย์ทุกเล่ม ให้เป็นระบบฝึกสอบอัตโนมัติ
-            </h2>
-            <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-              ไม่ต้องเสียเวลาตีตารางจดคำตอบในเศษกระดาษ เลือกหนังสือจากคลังกลางหรือสร้างกระดาษคำตอบเพื่อกดทำบนจอ ปริ้นกระดาษ A4 ออกมาฝนจริง ส่องกล้องสแกนตรวจคะแนน และซ่อมเฉพาะข้อที่ผิดได้ไม่จำกัดรอบ
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2.5">
-            {showCatalog && (
               <button
                 type="button"
-                onClick={onGoToCatalog}
-                className={`min-h-[46px] px-5 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 ${theme.btn}`}
+                onClick={onLoadSampleChapter}
+                className="min-h-[46px] px-4 rounded-2xl text-sm font-semibold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10 inline-flex items-center justify-center gap-2 transition-colors"
               >
-                <BookMarked className="w-4 h-4" />
-                <span>เลือกจากคลังหนังสือกลาง</span>
+                <Sparkles className="w-4 h-4" />
+                <span>ลองชุดตัวอย่าง</span>
               </button>
-            )}
-            <button
-              type="button"
-              onClick={onOpenQuickAction}
-              className="min-h-[46px] px-4 rounded-xl bg-[#F0F0EC] dark:bg-[#1C202B] text-sm font-semibold inline-flex items-center justify-center gap-2"
-            >
-              <Plus className="w-4 h-4" />
-              <span>สร้างชุดข้อสอบเอง</span>
-            </button>
-            <button
-              type="button"
-              onClick={onLoadSampleChapter}
-              className="min-h-[46px] px-4 rounded-xl border border-emerald-300 dark:border-emerald-500/40 text-emerald-700 dark:text-emerald-300 text-sm font-semibold inline-flex items-center justify-center gap-2"
-            >
-              <Sparkles className="w-4 h-4" />
-              <span>โหลดชุดทดลอง 10 ข้อ</span>
-            </button>
-          </div>
-        </section>
-      )}
-
-      {/* 2.5 Free Universal OMR Answer Sheets Hub */}
-      {universalTemplates.length > 0 && onPrintUniversalTemplate && (
-        <section className="bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] rounded-2xl p-4 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] space-y-3.5">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <BrandLogo size={38} />
-              <div className="min-w-0">
-                <h2 className="text-sm sm:text-base font-bold truncate">
-                  แจกกระดาษคำตอบส่วนกลาง ฟรี
-                </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                  กระดาษคำตอบ PDF มาตรฐาน ใช้ฝนและสแกนได้กับข้อสอบทุกชุด
-                </p>
-              </div>
             </div>
-            <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[11px] font-bold shrink-0">
-              <Download className="w-3.5 h-3.5" />
-              <span>PDF พร้อมปริ้น</span>
-            </span>
+          </div>
+        )}
+      </section>
+
+      {/* 2. Clean Grouped List: Free Universal OMR PDF Sheets */}
+      {universalTemplates.length > 0 && onPrintUniversalTemplate && (
+        <section className="space-y-3">
+          <div className="flex items-baseline justify-between gap-2 px-1">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+              แจกกระดาษคำตอบส่วนกลาง ฟรี
+            </h2>
+            <span className="text-xs text-slate-400">PDF พร้อมปริ้น ใช้ได้ทุกข้อสอบ</span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+          <div className="bg-white dark:bg-[#13161D] border border-black/[0.05] dark:border-white/[0.06] rounded-2xl divide-y divide-black/[0.05] dark:divide-white/[0.06] overflow-hidden">
             {universalTemplates.map((tpl) => (
               <button
                 key={tpl.id}
                 type="button"
                 onClick={() => onPrintUniversalTemplate(tpl)}
-                className="group text-left p-3.5 rounded-xl bg-[#F8F8F7] dark:bg-[#0F1115] border border-black/[0.06] dark:border-white/[0.07] hover:border-indigo-500 transition-colors flex flex-col justify-between gap-2.5"
+                className="w-full text-left px-5 py-3.5 hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition-colors flex items-center justify-between gap-4"
               >
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between gap-1.5">
-                    <span className="text-xs font-bold group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
-                      {tpl.title}
-                    </span>
-                    {tpl.badge && (
-                      <span className="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold shrink-0">
-                        {tpl.badge}
-                      </span>
-                    )}
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+                    {tpl.title}
                   </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2">
-                    {tpl.subtitle}
-                  </p>
+                  <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5 tabular-nums">
+                    {tpl.subtitle} • {tpl.choices.join(' ')}
+                  </div>
                 </div>
-                <div className="flex items-center justify-between pt-2 border-t border-black/[0.05] dark:border-white/[0.06] text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">
-                  <span className="font-mono text-slate-500 dark:text-slate-400 tabular-nums">
-                    {tpl.choices.join(" ")}
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <Printer className="w-3.5 h-3.5" />
-                    <span>ปริ้น / PDF</span>
-                  </span>
-                </div>
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400 shrink-0">
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>ปริ้น PDF</span>
+                </span>
               </button>
             ))}
           </div>
         </section>
       )}
 
-      {/* 3. Calm Inline Study Pulse */}
-      {stats.totalChapters > 0 && (
-        <button
-          type="button"
-          onClick={onGoToLibrary}
-          className="w-full text-left bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] hover:border-indigo-400/60 rounded-2xl p-4 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] grid grid-cols-3 divide-x divide-black/[0.06] dark:divide-white/[0.07] transition-colors"
-        >
-          <div className="pr-3">
-            <div className="text-[11px] font-medium text-slate-500">ความแม่นยำรวม</div>
-            <div className="text-xl sm:text-2xl font-bold tabular-nums mt-0.5">
-              {stats.overallAccuracy !== null ? `${stats.overallAccuracy}%` : '—'}
-            </div>
-          </div>
-          <div className="px-3">
-            <div className="text-[11px] font-medium text-slate-500">ทำสะสมทั้งหมด</div>
-            <div className="text-xl sm:text-2xl font-bold tabular-nums mt-0.5">
-              {stats.totalAnswered}
-              <span className="text-xs font-normal text-slate-400 ml-1">ข้อ</span>
-            </div>
-          </div>
-          <div className="pl-3">
-            <div className="text-[11px] font-medium text-slate-500">ข้อผิดรอซ่อม</div>
-            <div className="text-xl sm:text-2xl font-bold tabular-nums mt-0.5 text-rose-600 dark:text-rose-400">
-              {stats.totalWrong}
-              <span className="text-xs font-normal text-slate-400 ml-1">ข้อ</span>
-            </div>
-          </div>
-        </button>
-      )}
-
-      {/* 4. Quick Mistake Repair */}
+      {/* 3. Quick Mistake Repair (only shown when wrong answers exist) */}
       {stats.mistakeChapters.length > 0 && (
         <section className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 text-amber-500" />
-              <span>ซ่อมข้อผิดด่วน</span>
+          <div className="flex items-baseline justify-between gap-2 px-1">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+              ซ่อมข้อผิดด่วน
             </h2>
             <button
               type="button"
               onClick={onGoToLibrary}
-              className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+              className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
             >
-              ดูสถิติในคลังทั้งหมด
+              ดูสถิติในคลัง
             </button>
           </div>
 
-          <div className="space-y-2">
-            {stats.mistakeChapters.slice(0, 3).map((item) => (
+          <div className="bg-white dark:bg-[#13161D] border border-black/[0.05] dark:border-white/[0.06] rounded-2xl divide-y divide-black/[0.05] dark:divide-white/[0.06] overflow-hidden">
+            {stats.mistakeChapters.slice(0, 2).map((item) => (
               <div
                 key={`${item.subjectId}-${item.chapterId}`}
-                className="bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] rounded-xl p-4 flex items-center justify-between gap-3"
+                className="px-5 py-3.5 flex items-center justify-between gap-4"
               >
                 <div className="min-w-0">
-                  <div className="text-[11px] text-slate-500 truncate">{item.subjectName}</div>
                   <div className="text-sm font-semibold truncate">{item.chapterName}</div>
-                  <div className="text-xs text-rose-600 dark:text-rose-400 font-semibold tabular-nums mt-0.5">
-                    ผิด {item.wrongCount} ข้อ
+                  <div className="text-xs text-slate-500 truncate mt-0.5 tabular-nums">
+                    {item.subjectName} • <span className="text-rose-600 dark:text-rose-400 font-semibold">ผิด {item.wrongCount} ข้อ</span>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => onStartRetakeChapter(item.subjectId, item.chapterId)}
-                  className="min-h-[40px] px-3.5 rounded-xl bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
+                  className="min-h-[36px] px-3.5 rounded-xl bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span>ซ่อมเลย</span>
@@ -358,51 +280,46 @@ export function HomeView({
         </section>
       )}
 
-      {/* 5. Featured Books from Central Catalog */}
+      {/* 4. Featured Official Exam Books (clean hairline list) */}
       {showCatalog && featuredBooks.length > 0 && (
         <section className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold flex items-center gap-2">
-              <BookOpen className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-              <span>หนังสือแนะนำจากคลังกลาง</span>
+          <div className="flex items-baseline justify-between gap-2 px-1">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+              คลังข้อสอบแนะนำ
             </h2>
             <button
               type="button"
               onClick={onGoToCatalog}
-              className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+              className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
             >
-              ดูทั้งหมด ({catalogBooks.length})
+              ดูทั้งหมด
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="bg-white dark:bg-[#13161D] border border-black/[0.05] dark:border-white/[0.06] rounded-2xl divide-y divide-black/[0.05] dark:divide-white/[0.06] overflow-hidden">
             {featuredBooks.map((book) => {
               const spine = ACCENT_THEMES[book.coverAccent || 'indigo'].swatch;
               const totalQ = book.chapters.reduce((s, c) => s + c.numQuestions, 0);
               return (
                 <div
                   key={book.id}
-                  className="bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] rounded-2xl p-4 flex flex-col justify-between gap-3"
+                  className="px-5 py-4 flex items-center justify-between gap-4"
                 >
-                  <div className="flex gap-3">
-                    <div className={`w-1.5 rounded-full shrink-0 ${spine}`} />
-                    <div className="min-w-0 space-y-1">
-                      <span className="text-[11px] font-semibold text-slate-500">
-                        {book.subjectCategory}
-                      </span>
-                      <h3 className="text-sm font-bold leading-snug line-clamp-2">{book.title}</h3>
-                      <p className="text-xs text-slate-500 tabular-nums">
-                        {book.chapters.length} บท • {totalQ} ข้อ
-                      </p>
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className={`w-1 h-9 rounded-full shrink-0 ${spine}`} />
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold truncate">{book.title}</div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5 tabular-nums">
+                        {book.subjectCategory} • {book.chapters.length} บท • {totalQ} ข้อ
+                      </div>
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => onSyncBook(book)}
-                    className="w-full min-h-[38px] rounded-xl bg-[#F0F0EC] dark:bg-[#1C202B] hover:bg-indigo-600 hover:text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
+                    className="min-h-[36px] px-3.5 rounded-xl bg-black/[0.04] dark:bg-white/[0.06] hover:bg-black/[0.08] dark:hover:bg-white/[0.1] text-xs font-semibold shrink-0 transition-colors"
                   >
-                    <Download className="w-3.5 h-3.5" />
-                    <span>เพิ่มเข้าคลัง</span>
+                    เพิ่มเข้าคลัง
                   </button>
                 </div>
               );
@@ -410,52 +327,6 @@ export function HomeView({
           </div>
         </section>
       )}
-
-      {/* 6. Visual How-It-Works & Hybrid Guide Cards */}
-      <section className="space-y-3 pt-1">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold">วิธีใช้งานระบบไฮบริดให้คุ้มที่สุด</h2>
-          <button
-            type="button"
-            onClick={onOpenGuide}
-            className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
-          >
-            อ่านคู่มือฉบับเต็ม
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-          <div className="bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] rounded-2xl p-4 space-y-2">
-            <div className="w-8 h-8 rounded-xl bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
-              <Printer className="w-4 h-4" />
-            </div>
-            <div className="font-bold text-sm">1. ทำบนจอ หรือ ปริ้น A4</div>
-            <p className="text-slate-500 dark:text-slate-400 leading-relaxed">
-              แตะฝนคำตอบบนมือถือ/แท็บเล็ตพร้อมเลื่อนข้ออัตโนมัติ หรือสั่งปริ้นกระดาษ OMR ขนาด A4 ออกมาฝึกฝนด้วยดินสอจริง
-            </p>
-          </div>
-
-          <div className="bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] rounded-2xl p-4 space-y-2">
-            <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-              <Camera className="w-4 h-4" />
-            </div>
-            <div className="font-bold text-sm">2. ตั้งเฉลย & ส่องกล้องล็อกอัตโนมัติ</div>
-            <p className="text-slate-500 dark:text-slate-400 leading-relaxed">
-              วางเฉลยท้ายเล่มครั้งเดียว แล้วส่องกล้องให้เห็น 4 มุมดำ ระบบล็อกมุมถ่ายเองและคำนวณคะแนนสดให้ทันที
-            </p>
-          </div>
-
-          <div className="bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] rounded-2xl p-4 space-y-2">
-            <div className="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-              <CheckCircle2 className="w-4 h-4" />
-            </div>
-            <div className="font-bold text-sm">3. ซ่อมเฉพาะข้อผิดไม่จำกัดรอบ</div>
-            <p className="text-slate-500 dark:text-slate-400 leading-relaxed">
-              ระบบแยกข้อที่ผิดเข้าคลังอัตโนมัติ กดซ่อมเฉพาะข้อที่ผิดโดยใช้เฉลยเดิมตรวจซ้ำทันทีจนกว่าจะได้เต็ม 100%
-            </p>
-          </div>
-        </div>
-      </section>
     </div>
   );
 }

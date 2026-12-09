@@ -151,8 +151,8 @@ export function AppShell({
         )}
 
         {/* Refined Calm Top Header */}
-        <header className="no-print sticky top-0 z-20 pt-safe pb-2 bg-[#F5F5F3]/95 dark:bg-[#0B0D11]/95 backdrop-blur-md border-b border-black/[0.06] dark:border-white/[0.07]">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 min-h-[56px] flex items-center justify-between gap-3">
+        <header className="no-print sticky top-0 z-20 pt-safe pb-2.5 bg-[#F5F5F3]/85 dark:bg-[#0B0D11]/85 backdrop-blur-xl border-b border-black/[0.04] dark:border-white/[0.05]">
+          <div className="max-w-4xl mx-auto px-5 sm:px-8 min-h-[56px] flex items-center justify-between gap-3">
             <div className="min-w-0">
               <h1 className="text-lg sm:text-xl font-bold tracking-tight truncate">{pageTitle}</h1>
               {pageSubtitle && (
@@ -165,7 +165,7 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 pt-6">{children}</main>
+        <main className="flex-1 max-w-4xl w-full mx-auto px-5 sm:px-8 pt-7 sm:pt-9 pb-6">{children}</main>
       </div>
 
       {/* Mobile 5-Slot Bottom Navigation Bar with Center '+ / Camera' Capsule */}
