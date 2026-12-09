@@ -98,7 +98,7 @@ export function AnswerCheckApp() {
   const [catalogBooks, setCatalogBooks] = useState<CatalogBook[]>([]);
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [universalTemplates, setUniversalTemplates] = useState<UniversalOmrTemplate[]>(DEFAULT_UNIVERSAL_OMR_TEMPLATES);
-  const [universalPrintConfig, setUniversalPrintConfig] = useState<OmrSheetConfig | null>(null);
+  const [universalPrintState, setUniversalPrintState] = useState<{ config: OmrSheetConfig; customizable: boolean } | null>(null);
 
   // Unified Shell Navigation + Focused Detail Views
   const [shellTab, setShellTab] = useState<ShellTab>('home');
@@ -920,7 +920,8 @@ export function AnswerCheckApp() {
             onGoToLibrary={() => setShellTab('library')}
             onGoToCatalog={() => setShellTab('catalog')}
             universalTemplates={universalTemplates}
-            onPrintUniversalTemplate={(tpl) => setUniversalPrintConfig(universalTemplateToSheetConfig(tpl))}
+            onPrintUniversalTemplate={(tpl) => setUniversalPrintState({ config: universalTemplateToSheetConfig(tpl), customizable: false })}
+            onOpenCustomUniversalPrint={() => setUniversalPrintState({ config: { subjectName: 'กระดาษคำตอบกลาง 30 ข้อ', chapterName: 'ใช้ได้กับข้อสอบทุกวิชา', numQuestions: 30, choices: ['1', '2', '3', '4', '5'] }, customizable: true })}
             onSyncBook={handleSyncCatalogBook}
           />
         ) : shellTab === 'library' ? (
@@ -985,11 +986,12 @@ export function AnswerCheckApp() {
         onLoadSampleChapter={handleLoadSampleChapter}
       />
 
-      {universalPrintConfig && (
+      {universalPrintState && (
         <OmrPrintModal
           open
-          onClose={() => setUniversalPrintConfig(null)}
-          config={universalPrintConfig}
+          onClose={() => setUniversalPrintState(null)}
+          config={universalPrintState.config}
+          customizable={universalPrintState.customizable}
         />
       )}
 
@@ -1002,7 +1004,7 @@ export function AnswerCheckApp() {
         theme={theme}
         onCreate={handleCreateCustomChapter}
         universalTemplates={universalTemplates}
-        onPrintUniversalTemplate={(tpl) => setUniversalPrintConfig(universalTemplateToSheetConfig(tpl))}
+        onPrintUniversalTemplate={(tpl) => setUniversalPrintState({ config: universalTemplateToSheetConfig(tpl), customizable: false })}
         onQuickScanChapter={(subId, chId, hasKey) => {
           openChapterWorkspace(subId, chId, false);
           if (hasKey) {

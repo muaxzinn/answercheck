@@ -32,7 +32,7 @@ export const DEFAULT_UNIVERSAL_OMR_TEMPLATES: UniversalOmrTemplate[] = [
     subtitle: '5 ตัวเลือก 1–5 ใช้ได้กับข้อสอบทุกวิชา',
     numQuestions: 30,
     choices: ['1', '2', '3', '4', '5'],
-    badge: 'ยอดนิยม',
+    badge: '30 ข้อ',
     active: true,
   },
   {
@@ -41,7 +41,7 @@ export const DEFAULT_UNIVERSAL_OMR_TEMPLATES: UniversalOmrTemplate[] = [
     subtitle: '4 ตัวเลือก ก–ง ใช้ได้กับข้อสอบทุกวิชา',
     numQuestions: 50,
     choices: ['ก', 'ข', 'ค', 'ง'],
-    badge: 'มาตรฐาน',
+    badge: '50 ข้อ',
     active: true,
   },
   {
@@ -50,16 +50,7 @@ export const DEFAULT_UNIVERSAL_OMR_TEMPLATES: UniversalOmrTemplate[] = [
     subtitle: '4 ตัวเลือก A–D ใช้ได้กับข้อสอบทุกวิชา',
     numQuestions: 100,
     choices: ['A', 'B', 'C', 'D'],
-    badge: 'ชุดใหญ่',
-    active: true,
-  },
-  {
-    id: 'uni-25-5',
-    title: 'กระดาษคำตอบกลาง 25 ข้อ',
-    subtitle: '5 ตัวเลือก 1–5 ใช้ได้กับข้อสอบทุกวิชา',
-    numQuestions: 25,
-    choices: ['1', '2', '3', '4', '5'],
-    badge: 'ชุดย่อย',
+    badge: '100 ข้อ',
     active: true,
   },
 ];

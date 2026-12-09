@@ -3,7 +3,9 @@
 import { useMemo } from 'react';
 import {
   ArrowRight,
+  Download,
   FileText,
+  SlidersHorizontal,
   Flame,
   HelpCircle,
   Plus,
@@ -31,6 +33,7 @@ interface HomeViewProps {
   onGoToCatalog: () => void;
   universalTemplates?: UniversalOmrTemplate[];
   onPrintUniversalTemplate?: (tpl: UniversalOmrTemplate) => void;
+  onOpenCustomUniversalPrint?: () => void;
   onSyncBook: (book: CatalogBook) => void;
 }
 
@@ -48,6 +51,7 @@ export function HomeView({
   onGoToCatalog,
   universalTemplates = [],
   onPrintUniversalTemplate,
+  onOpenCustomUniversalPrint,
   onSyncBook,
 }: HomeViewProps) {
   const stats = useMemo(() => computeStudyAnalytics(db), [db]);
@@ -78,43 +82,58 @@ export function HomeView({
 
   return (
     <div className="space-y-6">
-      {/* 1. TOP OF HOME — Free Universal OMR PDF Hub */}
+      {/* 1. TOP OF HOME — Featured Custom Universal OMR Studio + 3 Quiet Ready-Made Sheets (30 / 50 / 100) */}
       {universalTemplates.length > 0 && onPrintUniversalTemplate && (
-        <section className="space-y-2.5">
-          <div className="flex items-center justify-between gap-2 px-0.5">
-            <div className="flex items-center gap-2 min-w-0">
-              <FileText className="w-4 h-4 text-[#2563EB] dark:text-blue-400 shrink-0" />
-              <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">
-                แจกกระดาษคำตอบส่วนกลาง ฟรี
-              </h2>
+        <section className="space-y-3">
+          {/* Featured Theme-Colored Customizer Card */}
+          <button
+            type="button"
+            onClick={() =>
+              onOpenCustomUniversalPrint
+                ? onOpenCustomUniversalPrint()
+                : onPrintUniversalTemplate(universalTemplates[0])
+            }
+            className={`w-full text-left rounded-3xl p-5 sm:p-6 shadow-sm transition-transform active:scale-[0.99] ${theme.solid}`}
+          >
+            <div className="flex items-center justify-between gap-4">
+              <div className="space-y-1.5 min-w-0">
+                <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold opacity-90">
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  <span>แจกกระดาษคำตอบส่วนกลาง ฟรี</span>
+                </div>
+                <h2 className="text-lg sm:text-xl font-bold tracking-tight leading-snug">
+                  ตั้งค่าและดาวน์โหลดกระดาษคำตอบ PDF
+                </h2>
+                <p className="text-xs sm:text-sm opacity-85 leading-relaxed">
+                  เลือกจำนวนข้อ ตัวเลือก ขนาด A4 พับครึ่ง หรือรวมเป็นเล่มพร้อมหน้าปกได้เอง
+                </p>
+              </div>
+              <div className="w-11 h-11 rounded-2xl bg-white/20 flex items-center justify-center shrink-0">
+                <Download className="w-5 h-5" />
+              </div>
             </div>
-            <span className="text-[11px] font-medium text-slate-400 shrink-0">
-              ใช้ได้ทุกข้อสอบ • PDF
-            </span>
-          </div>
+          </button>
 
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-            {universalTemplates.map((tpl) => (
+          {/* 3 Quiet Ready-Made Presets: 30 / 50 / 100 */}
+          <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
+            {universalTemplates.slice(0, 3).map((tpl) => (
               <button
                 key={tpl.id}
                 type="button"
                 onClick={() => onPrintUniversalTemplate(tpl)}
-                className="group bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] hover:border-[#2563EB]/50 rounded-2xl p-3.5 text-left transition-colors flex flex-col justify-between gap-3"
+                className="group bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] hover:border-slate-300 dark:hover:border-slate-600 rounded-2xl p-3 sm:p-3.5 text-left transition-colors space-y-1.5"
               >
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-500/15 text-[#2563EB] dark:text-blue-400 text-[11px] font-bold font-mono tabular-nums">
-                      {tpl.numQuestions} ข้อ
-                    </span>
-                    <Printer className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#2563EB] dark:group-hover:text-blue-400 transition-colors" />
-                  </div>
-                  <div className="text-xs font-bold text-slate-900 dark:text-slate-100 leading-snug line-clamp-2">
-                    {tpl.title}
-                  </div>
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-sm sm:text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+                    {tpl.numQuestions} ข้อ
+                  </span>
+                  <Printer className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-700 dark:group-hover:text-slate-200 transition-colors shrink-0" />
                 </div>
-                <div className="flex items-center justify-between text-[11px] text-slate-400 pt-2 border-t border-black/[0.04] dark:border-white/[0.05]">
-                  <span className="font-mono tabular-nums truncate">{tpl.choices.join(' ')}</span>
-                  <span className="font-semibold text-[#2563EB] dark:text-blue-400 shrink-0">ปริ้น</span>
+                <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                  {tpl.title}
+                </div>
+                <div className="text-[10px] font-mono text-slate-400 tabular-nums truncate">
+                  {tpl.choices.join(' ')}
                 </div>
               </button>
             ))}
