@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useState } from 'react';
 import {
   AlertTriangle,
@@ -12,7 +11,6 @@ import {
   MessageSquare,
   Moon,
   Send,
-  Shield,
   Sun,
   Upload,
   Zap,
@@ -443,15 +441,7 @@ export function SettingsView({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <Link
-            href="/admin"
-            className="min-h-[42px] inline-flex items-center gap-2 px-3.5 rounded-xl border border-black/[0.08] dark:border-white/[0.1] hover:bg-slate-100 dark:hover:bg-[#1C202B] text-xs font-semibold"
-          >
-            <Shield className="w-4 h-4" />
-            <span>เปิดหน้าผู้ดูแลระบบ</span>
-          </Link>
-
+        <div className="flex flex-wrap items-center justify-end gap-2.5">
           <button
             type="button"
             onClick={onLogout}

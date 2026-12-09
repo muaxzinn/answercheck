@@ -31,15 +31,18 @@ test.describe('AnswerCheck Full-Stack E2E & Multi-Viewport Responsive Gate', () 
     page.on('pageerror', (err) => consoleErrors.push(err.message));
 
     // 1. Setup via real Admin API: login, seed official catalog, mint 1 unlimited test key
-    let adminPw = process.env.ADMIN_BOOTSTRAP_PASSWORD || 'AC-020F7C31-2026';
-    let loginRes = await request.post('/api/admin/login', {
-      data: { password: adminPw },
-    });
-    if (!loginRes.ok()) {
-      adminPw = 'admin1234';
-      loginRes = await request.post('/api/admin/login', {
-        data: { password: adminPw },
-      });
+    const pwCandidates = [
+      process.env.ADMIN_BOOTSTRAP_PASSWORD,
+      'admin1234',
+      'muaxzinn180407',
+      'AC-020F7C31-2026',
+    ].filter(Boolean) as string[];
+    let adminPw = pwCandidates[0];
+    let loginRes = await request.post('/api/admin/login', { data: { password: adminPw } });
+    for (const candidate of pwCandidates.slice(1)) {
+      if (loginRes.ok()) break;
+      adminPw = candidate;
+      loginRes = await request.post('/api/admin/login', { data: { password: adminPw } });
     }
     expect(loginRes.ok()).toBe(true);
 
@@ -65,13 +68,22 @@ test.describe('AnswerCheck Full-Stack E2E & Multi-Viewport Responsive Gate', () 
       // 2. Open Student App & Activate with real Access Key
       await page.goto('/');
       await expect(page.getByLabel('รหัสการเข้าใช้งาน')).toBeVisible();
+      await expect(page.locator('a[href="/admin"]')).toHaveCount(0);
       await assertLayoutAndHealth(page, consoleErrors, 'LockScreen');
 
       await page.getByLabel('รหัสการเข้าใช้งาน').fill(plainCode);
       await page.getByRole('button', { name: /เข้าใช้งาน/ }).click();
 
-      // Home screen loads
+      // Home screen loads — verify ZERO /admin link leak & Free Universal OMR Hub works!
       await expect(page.getByRole('heading', { name: 'AnswerCheck' })).toBeVisible();
+      await expect(page.locator('a[href="/admin"]')).toHaveCount(0);
+      await expect(page.getByText('แจกกระดาษคำตอบส่วนกลาง ฟรี')).toBeVisible();
+      await page.getByRole('button', { name: /กระดาษคำตอบกลาง 30 ข้อ/ }).click();
+      const printDialog = page.getByRole('dialog', { name: 'ปริ้นกระดาษคำตอบ OMR' });
+      await expect(printDialog).toBeVisible();
+      await printDialog.getByRole('button', { name: /A4 พับครึ่ง 2 ชุด/ }).click();
+      await assertLayoutAndHealth(page, consoleErrors, 'UniversalOmrPrintModal');
+      await printDialog.getByRole('button', { name: 'ปิดหน้าต่างปริ้น' }).click();
       await assertLayoutAndHealth(page, consoleErrors, 'Home');
 
       // 3. Navigate to Official Catalog ("หนังสือ" on mobile dock / "คลังหนังสือกลาง" on tablet sidebar)
@@ -154,9 +166,11 @@ test.describe('AnswerCheck Full-Stack E2E & Multi-Viewport Responsive Gate', () 
       await expect(helpersDrawer).toBeVisible();
       await assertLayoutAndHealth(page, consoleErrors, 'StudyHelpersPeriodicTable');
 
-      // Math is the first & default most-versatile tab, and Timer is NOT inside Helpers
+      // Math is the first & default most-versatile tab, Timer is NOT inside Helpers, and KaTeX renders real stacked fractions!
       await expect(helpersDrawer.getByRole('button', { name: 'คิดเลขวิทย์' })).toBeVisible();
       await expect(helpersDrawer.getByRole('button', { name: 'เวลา', exact: true })).toHaveCount(0);
+      await helpersDrawer.getByRole('button', { name: 'ตรีโกณ & สูตร' }).click();
+      expect(await helpersDrawer.locator('.katex-html .mfrac').count()).toBeGreaterThan(10);
 
       // Verify answer choices remain clickable even while Helpers Drawer is open!
       await page.evaluate(() => document.getElementById('q-row-3')?.scrollIntoView({ block: 'start' }));

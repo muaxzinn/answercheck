@@ -135,6 +135,23 @@ export const MATH_FORMULAS: readonly FormulaGroup[] = [
     ],
   },
   {
+    topic: 'ความสัมพันธ์ & ฟังก์ชัน',
+    items: [
+      { label: 'ฟังก์ชันประกอบ (Composite)', tex: '(f \\circ g)(x) = f(g(x))' },
+      { label: 'ฟังก์ชันผกผัน (Inverse)', tex: 'f(f^{-1}(x)) = x, \\quad (f \\circ g)^{-1} = g^{-1} \\circ f^{-1}' },
+      { label: 'โดเมนของเศษส่วน & รูท', tex: '\\dfrac{1}{g(x)} \\Rightarrow g(x) \\neq 0, \\quad \\sqrt{h(x)} \\Rightarrow h(x) \\ge 0' },
+    ],
+  },
+  {
+    topic: 'ลิมิตและความต่อเนื่อง',
+    items: [
+      { label: 'ลิมิตตรีโกณพื้นฐาน', tex: '\\lim_{x \\to 0} \\dfrac{\\sin x}{x} = 1, \\quad \\lim_{x \\to 0} \\dfrac{1 - \\cos x}{x} = 0' },
+      { label: 'ลิมิตค่าคงที่ออยเลอร์ e', tex: '\\lim_{x \\to \\infty} \\left(1 + \\dfrac{1}{x}\\right)^x = e \\approx 2.71828' },
+      { label: 'กฎของโลปิตาล (รูปแบบ 0/0 หรือ ∞/∞)', tex: '\\lim_{x \\to c} \\dfrac{f(x)}{g(x)} = \\lim_{x \\to c} \\dfrac{f\'(x)}{g\'(x)}' },
+      { label: 'ความต่อเนื่องที่ x = c', tex: '\\lim_{x \\to c^-} f(x) = \\lim_{x \\to c^+} f(x) = f(c)' },
+    ],
+  },
+  {
     topic: 'แคลคูลัส (อนุพันธ์)',
     items: [
       { label: 'อนุพันธ์พหุนาม', tex: '\\dfrac{d}{dx}(x^n) = n x^{n-1}, \\quad \\dfrac{d}{dx}(c) = 0' },
@@ -460,6 +477,24 @@ export const ENGLISH_GRAMMAR_CARDS: ReadonlyArray<{ title: string; items: readon
       'Adverb (กริยาวิเศษณ์): -ly, -ward(s), -wise',
     ],
   },
+  {
+    title: 'Subject–Verb Agreement กฎทองออกสอบทุกปี',
+    items: [
+      'Each / Every / Everyone / Nobody / Something ใช้กริยาเอกพจน์เสมอ',
+      'A number of + N.พหูพจน์ ใช้กริยาพหูพจน์ — แต่ The number of + N.พหูพจน์ ใช้กริยาเอกพจน์',
+      'ประธานเชื่อมด้วย as well as, along with, together with ยึดประธานตัวหน้า',
+      'Either...or / Neither...nor / Not only...but also ยึดประธานตัวที่ใกล้กริยาที่สุด',
+    ],
+  },
+  {
+    title: 'Phrasal Verbs ออกสอบบ่อย TGAT • A-Level • TOEIC',
+    items: [
+      'put off = เลื่อนออกไป • call off = ยกเลิก • carry out = ดำเนินการ',
+      'come up with = คิดไอเดียออก • figure out = คิดหาคำตอบ • look into = สืบสวนตรวจสอบ',
+      'run out of = หมด • turn down = ปฏิเสธ/ลดเสียง • take over = เข้าควบคุมกิจการ',
+      'bring about = ก่อให้เกิด • cut down on = ลดปริมาณ • get over = ทำใจ/หายจากอาการ',
+    ],
+  },
 ];
 
 export const THAI_SOCIAL_GENERAL_CARDS: ReadonlyArray<{
@@ -549,6 +584,25 @@ export const THAI_SOCIAL_GENERAL_CARDS: ReadonlyArray<{
       '6. เสาร์ (Saturn) — วงแหวนน้ำแข็งชัดเจนที่สุด หนาแน่นน้อยกว่าน้ำ',
       '7. ยูเรนัส (Uranus) — แกนเอียงเกือบ 98° เหมือนกลิ้งไปตามวงโคจร',
       '8. เนปจูน (Neptune) — ไกลที่สุด ลมพายุรุนแรงที่สุด',
+    ],
+  },
+  {
+    category: 'ภาษาไทย',
+    title: 'คำที่มักเขียนผิด & หลักคำราชาศัพท์ออกสอบบ่อย',
+    items: [
+      'คำมักเขียนผิด: อนุญาต ไม่มีสระอิ • สังเกต ไม่มีสระอุ • กะเพรา ไม่มี ร หลัง ก • คลินิก ไม่มี ต์',
+      'คำมักเขียนผิด: เจตนารมณ์ • อเนกประสงค์ • บิณฑบาต ไม่มี ร • รสชาติ มี สระอิ',
+      'ห้ามใช้ "ทรง" นำหน้าคำกริยาราชาศัพท์อยู่แล้ว เช่น เสวย เสด็จ บรรทม ประชวร ตรัส',
+      'ใช้ "ทรง" นำหน้าคำนามสามัญหรือกริยาสามัญได้ เช่น ทรงม้า ทรงดนตรี ทรงอ่าน',
+    ],
+  },
+  {
+    category: 'สังคม & กฎหมาย ก.พ.',
+    title: 'กฎหมาย ก.พ. ภาค ก. และองค์กรอิสระตามรัฐธรรมนูญ',
+    items: [
+      'การบริหารราชการแผ่นดิน 3 ระดับ: ส่วนกลาง กระทรวง/ทบวง/กรม • ส่วนภูมิภาค จังหวัด/อำเภอ • ส่วนท้องถิ่น อบจ./เทศบาล/อบต./กทม./พัทยา',
+      'ความรับผิดทางละเมิดของเจ้าหน้าที่: ทำในหน้าที่ให้ฟ้องหน่วยงานรัฐ รัฐไล่เบี้ยคืนได้เฉพาะกรณีจงใจหรือประมาทเลินเล่ออย่างร้ายแรง',
+      'องค์กรอิสระ 5 องค์กร: กกต. • ผู้ตรวจการแผ่นดิน • ป.ป.ช. • สตง. • กสม.',
     ],
   },
 ];

@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
@@ -9,7 +8,6 @@ import {
   Lock,
   Plus,
   RefreshCw,
-  Shield,
   Trash2,
   Wrench,
 } from 'lucide-react';
@@ -470,13 +468,7 @@ export function AnswerCheckApp() {
           <p className="text-sm text-slate-600 dark:text-slate-400">
             ข้อมูลการทำข้อสอบทั้งหมดยังปลอดภัยอยู่ในเครื่อง กรุณากลับมาใช้งานใหม่ภายหลัง
           </p>
-          <Link
-            href="/admin"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
-          >
-            <Shield className="w-3.5 h-3.5" />
-            <span>เข้าสู่ระบบผู้ดูแล</span>
-          </Link>
+
         </div>
       </div>
     );
@@ -554,13 +546,7 @@ export function AnswerCheckApp() {
               </p>
             )}
 
-            <Link
-              href="/admin"
-              className="inline-flex items-center justify-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-            >
-              <Shield className="w-3.5 h-3.5" />
-              <span>ผู้ดูแลระบบ</span>
-            </Link>
+
           </div>
         </div>
       </div>
