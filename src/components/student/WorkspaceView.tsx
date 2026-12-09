@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Camera,
@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import type { AccentPalette } from '@/components/theme';
 import { getOfficialSourceMeta } from '@/lib/catalog/source-meta';
+import { GradeMiniDashboard } from './GradeMiniDashboard';
 import { StudySourcePane } from './StudySourcePane';
 import { openPrintableScoreReport } from '@/lib/omr/report';
 import { findMissingKeyNumbers, parseBulkAnswerKey } from '@/lib/storage/catalog-sync';
@@ -95,6 +96,13 @@ export function WorkspaceView({
   const [scanNeedsKeyBanner, setScanNeedsKeyBanner] = useState(false);
   const [focusedQuestion, setFocusedQuestion] = useState<number>(1);
   const [splitOpen, setSplitOpen] = useState<boolean>(Boolean(chapter.attachment));
+  const lastChoiceTapRef = useRef<{
+    qNum: number;
+    choice: string;
+    time: number;
+    prevAnswer: string | null;
+  } | null>(null);
+  const advanceTimerRef = useRef<number | null>(null);
 
   const officialUrl = chapter.sourceUrl || subject.sourceUrl || '';
   const officialType = chapter.sourceType || subject.sourceType;
@@ -210,6 +218,66 @@ export function WorkspaceView({
       scrollToQuestion,
       timerRunning,
     ]
+  );
+
+  // Rapid double-tap / double-click on any bubble -> Toggle Choice Elimination (ตัดช้อยส์)
+  const handleBubbleClick = useCallback(
+    (qNum: number, choice: string) => {
+      const now = Date.now();
+      const prevTap = lastChoiceTapRef.current;
+
+      if (
+        !eliminateMode &&
+        prevTap &&
+        prevTap.qNum === qNum &&
+        prevTap.choice === choice &&
+        now - prevTap.time <= 320
+      ) {
+        lastChoiceTapRef.current = null;
+        if (advanceTimerRef.current) {
+          window.clearTimeout(advanceTimerRef.current);
+          advanceTimerRef.current = null;
+        }
+        const restoredAnswer = prevTap.prevAnswer === choice ? null : prevTap.prevAnswer;
+        onUpdateChapter((ch) => ({
+          ...ch,
+          questions: ch.questions.map((q) => {
+            if (q.num !== qNum) return q;
+            const alreadyElim = q.eliminated.includes(choice);
+            const nextElim = alreadyElim
+              ? q.eliminated.filter((c) => c !== choice)
+              : [...q.eliminated, choice];
+            const expected = ch.answerKey?.[qNum];
+            const nextGrade: GradeMark =
+              expected && flags.answer_key_auto_grade
+                ? restoredAnswer
+                  ? restoredAnswer === expected
+                    ? 'correct'
+                    : 'wrong'
+                  : null
+                : q.grade;
+            return {
+              ...q,
+              answer: restoredAnswer,
+              grade: nextGrade,
+              eliminated: nextElim,
+            };
+          }),
+          updatedAt: Date.now(),
+        }));
+        return;
+      }
+
+      const currentQ = chapter.questions.find((q) => q.num === qNum);
+      lastChoiceTapRef.current = {
+        qNum,
+        choice,
+        time: now,
+        prevAnswer: currentQ?.answer ?? null,
+      };
+      handleToggleAnswer(qNum, choice);
+    },
+    [chapter.questions, eliminateMode, flags.answer_key_auto_grade, handleToggleAnswer, onUpdateChapter]
   );
 
   // Keyboard Fast-Entry Automation (1-5, A-E, F, ArrowUp/Down, Backspace)
@@ -630,18 +698,23 @@ export function WorkspaceView({
                 ))}
               </div>
 
-              <button
-                type="button"
-                onClick={() => setEliminateMode(!eliminateMode)}
-                className={`min-h-[38px] inline-flex items-center gap-1.5 px-3 rounded-xl text-xs font-semibold border transition-colors ${
-                  eliminateMode
-                    ? 'bg-rose-50 dark:bg-rose-500/15 border-rose-300 dark:border-rose-500/40 text-rose-700 dark:text-rose-300'
-                    : 'border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#13161D]'
-                }`}
-              >
-                <Scissors className="w-3.5 h-3.5" />
-                <span>{eliminateMode ? 'ตัดช้อยส์: เปิด' : 'ตัดช้อยส์'}</span>
-              </button>
+              <div className="flex items-center gap-2">
+                <span className="hidden sm:inline text-[11px] text-slate-500">
+                  แตะ 2 ครั้งเร็ว ๆ บนตัวเลือก = ตัดช้อยส์
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setEliminateMode(!eliminateMode)}
+                  className={`min-h-[38px] inline-flex items-center gap-1.5 px-3 rounded-xl text-xs font-semibold border transition-colors ${
+                    eliminateMode
+                      ? 'bg-rose-50 dark:bg-rose-500/15 border-rose-300 dark:border-rose-500/40 text-rose-700 dark:text-rose-300'
+                      : 'border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#13161D]'
+                  }`}
+                >
+                  <Scissors className="w-3.5 h-3.5" />
+                  <span>{eliminateMode ? 'ตัดช้อยส์: เปิด' : 'ตัดช้อยส์'}</span>
+                </button>
+              </div>
             </div>
 
             <div
@@ -700,7 +773,7 @@ export function WorkspaceView({
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              handleToggleAnswer(q.num, c);
+                              handleBubbleClick(q.num, c);
                             }}
                             aria-pressed={active}
                             className={`w-11 h-11 sm:w-12 sm:h-12 rounded-full text-sm sm:text-base font-bold border transition-colors ${
@@ -741,6 +814,16 @@ export function WorkspaceView({
         {/* TAB 2: SMART ANSWER KEY & GRADE */}
         {wsTab === 'grade' && (
           <div className="space-y-3">
+            <GradeMiniDashboard
+              chapter={chapter}
+              stats={stats}
+              elapsedSec={elapsedSec}
+              onJumpToQuestion={(n) => {
+                setGradeFilter('all');
+                scrollToQuestion(n);
+              }}
+              onGoToMistakeRepair={() => setWsTab('history')}
+            />
             <div className="bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] rounded-2xl p-4 space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <div className="grid grid-cols-2 sm:flex items-center gap-1.5">
