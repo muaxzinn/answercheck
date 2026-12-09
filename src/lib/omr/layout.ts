@@ -88,7 +88,7 @@ export function getPageDimensionsMm(options: Pick<OmrPrintOptions, 'preset' | 'o
   return { w, h, cssPageSize, label };
 }
 
-interface PanelGeometry {
+export interface PanelGeometry {
   w: number;
   h: number;
   canonicalA4: boolean;
@@ -253,11 +253,12 @@ function truncateText(str: string, maxChars: number): string {
   return `${clean.slice(0, Math.max(4, maxChars - 1)).trimEnd()}…`;
 }
 
-function renderOmrPanelGroup(
+export function renderOmrPanelGroup(
   config: OmrSheetConfig,
   panel: PanelGeometry,
   options: OmrPrintOptions,
-  clipPrefix: string
+  clipPrefix: string,
+  pageMeta?: { pageNumber: number; side: 'left' | 'right' }
 ): string {
   const layout = buildPanelLayout(config, panel);
   const { w, h, canonicalA4 } = panel;
@@ -454,11 +455,23 @@ function renderOmrPanelGroup(
     }
   }
 
-  // Official Footer note
+  // Official Footer note + Real Booklet Page Number (outer corner)
   const footerFont = isCompact ? 2.1 : 2.55;
-  parts.push(
-    `<text x="${(w / 2).toFixed(2)}" y="${(h - (isCompact ? 3.2 : 5.2)).toFixed(2)}" font-size="${footerFont}" text-anchor="middle" fill="#94a3b8">AnswerCheck Official OMR Sheet • วางกระดาษให้เห็นกรอบสี่เหลี่ยมดำทั้ง 4 มุมขณะสแกน</text>`
-  );
+  const footerY = h - (isCompact ? 3.2 : 5.2);
+  if (pageMeta) {
+    const pgX = pageMeta.side === 'left' ? padX : w - padX;
+    const anchor = pageMeta.side === 'left' ? 'start' : 'end';
+    parts.push(
+      `<text x="${pgX.toFixed(2)}" y="${footerY.toFixed(2)}" font-size="${(footerFont + 0.45).toFixed(2)}" font-weight="700" text-anchor="${anchor}" fill="#334155">หน้า ${pageMeta.pageNumber}</text>`
+    );
+    parts.push(
+      `<text x="${(w / 2).toFixed(2)}" y="${footerY.toFixed(2)}" font-size="${(footerFont - 0.1).toFixed(2)}" text-anchor="middle" fill="#94a3b8">AnswerCheck</text>`
+    );
+  } else {
+    parts.push(
+      `<text x="${(w / 2).toFixed(2)}" y="${footerY.toFixed(2)}" font-size="${footerFont}" text-anchor="middle" fill="#94a3b8">AnswerCheck • วางกระดาษให้เห็นกรอบสี่เหลี่ยมดำทั้ง 4 มุมขณะสแกน</text>`
+    );
+  }
 
   return parts.join('\n');
 }
@@ -489,12 +502,9 @@ export function renderOmrDocumentSvg(
       parts.push(`<g transform="translate(${halfW}, 0)">`);
       parts.push(renderOmrPanelGroup(config, { w: halfW, h, canonicalA4: false }, options, 'omr-R'));
       parts.push(`</g>`);
-      // Dashed vertical fold / cut line in exact center
+      // Clean dashed center fold line only
       parts.push(
-        `<line x1="${halfW}" y1="3" x2="${halfW}" y2="${h - 3}" stroke="#94a3b8" stroke-width="0.35" stroke-dasharray="2.2,2.2" />`
-      );
-      parts.push(
-        `<text x="${halfW}" y="${(h / 2).toFixed(2)}" transform="rotate(-90 ${halfW} ${(h / 2).toFixed(2)})" font-size="2.3" text-anchor="middle" fill="#94a3b8" dy="-1.2">พับครึ่ง / ตัดแบ่งตามแนวเส้นประ (A4 พับครึ่ง • 2 ชุด)</text>`
+        `<line x1="${halfW}" y1="4" x2="${halfW}" y2="${h - 4}" stroke="#94a3b8" stroke-width="0.35" stroke-dasharray="2.4,2.4" />`
       );
     } else {
       // 2 × A5 Landscape stacked top/bottom on A4 Portrait (210 × 297 mm)
@@ -505,15 +515,9 @@ export function renderOmrDocumentSvg(
       parts.push(`<g transform="translate(0, ${halfH})">`);
       parts.push(renderOmrPanelGroup(config, { w, h: halfH, canonicalA4: false }, options, 'omr-B'));
       parts.push(`</g>`);
-      // Dashed horizontal fold / cut line in exact center
+      // Clean dashed center fold line only
       parts.push(
-        `<line x1="4" y1="${halfH}" x2="${w - 4}" y2="${halfH}" stroke="#94a3b8" stroke-width="0.35" stroke-dasharray="2.2,2.2" />`
-      );
-      parts.push(
-        `<rect x="${(w / 2 - 28).toFixed(2)}" y="${(halfH - 2.2).toFixed(2)}" width="56" height="4.4" fill="#ffffff" />`
-      );
-      parts.push(
-        `<text x="${(w / 2).toFixed(2)}" y="${(halfH + 0.85).toFixed(2)}" font-size="2.3" text-anchor="middle" fill="#94a3b8">พับครึ่ง / ตัดแบ่งตามแนวเส้นประ (A4 พับครึ่ง • 2 ชุด)</text>`
+        `<line x1="4" y1="${halfH}" x2="${w - 4}" y2="${halfH}" stroke="#94a3b8" stroke-width="0.35" stroke-dasharray="2.4,2.4" />`
       );
     }
   } else {

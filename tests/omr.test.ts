@@ -157,7 +157,7 @@ describe('OMR Layout & Pure TS Scanner Engine', () => {
 
     const a4HalfLand = renderOmrDocumentSvg(cfg, { preset: 'a4_half_2up', orientation: 'landscape', showStudentInfo: true });
     expect(a4HalfLand).toContain('viewBox="0 0 297 210"');
-    expect(a4HalfLand).toContain('stroke-dasharray="2.2,2.2"');
+    expect(a4HalfLand).toContain('stroke-dasharray="2.4,2.4"');
     expect(a4HalfLand).toContain('omr-L');
     expect(a4HalfLand).toContain('omr-R');
 

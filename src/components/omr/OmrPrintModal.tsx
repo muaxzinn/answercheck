@@ -1,7 +1,20 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { BookOpen, Download, FileText, Printer, Scissors, X } from 'lucide-react';
+import {
+  BookOpen,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  FileText,
+  Printer,
+  Scissors,
+  X,
+} from 'lucide-react';
+import {
+  computeSaddleStitchImposition,
+  renderBookletSpreadSvg,
+} from '@/lib/omr/booklet';
 import {
   DEFAULT_OMR_PRINT_OPTIONS,
   getPageDimensionsMm,
@@ -34,7 +47,7 @@ const PAPER_PRESETS: Array<{
   {
     id: 'a4_half_2up',
     label: 'A4 พับครึ่ง 2 ชุด',
-    desc: 'แบ่งครึ่งมีเส้นประ 2 ชุดต่อแผ่น',
+    desc: 'เส้นประแบ่งครึ่ง พับเข้าเล่ม A5 ได้',
     defaultOrientation: 'landscape',
   },
   {
@@ -55,45 +68,43 @@ const CHOICE_PRESETS: Array<{ label: string; choices: string[] }> = [
 
 const BOOKLET_COPIES = [
   { count: 1, label: '1 แผ่นเดี่ยว' },
+  { count: 2, label: 'เล่ม 2 แผ่น' },
   { count: 5, label: 'เล่ม 5 แผ่น' },
   { count: 10, label: 'เล่ม 10 แผ่น' },
-  { count: 20, label: 'เล่ม 20 แผ่น' },
 ];
 
-function renderBookletCoverHtml(
+function stripCentralLabel(str: string, fallback: string): string {
+  const cleaned = str.replace(/ส่วนกลาง|กลาง/g, '').replace(/\s+/g, ' ').trim();
+  return cleaned || fallback;
+}
+
+function renderStandardFullCoverHtml(
   cfg: OmrSheetConfig,
   dims: { w: number; h: number },
-  copies: number,
-  isHalf2Up: boolean
+  copies: number
 ) {
-  const totalSheets = isHalf2Up ? copies * 2 : copies;
+  const title = stripCentralLabel(cfg.subjectName, `กระดาษคำตอบ ${cfg.numQuestions} ข้อ`).replace(/[<>]/g, '');
   return `
-  <section class="page cover-page" style="width:${dims.w}mm;height:${dims.h}mm;display:flex;flex-direction:column;justify-content:space-between;padding:24mm 20mm;border:none;background:#ffffff;color:#0f172a;page-break-after:always;">
+  <section class="page" style="width:${dims.w}mm;height:${dims.h}mm;display:flex;flex-direction:column;justify-content:space-between;padding:24mm 20mm;background:#ffffff;color:#0f172a;page-break-after:always;">
     <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1.5px solid #0f172a;padding-bottom:6mm;">
-      <div style="font-size:15pt;font-weight:800;letter-spacing:-0.01em;">
+      <div style="font-size:15pt;font-weight:800;">
         <span style="color:#2563EB;">Answer</span><span style="color:#10B981;">Check</span>
       </div>
-      <div style="font-size:10pt;font-weight:600;color:#475569;">สมุดกระดาษคำตอบ OMR ส่วนกลาง</div>
+      <div style="font-size:10pt;font-weight:600;color:#475569;">สมุดกระดาษคำตอบ OMR</div>
     </div>
-
     <div style="text-align:center;margin:auto 0;">
-      <div style="display:inline-block;padding:2mm 6mm;border-radius:999px;background:#eff6ff;color:#1d4ed8;font-size:11pt;font-weight:700;margin-bottom:6mm;">
-        ชุดมาตรฐานใช้ได้กับข้อสอบทุกวิชา
-      </div>
-      <h1 style="font-size:26pt;font-weight:800;margin:0 0 4mm 0;line-height:1.25;">${cfg.subjectName.replace(/[<>]/g, '')}</h1>
+      <h1 style="font-size:26pt;font-weight:800;margin:0 0 4mm 0;">${title}</h1>
       <p style="font-size:13pt;color:#475569;margin:0 0 10mm 0;">
-        จำนวน ${cfg.numQuestions} ข้อ • ตัวเลือก ${cfg.choices.join(' ')} • ทั้งหมด ${totalSheets} ชุดในเล่มนี้
+        จำนวน ${cfg.numQuestions} ข้อ • ตัวเลือก ${cfg.choices.join(' ')} • ทั้งหมด ${copies} แผ่น
       </p>
-
       <div style="max-width:120mm;margin:0 auto;text-align:left;border:1px solid #cbd5e1;border-radius:4mm;padding:7mm 8mm;font-size:12pt;line-height:2.2;">
         <div><strong>ชื่อ–สกุล:</strong> ____________________________________</div>
-        <div><strong>วิชา / สนามสอบ:</strong> ______________________________</div>
+        <div><strong>วิชา / ชุดสอบ:</strong> ________________________________</div>
         <div><strong>เริ่มใช้เมื่อวันที่:</strong> _______ / _______ / _____________</div>
       </div>
     </div>
-
     <div style="text-align:center;font-size:9.5pt;color:#64748b;border-top:1px solid #e2e8f0;padding-top:4mm;">
-      AnswerCheck • วางกระดาษให้เห็นกรอบสี่เหลี่ยมดำทั้ง 4 มุมเมื่อสแกนตรวจคำตอบ
+      AnswerCheck • วางกระดาษให้เห็นกรอบสี่เหลี่ยมดำทั้ง 4 มุมขณะสแกน
     </div>
   </section>`;
 }
@@ -109,12 +120,14 @@ export function OmrPrintModal({
   const [choices, setChoices] = useState<string[]>(config.choices);
   const [copies, setCopies] = useState(1);
   const [includeCover, setIncludeCover] = useState(true);
+  const [previewSpreadIdx, setPreviewSpreadIdx] = useState(0);
 
   useEffect(() => {
     if (open) {
       setNumQuestions(config.numQuestions);
       setChoices(config.choices);
       setCopies(1);
+      setPreviewSpreadIdx(0);
     }
   }, [open, config.numQuestions, config.choices]);
 
@@ -122,24 +135,57 @@ export function OmrPrintModal({
     () => ({
       ...config,
       subjectName: customizable
-        ? `กระดาษคำตอบกลาง ${numQuestions} ข้อ`
-        : config.subjectName,
+        ? `กระดาษคำตอบ ${numQuestions} ข้อ`
+        : stripCentralLabel(config.subjectName, `กระดาษคำตอบ ${numQuestions} ข้อ`),
+      chapterName: stripCentralLabel(config.chapterName, 'แบบปรนัยมาตรฐาน'),
       numQuestions: Math.max(1, Math.min(100, Number(numQuestions) || 30)),
       choices,
     }),
     [config, customizable, numQuestions, choices]
   );
 
-  const dims = useMemo(() => getPageDimensionsMm(options), [options]);
-  const svgMarkup = useMemo(
-    () => renderOmrDocumentSvg(effectiveConfig, options),
-    [effectiveConfig, options]
+  // Adobe Saddle-Stitch Booklet mode activates whenever A4 Half-Fold 2-up + >1 physical sheet
+  const isSaddleBooklet = options.preset === 'a4_half_2up' && copies > 1;
+
+  const effectiveOptions: OmrPrintOptions = useMemo(
+    () =>
+      isSaddleBooklet
+        ? { ...options, orientation: 'landscape' }
+        : options,
+    [options, isSaddleBooklet]
   );
+
+  const dims = useMemo(() => getPageDimensionsMm(effectiveOptions), [effectiveOptions]);
+
+  const bookletSheets = useMemo(
+    () => (isSaddleBooklet ? computeSaddleStitchImposition(copies) : []),
+    [isSaddleBooklet, copies]
+  );
+  const totalBookletPages = copies * 4;
+  const allSpreads = useMemo(
+    () => bookletSheets.flatMap((s) => [s.front, s.back]),
+    [bookletSheets]
+  );
+
+  const safeSpreadIdx = Math.min(previewSpreadIdx, Math.max(0, allSpreads.length - 1));
+  const currentSpread = allSpreads[safeSpreadIdx];
+
+  const previewSvg = useMemo(() => {
+    if (isSaddleBooklet && currentSpread) {
+      return renderBookletSpreadSvg(
+        effectiveConfig,
+        effectiveOptions,
+        currentSpread,
+        totalBookletPages,
+        includeCover
+      );
+    }
+    return renderOmrDocumentSvg(effectiveConfig, effectiveOptions);
+  }, [isSaddleBooklet, currentSpread, effectiveConfig, effectiveOptions, totalBookletPages, includeCover]);
 
   if (!open) return null;
 
-  const isCanonicalScan = options.preset === 'a4_full' && options.orientation === 'portrait';
-  const totalSets = options.preset === 'a4_half_2up' ? copies * 2 : copies;
+  const isCanonicalScan = effectiveOptions.preset === 'a4_full' && effectiveOptions.orientation === 'portrait';
 
   const handleSelectPreset = (preset: OmrPaperPreset) => {
     const meta = PAPER_PRESETS.find((p) => p.id === preset);
@@ -148,22 +194,13 @@ export function OmrPrintModal({
       preset,
       orientation: meta?.defaultOrientation ?? prev.orientation,
     }));
+    setPreviewSpreadIdx(0);
   };
 
-  const handlePrint = () => {
+  const openPrintDocument = (titleSuffix: string, pagesHtml: string) => {
     const win = window.open('', '_blank', 'width=960,height=1100');
     if (!win) return;
-    const safeTitle = `กระดาษคำตอบ OMR — ${effectiveConfig.subjectName}`.replace(/[<>]/g, '');
-
-    const coverHtml =
-      copies > 1 && includeCover
-        ? renderBookletCoverHtml(effectiveConfig, dims, copies, options.preset === 'a4_half_2up')
-        : '';
-
-    const pagesHtml = Array.from({ length: copies }, (_, idx) => {
-      const isLast = idx === copies - 1;
-      return `<div class="page" style="${isLast ? '' : 'page-break-after:always;'}">${svgMarkup}</div>`;
-    }).join('\n');
+    const safeTitle = `${effectiveConfig.subjectName} — ${titleSuffix}`.replace(/[<>]/g, '');
 
     win.document.open();
     win.document.write(`<!DOCTYPE html>
@@ -196,7 +233,6 @@ export function OmrPrintModal({
   </style>
 </head>
 <body>
-  ${coverHtml}
   ${pagesHtml}
   <script>
     (function () {
@@ -204,7 +240,7 @@ export function OmrPrintModal({
       function trigger() {
         if (done) return;
         done = true;
-        setTimeout(function () { window.print(); }, 180);
+        setTimeout(function () { window.print(); }, 200);
       }
       if (document.fonts && document.fonts.ready) {
         document.fonts.ready.then(trigger);
@@ -219,12 +255,55 @@ export function OmrPrintModal({
     win.document.close();
   };
 
+  const handlePrintBookletSide = (mode: 'front' | 'back' | 'duplex') => {
+    const targetSpreads =
+      mode === 'front'
+        ? bookletSheets.map((s) => s.front)
+        : mode === 'back'
+          ? bookletSheets.map((s) => s.back)
+          : allSpreads;
+
+    const pagesHtml = targetSpreads
+      .map((sp, idx) => {
+        const svg = renderBookletSpreadSvg(
+          effectiveConfig,
+          effectiveOptions,
+          sp,
+          totalBookletPages,
+          includeCover
+        );
+        const isLast = idx === targetSpreads.length - 1;
+        return `<div class="page" style="${isLast ? '' : 'page-break-after:always;'}">${svg}</div>`;
+      })
+      .join('\n');
+
+    const suffix =
+      mode === 'front'
+        ? `ไฟล์ 1 ด้านหน้า (${copies} แผ่น)`
+        : mode === 'back'
+          ? `ไฟล์ 2 ด้านหลัง (${copies} แผ่น)`
+          : `เข้าเล่ม 2 หน้าอัตโนมัติ (${totalBookletPages} หน้า A5)`;
+    openPrintDocument(suffix, pagesHtml);
+  };
+
+  const handlePrintStandard = () => {
+    const coverHtml =
+      copies > 1 && includeCover
+        ? renderStandardFullCoverHtml(effectiveConfig, dims, copies)
+        : '';
+    const pagesHtml = Array.from({ length: copies }, (_, idx) => {
+      const isLast = idx === copies - 1;
+      return `<div class="page" style="${isLast ? '' : 'page-break-after:always;'}">${previewSvg}</div>`;
+    }).join('\n');
+    openPrintDocument(copies > 1 ? `เล่ม ${copies} แผ่น` : '1 แผ่น', coverHtml + pagesHtml);
+  };
+
   const handleDownloadSvg = () => {
-    const blob = new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' });
+    const blob = new Blob([previewSvg], { type: 'image/svg+xml;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `AnswerCheck-OMR-${options.preset}-${options.orientation}-${effectiveConfig.numQuestions}Q.svg`;
+    a.download = `AnswerCheck-OMR-${effectiveOptions.preset}-${effectiveOptions.orientation}-${effectiveConfig.numQuestions}Q.svg`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -236,16 +315,20 @@ export function OmrPrintModal({
       aria-label="ปริ้นกระดาษคำตอบ OMR"
       className="fixed inset-0 z-50 bg-black/55 flex items-end sm:items-center justify-center sm:p-4"
     >
-      <div className="bg-white dark:bg-[#161920] border-t sm:border border-[#E5E5E0] dark:border-[#262B36] rounded-t-2xl sm:rounded-2xl w-full max-w-4xl h-[92dvh] max-h-[calc(100dvh-env(safe-area-inset-top,0px)-1rem)] sm:h-[90dvh] flex flex-col overflow-hidden shadow-2xl">
+      <div className="bg-white dark:bg-[#161920] border-t sm:border border-[#E5E5E0] dark:border-[#262B36] rounded-t-2xl sm:rounded-2xl w-full max-w-4xl h-[94dvh] max-h-[calc(100dvh-env(safe-area-inset-top,0px)-0.75rem)] sm:h-[92dvh] flex flex-col overflow-hidden shadow-2xl">
         {/* Modal Header */}
-        <div className="px-4 sm:px-5 py-3.5 border-b border-[#E5E5E0] dark:border-[#262B36] flex items-center justify-between gap-3 shrink-0">
+        <div className="px-4 sm:px-5 py-3 border-b border-[#E5E5E0] dark:border-[#262B36] flex items-center justify-between gap-3 shrink-0">
           <div className="min-w-0">
             <h2 className="text-base font-bold truncate">
-              {customizable ? 'ตั้งค่าและดาวน์โหลดกระดาษคำตอบส่วนกลาง' : 'ปริ้นกระดาษคำตอบ OMR'}
+              {customizable ? 'ตั้งค่าและดาวน์โหลดกระดาษคำตอบ PDF' : 'ปริ้นกระดาษคำตอบ OMR'}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 truncate tabular-nums">
               {effectiveConfig.subjectName} • {effectiveConfig.numQuestions} ข้อ • {dims.label}
-              {copies > 1 ? ` • รวมเป็นเล่ม ${totalSets} ชุด` : ''}
+              {isSaddleBooklet
+                ? ` • เข้าเล่ม A5 ทั้งหมด ${totalBookletPages} หน้า (${copies} แผ่น A4)`
+                : copies > 1
+                  ? ` • รวม ${copies} แผ่น`
+                  : ''}
             </p>
           </div>
           <button
@@ -259,10 +342,9 @@ export function OmrPrintModal({
         </div>
 
         {/* Studio Controls */}
-        <div className="px-4 sm:px-5 py-3 border-b border-[#E5E5E0] dark:border-[#262B36] bg-[#F8F8F7] dark:bg-[#0F1115] space-y-2.5 shrink-0 max-h-[38dvh] overflow-y-auto">
-          {/* Custom Question Count & Choice Format (when opened from Universal Customizer) */}
+        <div className="px-4 sm:px-5 py-3 border-b border-[#E5E5E0] dark:border-[#262B36] bg-[#F8F8F7] dark:bg-[#0F1115] space-y-2.5 shrink-0 max-h-[40dvh] overflow-y-auto">
           {customizable && (
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-black/[0.06] dark:border-white/[0.07]">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-black/[0.06] dark:border-white/[0.07]">
               <div className="flex items-center gap-1.5 flex-wrap">
                 <span className="text-xs font-bold text-slate-600 dark:text-slate-300">จำนวนข้อ:</span>
                 {[20, 30, 50, 100].map((n) => (
@@ -270,7 +352,7 @@ export function OmrPrintModal({
                     key={n}
                     type="button"
                     onClick={() => setNumQuestions(n)}
-                    className={`min-h-[32px] px-2.5 rounded-lg text-xs font-bold font-mono tabular-nums border ${
+                    className={`min-h-[30px] px-2.5 rounded-lg text-xs font-bold font-mono tabular-nums border ${
                       numQuestions === n
                         ? 'bg-[#2563EB] text-white border-[#2563EB]'
                         : 'bg-white dark:bg-[#161920] border-[#E5E5E0] dark:border-[#262B36]'
@@ -286,7 +368,7 @@ export function OmrPrintModal({
                   aria-label="กำหนดจำนวนข้อเอง"
                   value={numQuestions}
                   onChange={(e) => setNumQuestions(Math.max(1, Math.min(100, Number(e.target.value) || 1)))}
-                  className="w-16 min-h-[32px] px-2 rounded-lg bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] text-xs font-mono font-bold text-center tabular-nums"
+                  className="w-16 min-h-[30px] px-2 rounded-lg bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] text-xs font-mono font-bold text-center tabular-nums"
                 />
               </div>
 
@@ -299,7 +381,7 @@ export function OmrPrintModal({
                       key={p.label}
                       type="button"
                       onClick={() => setChoices(p.choices)}
-                      className={`min-h-[32px] px-2.5 rounded-lg text-xs font-semibold border ${
+                      className={`min-h-[30px] px-2 rounded-lg text-xs font-semibold border ${
                         active
                           ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 border-transparent'
                           : 'bg-white dark:bg-[#161920] border-[#E5E5E0] dark:border-[#262B36]'
@@ -348,39 +430,43 @@ export function OmrPrintModal({
             })}
           </div>
 
-          {/* Orientation + Single Sheet vs Booklet Mode */}
+          {/* Orientation + Single Sheet vs Saddle-Stitch Booklet */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex items-center gap-1 p-0.5 rounded-xl bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36]">
-                {(
-                  [
-                    ['portrait', 'แนวตั้ง'],
-                    ['landscape', 'แนวนอน'],
-                  ] as const
-                ).map(([orient, label]) => (
-                  <button
-                    key={orient}
-                    type="button"
-                    onClick={() => setOptions((prev) => ({ ...prev, orientation: orient }))}
-                    className={`min-h-[30px] px-2.5 rounded-lg text-xs font-semibold transition-colors ${
-                      options.orientation === orient
-                        ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
-                        : 'text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
+              {!isSaddleBooklet && (
+                <div className="inline-flex items-center gap-1 p-0.5 rounded-xl bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36]">
+                  {(
+                    [
+                      ['portrait', 'แนวตั้ง'],
+                      ['landscape', 'แนวนอน'],
+                    ] as const
+                  ).map(([orient, label]) => (
+                    <button
+                      key={orient}
+                      type="button"
+                      onClick={() => setOptions((prev) => ({ ...prev, orientation: orient }))}
+                      className={`min-h-[30px] px-2.5 rounded-lg text-xs font-semibold transition-colors ${
+                        options.orientation === orient
+                          ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                          : 'text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
 
-              {/* Single Sheet vs Booklet Copies Selector */}
               <div className="inline-flex items-center gap-1 p-0.5 rounded-xl bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36]">
                 <BookOpen className="w-3.5 h-3.5 text-slate-400 ml-1.5 shrink-0" />
                 {BOOKLET_COPIES.map((b) => (
                   <button
                     key={b.count}
                     type="button"
-                    onClick={() => setCopies(b.count)}
+                    onClick={() => {
+                      setCopies(b.count);
+                      setPreviewSpreadIdx(0);
+                    }}
                     className={`min-h-[30px] px-2 rounded-lg text-[11px] font-semibold transition-colors ${
                       copies === b.count
                         ? 'bg-emerald-600 text-white'
@@ -402,7 +488,7 @@ export function OmrPrintModal({
                     onChange={(e) => setIncludeCover(e.target.checked)}
                     className="w-4 h-4 rounded accent-emerald-600"
                   />
-                  <span>มีหน้าปกเล่ม</span>
+                  <span>ปกหน้า–หลัง A5</span>
                 </label>
               )}
               <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer select-none">
@@ -418,47 +504,115 @@ export function OmrPrintModal({
               </label>
             </div>
           </div>
+
+          {/* Saddle-Stitch Booklet Imposition Guide & Spread Stepper */}
+          {isSaddleBooklet && currentSpread && (
+            <div className="rounded-xl bg-emerald-50/80 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="text-emerald-900 dark:text-emerald-200 leading-snug">
+                <strong>เรียงหน้าเข้าเล่มมุงหลังคาอัตโนมัติ:</strong>{' '}
+                ปริ้น <strong>ไฟล์ 1 ด้านหน้า</strong> ก่อน → กลับปึกกระดาษตามขอบสั้นใส่ถาด → ปริ้น{' '}
+                <strong>ไฟล์ 2 ด้านหลัง</strong> แล้วพับครึ่งตามเส้นประ เลขหน้าจะเรียง 1–{totalBookletPages} พอดี
+              </div>
+              <div className="inline-flex items-center gap-1 bg-white dark:bg-[#13161D] border border-emerald-200 dark:border-emerald-500/30 rounded-lg p-0.5 shrink-0">
+                <button
+                  type="button"
+                  disabled={safeSpreadIdx <= 0}
+                  onClick={() => setPreviewSpreadIdx((i) => Math.max(0, i - 1))}
+                  aria-label="แผ่นก่อนหน้า"
+                  className="w-7 h-7 rounded flex items-center justify-center disabled:opacity-35 hover:bg-slate-100 dark:hover:bg-[#1D212B]"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <span className="px-2 text-[11px] font-bold font-mono tabular-nums">
+                  {currentSpread.label}
+                </span>
+                <button
+                  type="button"
+                  disabled={safeSpreadIdx >= allSpreads.length - 1}
+                  onClick={() => setPreviewSpreadIdx((i) => Math.min(allSpreads.length - 1, i + 1))}
+                  aria-label="แผ่นถัดไป"
+                  className="w-7 h-7 rounded flex items-center justify-center disabled:opacity-35 hover:bg-slate-100 dark:hover:bg-[#1D212B]"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Live Physical-Aspect Paper Preview */}
-        <div className="flex-1 min-h-0 overflow-auto overscroll-contain bg-[#EAEAE6] dark:bg-[#0B0D11] p-4 sm:p-6 flex items-start justify-center">
+        <div className="flex-1 min-h-0 overflow-auto overscroll-contain bg-[#EAEAE6] dark:bg-[#0B0D11] p-4 sm:p-5 flex items-start justify-center">
           <div
             className="bg-white border border-black/10 rounded shadow-lg w-full [&>svg]:w-full [&>svg]:h-full"
             style={{
-              maxWidth: options.orientation === 'landscape' ? '740px' : '520px',
+              maxWidth: effectiveOptions.orientation === 'landscape' ? '760px' : '520px',
               aspectRatio: `${dims.w} / ${dims.h}`,
             }}
-            dangerouslySetInnerHTML={{ __html: svgMarkup }}
+            dangerouslySetInnerHTML={{ __html: previewSvg }}
           />
         </div>
 
-        {/* Footer Actions */}
-        <div className="px-4 sm:px-5 py-3.5 border-t border-[#E5E5E0] dark:border-[#262B36] flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-safe shrink-0">
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            {copies > 1
-              ? `โหมดรวมเล่ม PDF ${totalSets} ชุด${includeCover ? ' พร้อมหน้าปก' : ''} • เลือกบันทึกเป็น PDF ในหน้าต่างปริ้น`
-              : isCanonicalScan
-                ? 'โหมด A4 แนวตั้ง รองรับกล้องสแกนอัตโนมัติ • ตั้งค่า Scale 100%'
-                : 'โหมดประหยัดกระดาษและพับครึ่ง • สั่งปริ้นหรือบันทึกเป็น PDF ได้ทันที'}
-          </p>
-          <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={handleDownloadSvg}
-              className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3.5 rounded-xl border border-[#E5E5E0] dark:border-[#262B36] text-xs sm:text-sm font-semibold hover:bg-slate-100 dark:hover:bg-[#1D212B]"
-            >
-              <Download className="w-4 h-4" />
-              <span>โหลด SVG</span>
-            </button>
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold"
-            >
-              <Printer className="w-4 h-4" />
-              <span>{copies > 1 ? `ดาวน์โหลดเล่ม PDF (${copies} แผ่น)` : 'สั่งปริ้น / บันทึก PDF'}</span>
-            </button>
-          </div>
+        {/* Footer Actions: 2-File Front/Back Split for Booklet OR Standard Single Print */}
+        <div className="px-4 sm:px-5 py-3 border-t border-[#E5E5E0] dark:border-[#262B36] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-safe shrink-0">
+          {isSaddleBooklet ? (
+            <>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                เลือกแบ่ง 2 ไฟล์สำหรับเครื่องปริ้นทั่วไป หรือรวม 2 หน้าอัตโนมัติสำหรับเครื่อง Duplex
+              </p>
+              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handlePrintBookletSide('front')}
+                  className="min-h-[42px] px-3.5 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>1. ปริ้นด้านหน้า</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handlePrintBookletSide('back')}
+                  className="min-h-[42px] px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>2. ปริ้นด้านหลัง</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handlePrintBookletSide('duplex')}
+                  className="min-h-[42px] px-3 rounded-xl border border-[#E5E5E0] dark:border-[#262B36] hover:bg-slate-100 dark:hover:bg-[#1D212B] text-xs font-semibold inline-flex items-center gap-1.5"
+                >
+                  <BookOpen className="w-3.5 h-3.5" />
+                  <span>รวม 2 หน้าอัตโนมัติ</span>
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {isCanonicalScan
+                  ? 'โหมด A4 แนวตั้ง รองรับกล้องสแกนอัตโนมัติ • ตั้งค่า Scale 100%'
+                  : 'ตั้งค่า Scale 100% และปิด Margin ตอนสั่งปริ้นหรือบันทึก PDF'}
+              </p>
+              <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleDownloadSvg}
+                  className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3.5 rounded-xl border border-[#E5E5E0] dark:border-[#262B36] text-xs sm:text-sm font-semibold hover:bg-slate-100 dark:hover:bg-[#1D212B]"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>โหลด SVG</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handlePrintStandard}
+                  className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold"
+                >
+                  <Printer className="w-4 h-4" />
+                  <span>{copies > 1 ? `สั่งปริ้นเล่ม PDF (${copies} แผ่น)` : 'สั่งปริ้น / บันทึก PDF'}</span>
+                </button>
+              </div>
+            </>
+          )}
         </div>
       </div>
     </div>
