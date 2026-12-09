@@ -1,21 +1,14 @@
 'use client';
 
-import { useId } from 'react';
-
 interface BrandLogoProps {
   size?: number;
   className?: string;
 }
 
 /**
- * AnswerCheck Signature Emblem — Sculpted Geometric Apex Tiger 'A' Monogram
+ * Official AnswerCheck Logo — Speech-Bubble Open Book with Amber Bookmark & Emerald Checkmark
  */
 export function BrandLogo({ size = 36, className = '' }: BrandLogoProps) {
-  const uid = useId().replace(/:/g, '');
-  const bgId = `ac-bg-${uid}`;
-  const furId = `ac-fur-${uid}`;
-  const lightId = `ac-fl-${uid}`;
-
   return (
     <svg
       width={size}
@@ -26,76 +19,73 @@ export function BrandLogo({ size = 36, className = '' }: BrandLogoProps) {
       aria-hidden="true"
       className={`shrink-0 ${className}`}
     >
-      <defs>
-        <linearGradient id={bgId} x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#0F172A" />
-          <stop offset="55%" stopColor="#1E1B4B" />
-          <stop offset="100%" stopColor="#312E81" />
-        </linearGradient>
-        <linearGradient id={furId} x1="12" y1="10" x2="52" y2="54" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FBBF24" />
-          <stop offset="50%" stopColor="#F97316" />
-          <stop offset="100%" stopColor="#C2410C" />
-        </linearGradient>
-        <linearGradient id={lightId} x1="32" y1="12" x2="32" y2="52" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FEF3C7" />
-          <stop offset="100%" stopColor="#F59E0B" />
-        </linearGradient>
-      </defs>
-
-      <rect x="2" y="2" width="60" height="60" rx="16" fill={`url(#${bgId})`} />
+      <rect x="2" y="2" width="60" height="60" rx="16" fill="#FFFFFF" />
       <rect
         x="2.75"
         y="2.75"
         width="58.5"
         height="58.5"
         rx="15.25"
-        stroke="#F59E0B"
-        strokeOpacity="0.35"
+        stroke="#E2E8F0"
         strokeWidth="1.5"
       />
 
-      {/* Tiger Ears */}
-      <polygon points="14,13 24,18 15,27" fill={`url(#${furId})`} />
-      <polygon points="50,13 40,18 49,27" fill={`url(#${furId})`} />
-      <polygon points="16,16.5 21.5,19.2 16.8,23.8" fill="#1E1B4B" />
-      <polygon points="48,16.5 42.5,19.2 47.2,23.8" fill="#1E1B4B" />
-
-      {/* Geometric Tiger Head & Cheek Facets */}
-      <polygon points="32,12 46,19 53,33 46,45 32,54 18,45 11,33 18,19" fill={`url(#${furId})`} />
-      <polygon points="11,33 18,45 24,42 17,33" fill="#FFF7ED" fillOpacity="0.9" />
-      <polygon points="53,33 46,45 40,42 47,33" fill="#FFF7ED" fillOpacity="0.9" />
-      <polygon points="24,42 32,38 40,42 32,53" fill="#FFFFFF" />
-
-      {/* Razor-Sharp Tiger Stripes */}
-      <polygon points="25,15 29.5,21 26.5,22 22.5,16.5" fill="#0F172A" />
-      <polygon points="39,15 34.5,21 37.5,22 41.5,16.5" fill="#0F172A" />
-      <polygon points="12.5,28 21,30.5 19.5,33 11.5,31" fill="#0F172A" />
-      <polygon points="51.5,28 43,30.5 44.5,33 52.5,31" fill="#0F172A" />
-      <polygon points="14.5,36 22,37 21,39.5 15.5,39" fill="#0F172A" />
-      <polygon points="49.5,36 42,37 43,39.5 48.5,39" fill="#0F172A" />
-
-      {/* Architectural 'A' Monogram Forged into the Tiger's Brow & Bridge */}
+      {/* Royal Blue Speech-Bubble Ring */}
       <path
-        d="M32 15L20 46H25.2L27.9 38.5H36.1L38.8 46H44L32 15ZM29.4 34L32 26.2L34.6 34H29.4Z"
-        fill="#0F172A"
-        fillOpacity="0.88"
-      />
-      <path
-        d="M32 17.4L21.5 45H24.6L27.4 37.4H36.6L39.4 45H42.5L32 17.4ZM29.1 34.4L32 25.8L34.9 34.4H29.1Z"
-        fill={`url(#${lightId})`}
+        d="M46.5 16.5C42.6 12.6 37.3 10.4 31.5 10.4C19.6 10.4 10.2 19.6 10.2 31C10.2 36.8 12.7 42.1 16.8 45.8L14.5 53.2L22.8 49.8C25.5 50.9 28.4 51.5 31.5 51.5C43.4 51.5 52.8 42.3 52.8 31C52.8 28.4 52.3 25.9 51.4 23.6"
+        stroke="#2563EB"
+        strokeWidth="3.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
       />
 
-      {/* Piercing Predator Eyes */}
-      <polygon points="20.5,27.5 27.5,30.2 23.2,31.8" fill="#FEF08A" />
-      <polygon points="43.5,27.5 36.5,30.2 40.8,31.8" fill="#FEF08A" />
-
-      {/* Geometric Tiger Nose & Muzzle */}
-      <polygon points="29,39.2 35,39.2 32,43.2" fill="#0F172A" />
+      {/* Amber-Gold Left Page Edge & Bookmark Ribbon */}
       <path
-        d="M32 43.2V46.5M28.5 47.8L32 46.2L35.5 47.8"
-        stroke="#0F172A"
-        strokeWidth="1.6"
+        d="M18.8 21.5V38.5C22.4 38.5 26.2 39.2 29.2 40.8"
+        stroke="#F59E0B"
+        strokeWidth="3.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path d="M22 38.8V45.5L24.5 43.7L27 45.5V39.3" fill="#F59E0B" />
+
+      {/* Open Book Outer Cover */}
+      <path
+        d="M17.2 23.2V40.6C17.2 41.3 17.8 41.8 18.5 41.8H28.8C29.8 42.6 30.8 43 32 43C33.2 43 34.2 42.6 35.2 41.8H45.5C46.2 41.8 46.8 41.3 46.8 40.6V23.2"
+        stroke="#2563EB"
+        strokeWidth="2.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+
+      {/* Left & Right Book Pages */}
+      <path
+        d="M32 41.5V23.6C29.3 21.4 25.2 20.5 20.6 20.8V37.6C25.2 37.3 29.3 38.5 32 41.5Z"
+        fill="#FFFFFF"
+        stroke="#2563EB"
+        strokeWidth="2.4"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M32 41.5V23.6C34.7 21.4 38.8 20.5 43.4 20.8V37.6C38.8 37.3 34.7 38.5 32 41.5Z"
+        fill="#FFFFFF"
+        stroke="#2563EB"
+        strokeWidth="2.4"
+        strokeLinejoin="round"
+      />
+
+      {/* Emerald Green Checkmark Breaking Out Top-Right */}
+      <path
+        d="M35.5 28.8L40.6 34.2L54.2 16.2"
+        stroke="#FFFFFF"
+        strokeWidth="6.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M35.5 28.8L40.6 34.2L54.2 16.2"
+        stroke="#10B981"
+        strokeWidth="4.2"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
