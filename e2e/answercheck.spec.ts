@@ -176,6 +176,8 @@ test.describe('AnswerCheck Full-Stack E2E & Multi-Viewport Responsive Gate', () 
       const miniDash = page.getByRole('region', { name: 'แดชบอร์ดสรุปผลคะแนน' });
       await expect(miniDash).toBeVisible();
       await expect(miniDash.getByText('ได้ 1 จาก 25 ข้อ')).toBeVisible();
+      await expect(miniDash.getByText('4%', { exact: true })).toBeVisible();
+      await expect(miniDash.getByText('ทำแล้ว 2/25 • แม่นยำ 50%')).toBeVisible();
       await assertLayoutAndHealth(page, consoleErrors, 'WorkspaceTab2MiniDashboard');
 
       // Verify Q1 official answer key is permanently disabled & has Report button

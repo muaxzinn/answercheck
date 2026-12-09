@@ -966,13 +966,13 @@ export function WorkspaceView({
               onGoToMistakeRepair={() => setWsTab('history')}
             />
             <div className="bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] rounded-2xl p-4 space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                <div className="grid grid-cols-2 sm:flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                   {flags.answer_key_auto_grade && (
                     <button
                       type="button"
                       onClick={() => setGradeSubMode('key')}
-                      className={`min-h-[40px] px-3 rounded-xl text-xs font-semibold border ${
+                      className={`min-h-[40px] px-3 rounded-xl text-xs font-semibold border whitespace-nowrap shrink-0 ${
                         gradeSubMode === 'key'
                           ? theme.badge
                           : 'border-black/[0.08] dark:border-white/[0.1]'
@@ -984,7 +984,7 @@ export function WorkspaceView({
                   <button
                     type="button"
                     onClick={() => setGradeSubMode('manual')}
-                    className={`min-h-[40px] px-3 rounded-xl text-xs font-semibold border ${
+                    className={`min-h-[40px] px-3 rounded-xl text-xs font-semibold border whitespace-nowrap shrink-0 ${
                       gradeSubMode === 'manual'
                         ? theme.badge
                         : 'border-black/[0.08] dark:border-white/[0.1]'
