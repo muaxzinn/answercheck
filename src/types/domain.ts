@@ -84,11 +84,14 @@ export interface Subject {
   sourceLabel?: string;
 }
 
+export type ColumnFlowMode = 'col_ltr' | 'col_rtl' | 'row';
+
 export interface StudentAppearanceSettings {
   darkMode: boolean;
   accent: AccentThemeKey;
   bubbleSize: 'md' | 'lg';
   twoColumns: boolean;
+  columnFlow?: ColumnFlowMode;
 }
 
 export interface StudentAutomationSettings {

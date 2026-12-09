@@ -281,7 +281,7 @@ export function StudyHelpersDrawer({
         </div>
 
         {/* 8-Subject Tab Strip */}
-        <div className="px-3 py-2 flex gap-1 overflow-x-auto border-b border-[#E5E5E0] dark:border-[#262B36] bg-[#F8F8F7]/60 dark:bg-[#0F1115]/60">
+        <div className="px-3 py-2 flex gap-1 overflow-x-auto no-scrollbar border-b border-[#E5E5E0] dark:border-[#262B36] bg-[#F8F8F7]/60 dark:bg-[#0F1115]/60">
           {tabs
             .filter((t) => t.enabled)
             .map((t) => {

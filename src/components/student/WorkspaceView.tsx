@@ -31,6 +31,7 @@ import { ReportKeyModal } from './ReportKeyModal';
 import { StudySourcePane } from './StudySourcePane';
 import { openPrintableScoreReport } from '@/lib/omr/report';
 import { findMissingKeyNumbers, parseBulkAnswerKey } from '@/lib/storage/catalog-sync';
+import { arrangeTwoColumnQuestions } from '@/lib/storage/layout-order';
 import {
   applyAnswerKeyGrading,
   getChapterStats,
@@ -39,6 +40,7 @@ import {
 } from '@/lib/storage/db';
 import type {
   Chapter,
+  ColumnFlowMode,
   FeatureFlags,
   GradeMark,
   StudentAutomationSettings,
@@ -101,6 +103,11 @@ export function WorkspaceView({
   const [scanNeedsKeyBanner, setScanNeedsKeyBanner] = useState(false);
   const [focusedQuestion, setFocusedQuestion] = useState<number>(1);
   const [splitOpen, setSplitOpen] = useState<boolean>(Boolean(chapter.attachment));
+  const [splitMobileTall, setSplitMobileTall] = useState<boolean>(false);
+  const [showLockedCorrect, setShowLockedCorrect] = useState<boolean>(false);
+  const [localColumnFlow, setLocalColumnFlow] = useState<ColumnFlowMode>(
+    settings.columnFlow || 'col_ltr'
+  );
   const [reportTarget, setReportTarget] = useState<{ qNum: number | null; currentAnswer: string } | null>(null);
 
   const officialKeySet = useMemo(() => {
@@ -127,6 +134,11 @@ export function WorkspaceView({
   const officialLabel = chapter.sourceLabel || subject.sourceLabel || '';
   const officialMeta = officialUrl ? getOfficialSourceMeta(officialType) : null;
 
+  useEffect(() => {
+    if (settings.columnFlow) setLocalColumnFlow(settings.columnFlow);
+  }, [settings.columnFlow]);
+
+  const effectiveTwoCols = settings.twoColumns && !splitOpen;
   const stats = useMemo(() => getChapterStats(chapter), [chapter]);
   const missingKeyNums = useMemo(
     () => findMissingKeyNumbers(chapter.answerKey || {}, chapter.questions.length),
@@ -135,7 +147,7 @@ export function WorkspaceView({
 
   const visibleQuestions = useMemo(() => {
     return chapter.questions.filter((q) => {
-      if (retakeOnlyWrong && q.grade === 'correct') return false;
+      if (retakeOnlyWrong && !showLockedCorrect && q.grade === 'correct') return false;
       if (wsTab === 'answer') {
         if (answerFilter === 'unanswered') return !q.answer;
         if (answerFilter === 'flagged') return q.flagged;
@@ -145,7 +157,7 @@ export function WorkspaceView({
       }
       return true;
     });
-  }, [chapter.questions, retakeOnlyWrong, wsTab, answerFilter, gradeFilter]);
+  }, [chapter.questions, retakeOnlyWrong, showLockedCorrect, wsTab, answerFilter, gradeFilter]);
 
   const scrollToQuestion = useCallback((num: number, closeMap = true) => {
     if (closeMap) setJumpMapOpen(false);
@@ -175,6 +187,11 @@ export function WorkspaceView({
 
   const handleToggleAnswer = useCallback(
     (qNum: number, choice: string | null) => {
+      const targetQ = chapter.questions.find((q) => q.num === qNum);
+      if (retakeOnlyWrong && targetQ?.grade === 'correct') {
+        showToast('ข้อนี้ตอบถูกแล้ว ถูกล็อกไว้ในโหมดซ่อมข้อผิด');
+        return;
+      }
       if (automations.autoStartTimer && !timerRunning && choice !== null) {
         onEnsureTimerStarted();
       }
@@ -241,6 +258,11 @@ export function WorkspaceView({
   // Rapid double-tap / double-click on any bubble -> Toggle Choice Elimination (ตัดช้อยส์)
   const handleBubbleClick = useCallback(
     (qNum: number, choice: string) => {
+      const targetQ = chapter.questions.find((q) => q.num === qNum);
+      if (retakeOnlyWrong && targetQ?.grade === 'correct') {
+        showToast('ข้อนี้ตอบถูกแล้ว ถูกล็อกไว้ในโหมดซ่อมข้อผิด');
+        return;
+      }
       const now = Date.now();
       const prevTap = lastChoiceTapRef.current;
 
@@ -295,7 +317,7 @@ export function WorkspaceView({
       };
       handleToggleAnswer(qNum, choice);
     },
-    [chapter.questions, eliminateMode, flags.answer_key_auto_grade, handleToggleAnswer, onUpdateChapter]
+    [chapter.questions, eliminateMode, flags.answer_key_auto_grade, handleToggleAnswer, onUpdateChapter, retakeOnlyWrong, showToast]
   );
 
   // Keyboard Fast-Entry Automation (1-5, A-E, F, ArrowUp/Down, Backspace)
@@ -458,7 +480,13 @@ export function WorkspaceView({
   const pct = stats.total > 0 ? Math.round((stats.answered / stats.total) * 100) : 0;
 
   return (
-    <div className="min-h-dvh pb-24 md:pb-12">
+    <div
+      className={
+        splitOpen
+          ? 'h-dvh overflow-hidden flex flex-col lg:h-auto lg:min-h-dvh lg:overflow-visible lg:block lg:pb-12'
+          : 'min-h-dvh pb-24 md:pb-12'
+      }
+    >
       {/* Distraction-Free Focus Header */}
       <header className="no-print sticky top-0 z-30 pt-safe bg-white/95 dark:bg-[#13161D]/95 backdrop-blur-md border-b border-black/[0.06] dark:border-white/[0.07]">
         <div className="max-w-5xl mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
@@ -564,19 +592,33 @@ export function WorkspaceView({
       </header>
 
       <main
-        className={`mx-auto px-3 sm:px-5 pt-4 transition-[padding] duration-150 ${
-          splitOpen ? 'max-w-[1440px]' : 'max-w-5xl'
+        className={`mx-auto transition-[padding] duration-150 ${
+          splitOpen
+            ? 'w-full max-w-[1440px] flex-1 min-h-0 flex flex-col lg:block lg:px-5 lg:pt-4'
+            : 'max-w-5xl px-3 sm:px-5 pt-4'
         } ${helpersOpen ? 'lg:pr-[456px]' : ''}`}
       >
-        <div className={splitOpen ? 'grid grid-cols-1 lg:grid-cols-12 gap-4 items-start' : ''}>
+        <div
+          className={
+            splitOpen
+              ? 'flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-12 lg:gap-4 lg:items-start'
+              : ''
+          }
+        >
           {splitOpen && (
-            <div className="no-print lg:col-span-6">
+            <div
+              className={`no-print shrink-0 lg:col-span-6 lg:h-auto ${
+                splitMobileTall ? 'h-[58%]' : 'h-[42%]'
+              }`}
+            >
               <StudySourcePane
                 attachment={chapter.attachment}
                 officialUrl={officialUrl}
                 officialType={officialType}
                 officialLabel={officialLabel}
                 theme={theme}
+                mobileTall={splitMobileTall}
+                onToggleMobileTall={() => setSplitMobileTall((v) => !v)}
                 onChangeAttachment={(next) =>
                   onUpdateChapter((ch) => ({
                     ...ch,
@@ -590,7 +632,13 @@ export function WorkspaceView({
             </div>
           )}
 
-          <div className={splitOpen ? 'lg:col-span-6 space-y-4' : 'space-y-4'}>
+          <div
+            className={
+              splitOpen
+                ? 'flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 pt-3 pb-24 lg:p-0 lg:overflow-visible lg:col-span-6 space-y-4'
+                : 'space-y-4'
+            }
+          >
             {/* Official Source Strip (shown when Split pane is closed) */}
             {!splitOpen && officialUrl && officialMeta && (
               <div className="no-print bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -696,11 +744,23 @@ export function WorkspaceView({
         )}
 
         {retakeOnlyWrong && (
-          <div className="flex items-center justify-between gap-2 px-4 py-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-amber-900 dark:text-amber-200 text-xs font-semibold">
-            <span>โหมดซ่อมข้อผิด — ระบบใช้เฉลยเดิมตรวจอัตโนมัติ</span>
-            <button type="button" onClick={onClearRetakeFilter} className="underline shrink-0">
-              แสดงทุกข้อ
-            </button>
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-amber-900 dark:text-amber-200 text-xs font-semibold">
+            <span className="inline-flex items-center gap-1.5">
+              <Lock className="w-3.5 h-3.5 shrink-0" />
+              <span>โหมดซ่อมข้อผิด — ล็อกข้อที่ตอบถูกแล้ว ({stats.correct} ข้อ) ไม่ให้แก้ไข</span>
+            </span>
+            <div className="flex items-center gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowLockedCorrect((v) => !v)}
+                className="underline"
+              >
+                {showLockedCorrect ? 'ซ่อนข้อที่ถูก' : 'ดูข้อที่ถูก (ล็อก)'}
+              </button>
+              <button type="button" onClick={onClearRetakeFilter} className="underline">
+                ออกจากโหมดซ่อม
+              </button>
+            </div>
           </div>
         )}
 
@@ -731,7 +791,31 @@ export function WorkspaceView({
                 ))}
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                {effectiveTwoCols && (
+                  <div className="hidden md:inline-flex items-center p-0.5 rounded-lg bg-[#F5F5F3] dark:bg-[#0B0D11] border border-black/[0.06] dark:border-white/[0.08] text-[11px] font-semibold">
+                    {(
+                      [
+                        ['col_ltr', 'ซ้าย 1→N'],
+                        ['col_rtl', 'ขวา 1→N'],
+                        ['row', 'แนวนอน'],
+                      ] as const
+                    ).map(([mode, label]) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => setLocalColumnFlow(mode)}
+                        className={`px-2 py-1 rounded-md transition-colors ${
+                          localColumnFlow === mode
+                            ? 'bg-white dark:bg-[#1C202B] shadow-sm text-slate-900 dark:text-white'
+                            : 'text-slate-500'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <span className="hidden sm:inline text-[11px] text-slate-500">
                   แตะ 2 ครั้งเร็ว ๆ บนตัวเลือก = ตัดช้อยส์
                 </span>
@@ -750,50 +834,59 @@ export function WorkspaceView({
               </div>
             </div>
 
-            <div
-              className={`grid gap-2.5 ${
-                settings.twoColumns ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'
-              }`}
-            >
-              {visibleQuestions.map((q) => {
+            {(() => {
+              const renderQuestionCard = (q: (typeof visibleQuestions)[number]) => {
                 const isFocused = focusedQuestion === q.num;
+                const isLockedCorrect = retakeOnlyWrong && q.grade === 'correct';
                 return (
                   <div
                     key={q.num}
                     id={`q-row-${q.num}`}
                     onClick={() => setFocusedQuestion(q.num)}
                     className={`flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl border transition-colors ${
-                      q.answer
-                        ? theme.cardActive
-                        : isFocused
-                          ? 'bg-white dark:bg-[#161B26] border-indigo-400/70'
-                          : 'bg-white dark:bg-[#13161D] border-black/[0.06] dark:border-white/[0.07]'
+                      isLockedCorrect
+                        ? 'bg-emerald-50/70 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30 opacity-85'
+                        : q.answer
+                          ? theme.cardActive
+                          : isFocused
+                            ? 'bg-white dark:bg-[#161B26] border-indigo-400/70'
+                            : 'bg-white dark:bg-[#13161D] border-black/[0.06] dark:border-white/[0.07]'
                     }`}
                   >
                     <div className="flex items-center gap-1.5 shrink-0">
                       <span className="w-8 text-sm font-bold font-mono tabular-nums text-slate-600 dark:text-slate-300">
                         {q.num}.
                       </span>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onUpdateChapter((ch) => ({
-                            ...ch,
-                            questions: ch.questions.map((item) =>
-                              item.num === q.num ? { ...item, flagged: !item.flagged } : item
-                            ),
-                          }));
-                        }}
-                        aria-label={`ปักธงข้อ ${q.num}`}
-                        className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors ${
-                          q.flagged
-                            ? 'text-amber-600 bg-amber-50 dark:bg-amber-500/15'
-                            : 'text-slate-400 hover:text-amber-500'
-                        }`}
-                      >
-                        <Flag className="w-4 h-4" />
-                      </button>
+                      {isLockedCorrect ? (
+                        <span
+                          title="ข้อนี้ตอบถูกแล้ว ล็อกไว้ในโหมดซ่อม"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold"
+                        >
+                          <Lock className="w-3 h-3" />
+                          <span>ถูกแล้ว</span>
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onUpdateChapter((ch) => ({
+                              ...ch,
+                              questions: ch.questions.map((item) =>
+                                item.num === q.num ? { ...item, flagged: !item.flagged } : item
+                              ),
+                            }));
+                          }}
+                          aria-label={`ปักธงข้อ ${q.num}`}
+                          className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors ${
+                            q.flagged
+                              ? 'text-amber-600 bg-amber-50 dark:bg-amber-500/15'
+                              : 'text-slate-400 hover:text-amber-500'
+                          }`}
+                        >
+                          <Flag className="w-4 h-4" />
+                        </button>
+                      )}
                     </div>
 
                     <div className="flex items-center gap-1.5 sm:gap-2.5 flex-wrap justify-end">
@@ -804,6 +897,7 @@ export function WorkspaceView({
                           <button
                             key={c}
                             type="button"
+                            disabled={isLockedCorrect}
                             onClick={(e) => {
                               e.stopPropagation();
                               handleBubbleClick(q.num, c);
@@ -811,11 +905,13 @@ export function WorkspaceView({
                             aria-pressed={active}
                             className={`w-11 h-11 sm:w-12 sm:h-12 rounded-full text-sm sm:text-base font-bold border transition-colors ${
                               active
-                                ? theme.bubbleActive
+                                ? isLockedCorrect
+                                  ? 'bg-emerald-600 text-white border-emerald-600 cursor-not-allowed'
+                                  : theme.bubbleActive
                                 : elim
                                   ? 'bg-[#F5F5F3] dark:bg-[#0B0D11] text-slate-400 line-through opacity-45 border-black/[0.06] dark:border-white/[0.06]'
                                   : 'bg-white dark:bg-[#1C202B] border-black/[0.12] dark:border-white/[0.12] hover:border-indigo-500'
-                            }`}
+                            } ${isLockedCorrect ? 'cursor-not-allowed' : ''}`}
                           >
                             {c}
                           </button>
@@ -824,8 +920,20 @@ export function WorkspaceView({
                     </div>
                   </div>
                 );
-              })}
-            </div>
+              };
+
+              if (!effectiveTwoCols) {
+                return <div className="grid grid-cols-1 gap-2.5">{visibleQuestions.map(renderQuestionCard)}</div>;
+              }
+
+              const { left, right } = arrangeTwoColumnQuestions(visibleQuestions, localColumnFlow);
+              return (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 items-start">
+                  <div className="space-y-2.5">{left.map(renderQuestionCard)}</div>
+                  <div className="space-y-2.5">{right.map(renderQuestionCard)}</div>
+                </div>
+              );
+            })()}
           </div>
         )}
 

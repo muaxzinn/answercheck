@@ -261,6 +261,42 @@ export function SettingsView({
             className="w-5 h-5 accent-indigo-600 shrink-0"
           />
         </label>
+
+        {settings.twoColumns && (
+          <div className="space-y-2 pt-2">
+            <div>
+              <div className="text-xs font-semibold">ลำดับการเรียงข้อเมื่อแสดง 2 คอลัมน์</div>
+              <p className="text-[11px] text-slate-500">
+                (เมื่อเปิดโหมด Split ดูโจทย์ ระบบจะปรับเป็น 1 คอลัมน์อัตโนมัติ)
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+              {(
+                [
+                  ['col_ltr', 'ซ้าย 1→N • ขวาต่อ'],
+                  ['col_rtl', 'ขวา 1→N • ซ้ายต่อ'],
+                  ['row', 'แนวนอน 1 ซ้าย 2 ขวา'],
+                ] as const
+              ).map(([flow, label]) => {
+                const active = (settings.columnFlow || 'col_ltr') === flow;
+                return (
+                  <button
+                    key={flow}
+                    type="button"
+                    onClick={() => onChangeSettings({ columnFlow: flow })}
+                    className={`min-h-[38px] px-2.5 rounded-xl text-xs font-semibold border ${
+                      active
+                        ? 'bg-indigo-600 text-white border-indigo-600'
+                        : 'border-black/[0.08] dark:border-white/[0.1]'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Local Browser Cache Backup */}

@@ -30,6 +30,8 @@ interface StudySourcePaneProps {
   officialLabel?: string;
   theme: AccentPalette;
   onChangeAttachment: (next: UserStudyAttachment | undefined) => void;
+  mobileTall?: boolean;
+  onToggleMobileTall?: () => void;
   onClose: () => void;
   showToast: (msg: string) => void;
 }
@@ -41,6 +43,8 @@ export function StudySourcePane({
   officialLabel,
   theme,
   onChangeAttachment,
+  mobileTall,
+  onToggleMobileTall,
   onClose,
   showToast,
 }: StudySourcePaneProps) {
@@ -142,7 +146,7 @@ export function StudySourcePane({
     attachment?.kind === 'local_file' && (attachment.mimeType || '').startsWith('image/');
 
   return (
-    <div className="bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] rounded-xl flex flex-col overflow-hidden h-[46dvh] lg:h-[calc(100dvh-132px)] lg:sticky lg:top-[76px]">
+    <div className="bg-white dark:bg-[#161920] border-b lg:border border-[#E5E5E0] dark:border-[#262B36] lg:rounded-xl flex flex-col overflow-hidden h-full lg:h-[calc(100dvh-88px)] lg:sticky lg:top-[72px]">
       {/* Pane Header */}
       <div className="px-3.5 py-2.5 border-b border-[#E5E5E0] dark:border-[#262B36] flex items-center justify-between gap-2 bg-[#F8F8F7] dark:bg-[#0F1115]">
         <div className="flex items-center gap-2 min-w-0">
@@ -157,6 +161,26 @@ export function StudySourcePane({
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
+          {onToggleMobileTall && (
+            <button
+              type="button"
+              onClick={onToggleMobileTall}
+              className="lg:hidden min-h-[32px] px-2 rounded-lg border border-[#E5E5E0] dark:border-[#262B36] bg-white dark:bg-[#161920] text-[11px] font-semibold"
+            >
+              {mobileTall ? 'ย่อ 42%' : 'ขยาย 58%'}
+            </button>
+          )}
+          {attachment?.kind === 'local_file' && blobObjectUrl && (
+            <a
+              href={blobObjectUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-h-[32px] px-2.5 rounded-lg border border-[#E5E5E0] dark:border-[#262B36] bg-white dark:bg-[#161920] hover:bg-slate-100 dark:hover:bg-[#1D212B] text-[11px] font-semibold inline-flex items-center gap-1"
+            >
+              <ExternalLink className="w-3 h-3" />
+              <span>เต็มจอ</span>
+            </a>
+          )}
           {attachment?.kind === 'external_link' && attachment.url && (
             <a
               href={attachment.url}
@@ -215,7 +239,7 @@ export function StudySourcePane({
 
       {/* Main Viewer OR Uploader */}
       {attachment && !blobMissing ? (
-        <div className="flex-1 bg-slate-100 dark:bg-[#0B0D11] relative overflow-auto">
+        <div className="flex-1 min-h-0 bg-slate-100 dark:bg-[#0B0D11] relative overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch]">
           {attachment.kind === 'local_file' ? (
             blobObjectUrl ? (
               isImageBlob ? (
