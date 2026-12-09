@@ -29,7 +29,7 @@ export const DEFAULT_UNIVERSAL_OMR_TEMPLATES: UniversalOmrTemplate[] = [
   {
     id: 'uni-30-5',
     title: 'กระดาษคำตอบกลาง 30 ข้อ',
-    subtitle: '5 ตัวเลือก 1–5 ใช้ได้กับข้อสอบ TCAS และ A-Level ทุกวิชา',
+    subtitle: '5 ตัวเลือก 1–5 ใช้ได้กับข้อสอบทุกวิชา',
     numQuestions: 30,
     choices: ['1', '2', '3', '4', '5'],
     badge: 'ยอดนิยม',
@@ -38,7 +38,7 @@ export const DEFAULT_UNIVERSAL_OMR_TEMPLATES: UniversalOmrTemplate[] = [
   {
     id: 'uni-50-4',
     title: 'กระดาษคำตอบกลาง 50 ข้อ',
-    subtitle: '4 ตัวเลือก ก–ง สำหรับข้อสอบ ก.พ. ท้องถิ่น และสอบทั่วไป',
+    subtitle: '4 ตัวเลือก ก–ง ใช้ได้กับข้อสอบทุกวิชา',
     numQuestions: 50,
     choices: ['ก', 'ข', 'ค', 'ง'],
     badge: 'มาตรฐาน',
@@ -46,8 +46,8 @@ export const DEFAULT_UNIVERSAL_OMR_TEMPLATES: UniversalOmrTemplate[] = [
   },
   {
     id: 'uni-100-4',
-    title: 'กระดาษคำตอบชุดใหญ่ 100 ข้อ',
-    subtitle: '4 ตัวเลือก A–D สำหรับ TOEIC และข้อสอบรวมชุดเต็ม',
+    title: 'กระดาษคำตอบกลาง 100 ข้อ',
+    subtitle: '4 ตัวเลือก A–D ใช้ได้กับข้อสอบทุกวิชา',
     numQuestions: 100,
     choices: ['A', 'B', 'C', 'D'],
     badge: 'ชุดใหญ่',
@@ -55,11 +55,11 @@ export const DEFAULT_UNIVERSAL_OMR_TEMPLATES: UniversalOmrTemplate[] = [
   },
   {
     id: 'uni-25-5',
-    title: 'กระดาษคำตอบแบบฝึก 25 ข้อ',
-    subtitle: '5 ตัวเลือก 1–5 เหมาะกับฟิสิกส์ เคมี และคณิตศาสตร์',
+    title: 'กระดาษคำตอบกลาง 25 ข้อ',
+    subtitle: '5 ตัวเลือก 1–5 ใช้ได้กับข้อสอบทุกวิชา',
     numQuestions: 25,
     choices: ['1', '2', '3', '4', '5'],
-    badge: 'สายวิทย์',
+    badge: 'ชุดย่อย',
     active: true,
   },
 ];
