@@ -59,7 +59,9 @@ const PAPER_PRESETS: Array<{
 ];
 
 const CHOICE_PRESETS: Array<{ label: string; choices: string[] }> = [
+  { label: '1–4', choices: ['1', '2', '3', '4'] },
   { label: '1–5', choices: ['1', '2', '3', '4', '5'] },
+  { label: '1–3', choices: ['1', '2', '3'] },
   { label: 'ก–ง', choices: ['ก', 'ข', 'ค', 'ง'] },
   { label: 'ก–จ', choices: ['ก', 'ข', 'ค', 'ง', 'จ'] },
   { label: 'A–D', choices: ['A', 'B', 'C', 'D'] },
@@ -118,6 +120,8 @@ export function OmrPrintModal({
   const [options, setOptions] = useState<OmrPrintOptions>(DEFAULT_OMR_PRINT_OPTIONS);
   const [numQuestions, setNumQuestions] = useState(config.numQuestions);
   const [choices, setChoices] = useState<string[]>(config.choices);
+  const [customChoiceOpen, setCustomChoiceOpen] = useState(false);
+  const [customChoiceInput, setCustomChoiceInput] = useState(config.choices.join(', '));
   const [copies, setCopies] = useState(1);
   const [includeCover, setIncludeCover] = useState(true);
   const [previewSpreadIdx, setPreviewSpreadIdx] = useState(0);
@@ -126,6 +130,8 @@ export function OmrPrintModal({
     if (open) {
       setNumQuestions(config.numQuestions);
       setChoices(config.choices);
+      setCustomChoiceInput(config.choices.join(', '));
+      setCustomChoiceOpen(false);
       setCopies(1);
       setPreviewSpreadIdx(0);
     }
@@ -375,12 +381,16 @@ export function OmrPrintModal({
               <div className="flex items-center gap-1 flex-wrap">
                 <span className="text-xs font-bold text-slate-600 dark:text-slate-300 mr-0.5">ตัวเลือก:</span>
                 {CHOICE_PRESETS.map((p) => {
-                  const active = choices.join(',') === p.choices.join(',');
+                  const active = !customChoiceOpen && choices.join(',') === p.choices.join(',');
                   return (
                     <button
                       key={p.label}
                       type="button"
-                      onClick={() => setChoices(p.choices)}
+                      onClick={() => {
+                        setCustomChoiceOpen(false);
+                        setChoices(p.choices);
+                        setCustomChoiceInput(p.choices.join(', '));
+                      }}
                       className={`min-h-[30px] px-2 rounded-lg text-xs font-semibold border ${
                         active
                           ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 border-transparent'
@@ -391,6 +401,38 @@ export function OmrPrintModal({
                     </button>
                   );
                 })}
+                <button
+                  type="button"
+                  onClick={() => setCustomChoiceOpen((v) => !v)}
+                  className={`min-h-[30px] px-2 rounded-lg text-xs font-semibold border ${
+                    customChoiceOpen
+                      ? 'bg-[#2563EB] text-white border-[#2563EB]'
+                      : 'bg-white dark:bg-[#161920] border-[#E5E5E0] dark:border-[#262B36]'
+                  }`}
+                >
+                  กำหนดเอง
+                </button>
+                {customChoiceOpen && (
+                  <input
+                    type="text"
+                    aria-label="กำหนดตัวเลือกเอง"
+                    value={customChoiceInput}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setCustomChoiceInput(val);
+                      const parsed = val
+                        .split(/[,\s]+/)
+                        .map((item) => item.trim())
+                        .filter(Boolean)
+                        .slice(0, 5);
+                      if (parsed.length >= 2) {
+                        setChoices(parsed);
+                      }
+                    }}
+                    placeholder="เช่น 1, 2, 3, 4 หรือ ถูก, ผิด"
+                    className="w-40 min-h-[30px] px-2.5 rounded-lg bg-white dark:bg-[#161920] border border-[#2563EB] text-xs font-medium"
+                  />
+                )}
               </div>
             </div>
           )}
