@@ -483,7 +483,7 @@ export function WorkspaceView({
     <div
       className={
         splitOpen
-          ? 'h-dvh overflow-hidden flex flex-col lg:h-auto lg:min-h-dvh lg:overflow-visible lg:block lg:pb-12'
+          ? 'h-dvh overflow-hidden flex flex-col'
           : 'min-h-dvh pb-24 md:pb-12'
       }
     >
@@ -594,20 +594,20 @@ export function WorkspaceView({
       <main
         className={`mx-auto transition-[padding] duration-150 ${
           splitOpen
-            ? 'w-full max-w-[1440px] flex-1 min-h-0 flex flex-col lg:block lg:px-5 lg:pt-4'
+            ? 'w-full max-w-[1440px] flex-1 min-h-0 flex flex-col lg:px-4 lg:py-3'
             : 'max-w-5xl px-3 sm:px-5 pt-4'
         } ${helpersOpen ? 'lg:pr-[456px]' : ''}`}
       >
         <div
           className={
             splitOpen
-              ? 'flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-12 lg:gap-4 lg:items-start'
+              ? 'flex-1 min-h-0 flex flex-col lg:flex-row lg:gap-4'
               : ''
           }
         >
           {splitOpen && (
             <div
-              className={`no-print shrink-0 lg:col-span-6 lg:h-auto ${
+              className={`no-print shrink-0 min-h-0 lg:h-full lg:w-1/2 ${
                 splitMobileTall ? 'h-[58%]' : 'h-[42%]'
               }`}
             >
@@ -635,7 +635,7 @@ export function WorkspaceView({
           <div
             className={
               splitOpen
-                ? 'flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 pt-3 pb-24 lg:p-0 lg:overflow-visible lg:col-span-6 space-y-4'
+                ? 'flex-1 min-h-0 overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch] px-3 pt-3 pb-24 lg:px-2 lg:pt-0 lg:pb-12 space-y-4'
                 : 'space-y-4'
             }
           >

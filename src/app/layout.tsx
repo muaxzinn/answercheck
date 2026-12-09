@@ -46,7 +46,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       className={`${inter.variable} ${ibmThai.variable} ${jetbrainsMono.variable} dark`}
       suppressHydrationWarning
     >
-      <body className="bg-[#F5F5F3] text-[#18181B] dark:bg-[#0B0D11] dark:text-[#F4F4F5] font-sans antialiased min-h-dvh leading-relaxed selection:bg-indigo-500/20 overflow-x-hidden">
+      <body className="bg-[#F5F5F3] text-[#18181B] dark:bg-[#0B0D11] dark:text-[#F4F4F5] font-sans antialiased min-h-dvh leading-relaxed selection:bg-indigo-500/20 ">
         {children}
       </body>
     </html>

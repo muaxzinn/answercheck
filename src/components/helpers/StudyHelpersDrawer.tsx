@@ -244,7 +244,7 @@ export function StudyHelpersDrawer({
         className={`relative z-10 w-full bg-white dark:bg-[#161920] border-t lg:border-t-0 lg:border-l border-[#E5E5E0] dark:border-[#262B36] rounded-t-2xl lg:rounded-none flex flex-col shadow-2xl transition-[width] duration-200 ${
           expanded
             ? 'h-[92dvh] lg:h-dvh lg:w-[820px]'
-            : 'max-h-[88dvh] lg:max-h-dvh lg:w-[440px]'
+            : 'h-[88dvh] lg:h-dvh lg:w-[440px]'
         }`}
       >
         <div className="pt-2.5 pb-1 flex justify-center lg:hidden">
@@ -305,7 +305,7 @@ export function StudyHelpersDrawer({
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-4 pb-safe">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch] p-4 space-y-4 pb-safe">
           {/* ================= CHEMISTRY ================= */}
           {tab === 'chemistry' && flags.study_calculator_enabled && (
             <div className="space-y-4">

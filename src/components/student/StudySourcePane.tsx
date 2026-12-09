@@ -146,7 +146,7 @@ export function StudySourcePane({
     attachment?.kind === 'local_file' && (attachment.mimeType || '').startsWith('image/');
 
   return (
-    <div className="bg-white dark:bg-[#161920] border-b lg:border border-[#E5E5E0] dark:border-[#262B36] lg:rounded-xl flex flex-col overflow-hidden h-full lg:h-[calc(100dvh-88px)] lg:sticky lg:top-[72px]">
+    <div className="bg-white dark:bg-[#161920] border-b lg:border border-[#E5E5E0] dark:border-[#262B36] lg:rounded-xl flex flex-col overflow-hidden h-full min-h-0">
       {/* Pane Header */}
       <div className="px-3.5 py-2.5 border-b border-[#E5E5E0] dark:border-[#262B36] flex items-center justify-between gap-2 bg-[#F8F8F7] dark:bg-[#0F1115]">
         <div className="flex items-center gap-2 min-w-0">
@@ -239,7 +239,7 @@ export function StudySourcePane({
 
       {/* Main Viewer OR Uploader */}
       {attachment && !blobMissing ? (
-        <div className="flex-1 min-h-0 bg-slate-100 dark:bg-[#0B0D11] relative overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch]">
+        <div className="flex-1 min-h-0 bg-slate-100 dark:bg-[#0B0D11] relative overflow-auto overscroll-contain [-webkit-overflow-scrolling:touch]">
           {attachment.kind === 'local_file' ? (
             blobObjectUrl ? (
               isImageBlob ? (

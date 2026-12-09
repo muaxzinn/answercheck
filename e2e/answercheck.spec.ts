@@ -129,6 +129,18 @@ test.describe('AnswerCheck Full-Stack E2E & Multi-Viewport Responsive Gate', () 
       await page.getByRole('button', { name: /เปิดลิงก์คู่กระดาษคำตอบ/ }).click();
       await expect(page.locator('iframe[src*="drive.google.com/file/d/1DemoTestFileId123/preview"]')).toBeVisible();
       await assertLayoutAndHealth(page, consoleErrors, 'WorkspaceSplitScreen');
+      // Verify Answer Sheet pane scrolls independently on Mobile, iPad Portrait & iPad Landscape
+      const scrolledTop = await page.evaluate(() => {
+        const q = document.getElementById("q-row-1");
+        let el = q?.parentElement || null;
+        while (el && getComputedStyle(el).overflowY !== "auto" && getComputedStyle(el).overflowY !== "scroll") {
+          el = el.parentElement;
+        }
+        if (!el) return -1;
+        el.scrollTop = 180;
+        return el.scrollTop;
+      });
+      expect(scrolledTop).toBeGreaterThan(0);
       // Close Split pane so we test Tab 2 cleanly
       await page.getByRole('button', { name: 'ปิดหน้าต่างโจทย์' }).click();
 
