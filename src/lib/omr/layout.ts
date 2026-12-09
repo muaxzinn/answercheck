@@ -1,17 +1,34 @@
-// AnswerCheck — Shared A4 OMR Geometry & Vector SVG Printer (Canonical mm coordinates)
+// AnswerCheck — Official Exam-Grade OMR Geometry & Vector SVG/PDF Printer
+// Canonical mm coordinates for A4 Portrait (100% compatible with OMR CV scanner)
+// + Multi-format support: A4 Full, A4 Half-Fold (2-up A5 with fold/cut line), A5 Single, Portrait & Landscape.
 
 export interface OmrSheetConfig {
   subjectName: string;
   chapterName: string;
   numQuestions: number; // 1..100
-  choices: string[];    // 2..5 choices (e.g. ['ก','ข','ค','ง'] or ['A','B','C','D','E'])
+  choices: string[];    // 2..5 choices (e.g. ['ก','ข','ค','ง'] or ['1','2','3','4','5'])
 }
+
+export type OmrPaperPreset = 'a4_full' | 'a4_half_2up' | 'a5_single';
+export type OmrOrientation = 'portrait' | 'landscape';
+
+export interface OmrPrintOptions {
+  preset: OmrPaperPreset;
+  orientation: OmrOrientation;
+  showStudentInfo: boolean;
+}
+
+export const DEFAULT_OMR_PRINT_OPTIONS: OmrPrintOptions = {
+  preset: 'a4_full',
+  orientation: 'portrait',
+  showStudentInfo: true,
+};
 
 export interface OmrBubble {
   choice: string;
   choiceIndex: number;
-  x: number; // mm from left of A4
-  y: number; // mm from top of A4
+  x: number; // mm from left
+  y: number; // mm from top
   r: number; // radius in mm
 }
 
@@ -36,12 +53,19 @@ export interface OmrLayout {
   rowsPerCol: number;
   bubbleRadius: number;
   questions: OmrQuestionLayout[];
-  columnHeaders: Array<{ y: number; items: Array<{ x: number; label: string }> }>;
+  columnHeaders: Array<{
+    colLeft: number;
+    colWidth: number;
+    y: number;
+    items: Array<{ x: number; label: string }>;
+  }>;
+  gridBox: { left: number; right: number; top: number; bottom: number };
 }
 
 export const A4_MM = { w: 210, h: 297 } as const;
+export const A5_MM = { w: 148, h: 210 } as const;
 
-// 4 solid black corner fiducial markers framing the answer grid (with generous white quiet zones)
+// 4 solid black corner fiducial markers framing the canonical A4 Portrait answer grid
 export const CORNER_MARKERS: OmrMarker[] = [
   { id: 'TL', x: 14, y: 52, size: 8 },
   { id: 'TR', x: 196, y: 52, size: 8 },
@@ -49,35 +73,112 @@ export const CORNER_MARKERS: OmrMarker[] = [
   { id: 'BR', x: 196, y: 282, size: 8 },
 ];
 
-export function buildOmrLayout(config: OmrSheetConfig): OmrLayout {
+export function getPageDimensionsMm(options: Pick<OmrPrintOptions, 'preset' | 'orientation'>): {
+  w: number;
+  h: number;
+  cssPageSize: string;
+  label: string;
+} {
+  const isA5 = options.preset === 'a5_single';
+  const base = isA5 ? A5_MM : A4_MM;
+  const w = options.orientation === 'landscape' ? base.h : base.w;
+  const h = options.orientation === 'landscape' ? base.w : base.h;
+  const cssPageSize = `${isA5 ? 'A5' : 'A4'} ${options.orientation}`;
+  const label = `${w} × ${h} mm`;
+  return { w, h, cssPageSize, label };
+}
+
+interface PanelGeometry {
+  w: number;
+  h: number;
+  canonicalA4: boolean;
+}
+
+function buildPanelLayout(config: OmrSheetConfig, panel: PanelGeometry): OmrLayout {
   const numQuestions = Math.max(1, Math.min(100, Math.round(config.numQuestions)));
   const choices = (config.choices.length >= 2 ? config.choices : ['ก', 'ข', 'ค', 'ง']).slice(0, 5);
   const numChoices = choices.length;
+  const { w, h, canonicalA4 } = panel;
+  const isCompact = w < 175 || h < 175;
+  const isWide = w > h;
 
-  // Choose clean column count based on question count
-  const columns =
-    numQuestions <= 20 ? 1 : numQuestions <= 50 ? 2 : numQuestions <= 75 ? 3 : 4;
+  let markers: OmrMarker[];
+  let gridLeft: number;
+  let gridRight: number;
+  let gridTop: number;
+  let gridBottom: number;
+
+  if (canonicalA4) {
+    markers = CORNER_MARKERS;
+    gridLeft = 24;
+    gridRight = 186;
+    gridTop = 68;
+    gridBottom = 272;
+  } else {
+    const mPadX = isCompact ? 8.5 : 13;
+    const mSize = isCompact ? 5.2 : 7;
+    const headerH = isCompact ? 30 : 35;
+    const mTop = headerH + 6;
+    const mBottom = h - (isCompact ? 9 : 12);
+    markers = [
+      { id: 'TL', x: mPadX, y: mTop, size: mSize },
+      { id: 'TR', x: w - mPadX, y: mTop, size: mSize },
+      { id: 'BL', x: mPadX, y: mBottom, size: mSize },
+      { id: 'BR', x: w - mPadX, y: mBottom, size: mSize },
+    ];
+    gridLeft = mPadX + mSize * 0.5 + (isCompact ? 4.5 : 6.5);
+    gridRight = w - gridLeft;
+    gridTop = mTop + (isCompact ? 11.5 : 14);
+    gridBottom = mBottom - (isCompact ? 5.5 : 7);
+  }
+
+  // Choose balanced column count based on question count & panel aspect ratio
+  let columns: number;
+  if (canonicalA4) {
+    columns = numQuestions <= 20 ? 1 : numQuestions <= 50 ? 2 : numQuestions <= 75 ? 3 : 4;
+  } else if (isWide && h < 175) {
+    // A5 Landscape (210 × 148.5 mm): short & wide -> prefer 2–5 columns
+    columns = numQuestions <= 15 ? 2 : numQuestions <= 36 ? 3 : numQuestions <= 64 ? 4 : 5;
+  } else if (isWide) {
+    // A4 Landscape (297 × 210 mm)
+    columns = numQuestions <= 20 ? 2 : numQuestions <= 45 ? 3 : numQuestions <= 80 ? 4 : 5;
+  } else {
+    // A5 Portrait (148 × 210 mm)
+    columns = numQuestions <= 20 ? 1 : numQuestions <= 50 ? 2 : numQuestions <= 78 ? 3 : 4;
+  }
+
   const rowsPerCol = Math.ceil(numQuestions / columns);
-
-  // Grid bounding box safely inside the 4 corner markers
-  const gridLeft = 24;
-  const gridRight = 186;
-  const gridTop = 68;
-  const gridBottom = 272;
   const gridW = gridRight - gridLeft;
   const gridH = gridBottom - gridTop;
 
-  const colGap = columns === 1 ? 0 : columns === 2 ? 12 : columns === 3 ? 7 : 4.5;
-  const colWidth = (gridW - colGap * (columns - 1)) / columns;
+  const colGap =
+    columns === 1
+      ? 0
+      : columns === 2
+        ? isCompact
+          ? 6
+          : 12
+        : columns === 3
+          ? isCompact
+            ? 4.5
+            : 7
+          : isCompact
+            ? 3.2
+            : 4.5;
 
-  const rowStep = Math.min(9.5, gridH / Math.max(rowsPerCol, 1));
+  const colWidth = (gridW - colGap * (columns - 1)) / columns;
+  const maxRowStep = canonicalA4 ? 9.5 : isCompact ? 7.2 : 8.8;
+  const rowStep = Math.min(maxRowStep, gridH / Math.max(rowsPerCol, 1));
+
+  const labelReserve = columns >= 4 ? (isCompact ? 5.8 : 7.5) : isCompact ? 7.2 : 10;
+  const minR = canonicalA4 ? 1.85 : 1.35;
+  const maxR = canonicalA4 ? 2.7 : isCompact ? 2.1 : 2.55;
   const bubbleRadius = Math.max(
-    1.85,
-    Math.min(2.7, rowStep * 0.31, (colWidth - 11) / (numChoices * 2.65))
+    minR,
+    Math.min(maxR, rowStep * 0.31, (colWidth - labelReserve - 1.5) / (numChoices * 2.65))
   );
 
-  const labelReserve = columns >= 4 ? 7.5 : 10;
-  const bubbleAreaW = colWidth - labelReserve - 2;
+  const bubbleAreaW = colWidth - labelReserve - (isCompact ? 1.2 : 2);
   const bubbleStep =
     numChoices > 1 ? Math.min(bubbleRadius * 2.9, bubbleAreaW / numChoices) : bubbleRadius * 2.8;
 
@@ -89,7 +190,9 @@ export function buildOmrLayout(config: OmrSheetConfig): OmrLayout {
     const firstBubbleX = colX + labelReserve + bubbleStep * 0.5;
 
     columnHeaders.push({
-      y: gridTop - 5.5,
+      colLeft: colX,
+      colWidth,
+      y: gridTop - (isCompact ? 4.2 : 5.5),
       items: choices.map((label, j) => ({
         x: firstBubbleX + j * bubbleStep,
         label,
@@ -109,7 +212,7 @@ export function buildOmrLayout(config: OmrSheetConfig): OmrLayout {
       }));
       questions.push({
         num: qNum,
-        labelX: colX + labelReserve - 2.2,
+        labelX: colX + labelReserve - (isCompact ? 1.5 : 2.2),
         y,
         bubbles,
       });
@@ -117,14 +220,22 @@ export function buildOmrLayout(config: OmrSheetConfig): OmrLayout {
   }
 
   return {
-    page: { w: A4_MM.w, h: A4_MM.h },
-    markers: CORNER_MARKERS,
+    page: { w, h },
+    markers,
     columns,
     rowsPerCol,
     bubbleRadius,
     questions,
     columnHeaders,
+    gridBox: { left: gridLeft, right: gridRight, top: gridTop, bottom: gridBottom },
   };
+}
+
+/**
+ * Canonical A4 Portrait OMR layout used by both the printer and the CV camera scanner.
+ */
+export function buildOmrLayout(config: OmrSheetConfig): OmrLayout {
+  return buildPanelLayout(config, { w: A4_MM.w, h: A4_MM.h, canonicalA4: true });
 }
 
 function escapeXml(str: string): string {
@@ -136,42 +247,146 @@ function escapeXml(str: string): string {
     .replace(/'/g, '&#39;');
 }
 
-export function renderOmrSheetSvg(config: OmrSheetConfig): string {
-  const layout = buildOmrLayout(config);
-  const { w, h } = layout.page;
+function truncateText(str: string, maxChars: number): string {
+  const clean = String(str || '').replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxChars) return clean;
+  return `${clean.slice(0, Math.max(4, maxChars - 1)).trimEnd()}…`;
+}
+
+function renderOmrPanelGroup(
+  config: OmrSheetConfig,
+  panel: PanelGeometry,
+  options: OmrPrintOptions,
+  clipPrefix: string
+): string {
+  const layout = buildPanelLayout(config, panel);
+  const { w, h, canonicalA4 } = panel;
+  const isCompact = w < 175 || h < 175;
   const parts: string[] = [];
 
-  parts.push(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}mm" height="${h}mm" style="background:#ffffff;font-family:'Noto Sans Thai',Inter,sans-serif;">`
-  );
-  parts.push(`<rect x="0" y="0" width="${w}" height="${h}" fill="#ffffff" />`);
+  const padX = canonicalA4 ? 14 : isCompact ? 8.5 : 13;
+  const headerTop = canonicalA4 ? 9 : isCompact ? 6.5 : 8.5;
+  const headerH = canonicalA4 ? 33 : isCompact ? 26 : 31;
+  const headerW = w - padX * 2;
+  const titleBarH = isCompact ? 6.5 : 7.8;
 
-  // Header box (strictly above markers y=52 so it never interferes with fiducials)
+  // Score box + marking guide reserve on right side of header
+  const rightColW = isCompact ? Math.min(46, headerW * 0.36) : Math.min(62, headerW * 0.34);
+  const dividerX = padX + headerW - rightColW;
+  const leftTextMaxW = dividerX - padX - 4.5;
+  const maxChars = Math.max(24, Math.floor(leftTextMaxW / (isCompact ? 1.45 : 1.7)));
+
+  // Strict clipPath for left info column so text can NEVER bleed across the divider line
   parts.push(
-    `<rect x="14" y="10" width="182" height="30" rx="2.5" fill="none" stroke="#111827" stroke-width="0.5" />`
-  );
-  parts.push(
-    `<text x="19" y="18.5" font-size="6" font-weight="800" fill="#111827">AnswerCheck • กระดาษคำตอบ OMR</text>`
-  );
-  parts.push(
-    `<text x="19" y="26" font-size="3.8" font-weight="600" fill="#374151">วิชา: ${escapeXml(config.subjectName || '—')}   •   บท: ${escapeXml(config.chapterName || '—')}</text>`
-  );
-  parts.push(
-    `<text x="19" y="33.5" font-size="3.2" fill="#6b7280">จำนวน ${config.numQuestions} ข้อ (${escapeXml(config.choices.join(' '))})   •   วันที่: ____/____/______</text>`
+    `<defs><clipPath id="${clipPrefix}-left"><rect x="${(padX + 2.5).toFixed(2)}" y="${(headerTop + titleBarH).toFixed(2)}" width="${(leftTextMaxW).toFixed(2)}" height="${(headerH - titleBarH - 0.5).toFixed(2)}" /></clipPath></defs>`
   );
 
-  // Fill guide box on top right of header
-  parts.push(`<line x1="142" y1="12" x2="142" y2="38" stroke="#d1d5db" stroke-width="0.35" />`);
+  // Outer official header box
   parts.push(
-    `<text x="146" y="18" font-size="3.1" font-weight="700" fill="#111827">วิธีฝนคำตอบให้สแกนแม่นยำ</text>`
+    `<rect x="${padX}" y="${headerTop}" width="${headerW}" height="${headerH}" rx="1.8" fill="#ffffff" stroke="#0f172a" stroke-width="0.48" />`
   );
-  parts.push(`<circle cx="150" cy="24.5" r="2.2" fill="#111827" />`);
-  parts.push(`<text x="155" y="25.6" font-size="2.9" fill="#111827">ฝนทึบเต็มวงด้วยดินสอ 2B / ปากกาดำ</text>`);
-  parts.push(`<circle cx="150" cy="32.5" r="2.2" fill="none" stroke="#111827" stroke-width="0.45" />`);
-  parts.push(`<path d="M148.6 31.1 L151.4 33.9 M151.4 31.1 L148.6 33.9" stroke="#111827" stroke-width="0.45" />`);
-  parts.push(`<text x="155" y="33.6" font-size="2.9" fill="#6b7280">ห้ามกากบาท หรือขีดทับกรอบมุมดำ</text>`);
 
-  // 4 Corner Fiducial Squares
+  // Dark official title bar (TCAS / NIETS style)
+  parts.push(
+    `<path d="M ${padX + 1.8} ${headerTop} H ${padX + headerW - 1.8} Q ${padX + headerW} ${headerTop} ${padX + headerW} ${headerTop + 1.8} V ${headerTop + titleBarH} H ${padX} V ${headerTop + 1.8} Q ${padX} ${headerTop} ${padX + 1.8} ${headerTop} Z" fill="#0f172a" />`
+  );
+
+  const titleFontSize = isCompact ? 3.3 : 4.1;
+  const badgeFontSize = isCompact ? 2.5 : 3.0;
+  parts.push(
+    `<text x="${(padX + 3.2).toFixed(2)}" y="${(headerTop + titleBarH * 0.68).toFixed(2)}" font-size="${titleFontSize}" font-weight="700" fill="#ffffff">กระดาษคำตอบแบบปรนัย (OMR) • AnswerCheck</text>`
+  );
+  parts.push(
+    `<text x="${(padX + headerW - 3.2).toFixed(2)}" y="${(headerTop + titleBarH * 0.67).toFixed(2)}" font-size="${badgeFontSize}" font-weight="600" text-anchor="end" fill="#cbd5e1">${config.numQuestions} ข้อ • ตัวเลือก ${escapeXml(config.choices.join(' '))}</text>`
+  );
+
+  // Vertical divider between left exam metadata & right score/guide box
+  parts.push(
+    `<line x1="${dividerX.toFixed(2)}" y1="${(headerTop + titleBarH).toFixed(2)}" x2="${dividerX.toFixed(2)}" y2="${(headerTop + headerH).toFixed(2)}" stroke="#cbd5e1" stroke-width="0.35" />`
+  );
+
+  // Left info block (strictly clipped)
+  const bodyTop = headerTop + titleBarH;
+  const infoFont = isCompact ? 2.75 : 3.35;
+  const subFont = isCompact ? 2.45 : 2.95;
+  const lineGap = (headerH - titleBarH) / (options.showStudentInfo ? 3.25 : 2.4);
+
+  parts.push(`<g clip-path="url(#${clipPrefix}-left)">`);
+  parts.push(
+    `<text x="${(padX + 3.2).toFixed(2)}" y="${(bodyTop + lineGap * 0.95).toFixed(2)}" font-size="${infoFont}" font-weight="700" fill="#0f172a">วิชา: <tspan font-weight="500" fill="#334155">${escapeXml(truncateText(config.subjectName || '—', maxChars))}</tspan></text>`
+  );
+  parts.push(
+    `<text x="${(padX + 3.2).toFixed(2)}" y="${(bodyTop + lineGap * 1.9).toFixed(2)}" font-size="${subFont}" font-weight="700" fill="#0f172a">ชุดสอบ: <tspan font-weight="500" fill="#334155">${escapeXml(truncateText(config.chapterName || '—', maxChars))}</tspan></text>`
+  );
+  if (options.showStudentInfo) {
+    const fieldLine = isCompact
+      ? 'ชื่อ–สกุล __________________  วันที่ ___/___/___'
+      : 'ชื่อ–สกุล __________________________   รหัส/เลขที่ ____________   วันที่ ____/____/____';
+    parts.push(
+      `<text x="${(padX + 3.2).toFixed(2)}" y="${(bodyTop + lineGap * 2.85).toFixed(2)}" font-size="${(subFont - 0.15).toFixed(2)}" fill="#475569">${fieldLine}</text>`
+    );
+  }
+  parts.push(`</g>`);
+
+  // Right side: Score Box + Marking Guide
+  const rightPadX = dividerX + 2.8;
+  const guideFont = isCompact ? 2.3 : 2.75;
+  if (options.showStudentInfo) {
+    const scoreBoxH = (headerH - titleBarH) * 0.44;
+    parts.push(
+      `<line x1="${dividerX.toFixed(2)}" y1="${(bodyTop + scoreBoxH).toFixed(2)}" x2="${(padX + headerW).toFixed(2)}" y2="${(bodyTop + scoreBoxH).toFixed(2)}" stroke="#e2e8f0" stroke-width="0.3" />`
+    );
+    parts.push(
+      `<text x="${rightPadX.toFixed(2)}" y="${(bodyTop + scoreBoxH * 0.65).toFixed(2)}" font-size="${guideFont}" font-weight="700" fill="#0f172a">คะแนนที่ได้</text>`
+    );
+    parts.push(
+      `<text x="${(padX + headerW - 3).toFixed(2)}" y="${(bodyTop + scoreBoxH * 0.68).toFixed(2)}" font-size="${(guideFont + 0.5).toFixed(2)}" font-weight="700" text-anchor="end" fill="#0f172a">______ / ${config.numQuestions}</text>`
+    );
+    const gTop = bodyTop + scoreBoxH;
+    const gH = headerH - titleBarH - scoreBoxH;
+    const cR = isCompact ? 1.45 : 1.75;
+    parts.push(
+      `<circle cx="${(rightPadX + cR + 0.5).toFixed(2)}" cy="${(gTop + gH * 0.34).toFixed(2)}" r="${cR}" fill="#0f172a" />`
+    );
+    parts.push(
+      `<text x="${(rightPadX + cR * 2 + 2).toFixed(2)}" y="${(gTop + gH * 0.42).toFixed(2)}" font-size="${(guideFont - 0.15).toFixed(2)}" fill="#0f172a">ฝนทึบเต็มวง (2B/ปากกาดำ)</text>`
+    );
+    const badY = gTop + gH * 0.76;
+    const badX = rightPadX + cR + 0.5;
+    parts.push(
+      `<circle cx="${badX.toFixed(2)}" cy="${badY.toFixed(2)}" r="${cR}" fill="none" stroke="#0f172a" stroke-width="0.38" />`
+    );
+    parts.push(
+      `<path d="M ${(badX - cR * 0.65).toFixed(2)} ${(badY - cR * 0.65).toFixed(2)} L ${(badX + cR * 0.65).toFixed(2)} ${(badY + cR * 0.65).toFixed(2)} M ${(badX + cR * 0.65).toFixed(2)} ${(badY - cR * 0.65).toFixed(2)} L ${(badX - cR * 0.65).toFixed(2)} ${(badY + cR * 0.65).toFixed(2)}" stroke="#0f172a" stroke-width="0.38" />`
+    );
+    parts.push(
+      `<text x="${(rightPadX + cR * 2 + 2).toFixed(2)}" y="${(badY + 0.85).toFixed(2)}" font-size="${(guideFont - 0.15).toFixed(2)}" fill="#64748b">ห้ามกากบาท/ขีดทับมุมดำ</text>`
+    );
+  } else {
+    const cR = isCompact ? 1.55 : 1.9;
+    parts.push(
+      `<text x="${rightPadX.toFixed(2)}" y="${(bodyTop + 5).toFixed(2)}" font-size="${guideFont}" font-weight="700" fill="#0f172a">วิธีฝนให้สแกนแม่นยำ</text>`
+    );
+    parts.push(
+      `<circle cx="${(rightPadX + cR + 0.5).toFixed(2)}" cy="${(bodyTop + 10.5).toFixed(2)}" r="${cR}" fill="#0f172a" />`
+    );
+    parts.push(
+      `<text x="${(rightPadX + cR * 2 + 2).toFixed(2)}" y="${(bodyTop + 11.4).toFixed(2)}" font-size="${(guideFont - 0.1).toFixed(2)}" fill="#0f172a">ฝนทึบเต็มวง (2B / ปากกาดำ)</text>`
+    );
+    const badY = bodyTop + 16.5;
+    const badX = rightPadX + cR + 0.5;
+    parts.push(
+      `<circle cx="${badX.toFixed(2)}" cy="${badY.toFixed(2)}" r="${cR}" fill="none" stroke="#0f172a" stroke-width="0.4" />`
+    );
+    parts.push(
+      `<path d="M ${(badX - cR * 0.65).toFixed(2)} ${(badY - cR * 0.65).toFixed(2)} L ${(badX + cR * 0.65).toFixed(2)} ${(badY + cR * 0.65).toFixed(2)} M ${(badX + cR * 0.65).toFixed(2)} ${(badY - cR * 0.65).toFixed(2)} L ${(badX - cR * 0.65).toFixed(2)} ${(badY + cR * 0.65).toFixed(2)}" stroke="#0f172a" stroke-width="0.4" />`
+    );
+    parts.push(
+      `<text x="${(rightPadX + cR * 2 + 2).toFixed(2)}" y="${(badY + 0.9).toFixed(2)}" font-size="${(guideFont - 0.1).toFixed(2)}" fill="#64748b">ห้ามกากบาท/ขีดทับมุมดำ</text>`
+    );
+  }
+
+  // 4 Solid Black Corner Fiducial Squares (quiet zone preserved!)
   for (const m of layout.markers) {
     const half = m.size / 2;
     parts.push(
@@ -179,52 +394,140 @@ export function renderOmrSheetSvg(config: OmrSheetConfig): string {
     );
   }
 
-  // Subtle dashed guide frame connecting inner corners (light gray so binarizer ignores it)
+  // Crisp light-gray answer grid frame (stays pure white after CV binarizer threshold)
+  const framePadX = isCompact ? 2.2 : 3;
+  const frameTop = layout.gridBox.top - (isCompact ? 7.8 : 9.2);
+  const frameBottom = layout.gridBox.bottom + (isCompact ? 2 : 3);
   parts.push(
-    `<rect x="21" y="59" width="168" height="216" rx="1.5" fill="none" stroke="#e5e7eb" stroke-width="0.35" />`
+    `<rect x="${(layout.gridBox.left - framePadX).toFixed(2)}" y="${frameTop.toFixed(2)}" width="${(layout.gridBox.right - layout.gridBox.left + framePadX * 2).toFixed(2)}" height="${(frameBottom - frameTop).toFixed(2)}" rx="1.2" fill="none" stroke="#cbd5e1" stroke-width="0.35" />`
   );
 
-  // Column headers
-  const headerFontSize = Math.max(2.9, Math.min(3.8, layout.bubbleRadius * 1.45));
-  for (const ch of layout.columnHeaders) {
+  // Column headers with subtle official header shading (#f1f5f9)
+  const headerFontSize = Math.max(2.3, Math.min(3.6, layout.bubbleRadius * 1.4));
+  const barH = isCompact ? 5.2 : 6.4;
+  for (let idx = 0; idx < layout.columnHeaders.length; idx++) {
+    const ch = layout.columnHeaders[idx];
+    const barY = ch.y - barH * 0.72;
+    parts.push(
+      `<rect x="${(ch.colLeft - 0.5).toFixed(2)}" y="${barY.toFixed(2)}" width="${(ch.colWidth + 1).toFixed(2)}" height="${barH.toFixed(2)}" rx="0.8" fill="#f1f5f9" />`
+    );
+    parts.push(
+      `<text x="${(ch.colLeft + (isCompact ? 4.8 : 6.8)).toFixed(2)}" y="${ch.y.toFixed(2)}" font-size="${(headerFontSize * 0.92).toFixed(2)}" font-weight="700" text-anchor="end" fill="#475569">ข้อ</text>`
+    );
     for (const item of ch.items) {
       parts.push(
-        `<text x="${item.x.toFixed(2)}" y="${ch.y.toFixed(2)}" font-size="${headerFontSize.toFixed(2)}" font-weight="700" text-anchor="middle" fill="#111827">${escapeXml(item.label)}</text>`
+        `<text x="${item.x.toFixed(2)}" y="${ch.y.toFixed(2)}" font-size="${headerFontSize.toFixed(2)}" font-weight="700" text-anchor="middle" fill="#0f172a">${escapeXml(item.label)}</text>`
+      );
+    }
+    // Vertical column separator between columns
+    if (idx < layout.columnHeaders.length - 1) {
+      const nextCh = layout.columnHeaders[idx + 1];
+      const sepX = (ch.colLeft + ch.colWidth + nextCh.colLeft) / 2;
+      parts.push(
+        `<line x1="${sepX.toFixed(2)}" y1="${(frameTop + 1.5).toFixed(2)}" x2="${sepX.toFixed(2)}" y2="${(frameBottom - 1.5).toFixed(2)}" stroke="#e2e8f0" stroke-width="0.28" />`
       );
     }
   }
 
   // Question rows & bubbles
-  const numFontSize = Math.max(2.8, Math.min(3.7, layout.bubbleRadius * 1.4));
-  const letterFontSize = Math.max(2.1, layout.bubbleRadius * 0.98);
+  const numFontSize = Math.max(2.3, Math.min(3.5, layout.bubbleRadius * 1.38));
+  const letterFontSize = Math.max(1.85, layout.bubbleRadius * 0.96);
   for (const q of layout.questions) {
-    // Alternating subtle row tint for readability (light enough to stay pure white after threshold)
     if (q.num % 5 === 0) {
-      const x1 = q.labelX - 5;
+      const x1 = q.labelX - (isCompact ? 4.2 : 5.5);
       const lastB = q.bubbles[q.bubbles.length - 1];
-      const x2 = lastB.x + lastB.r + 1.5;
+      const x2 = lastB.x + lastB.r + 1.2;
       parts.push(
-        `<line x1="${x1.toFixed(2)}" y1="${(q.y + layout.bubbleRadius + 1.1).toFixed(2)}" x2="${x2.toFixed(2)}" y2="${(q.y + layout.bubbleRadius + 1.1).toFixed(2)}" stroke="#e5e7eb" stroke-width="0.25" />`
+        `<line x1="${x1.toFixed(2)}" y1="${(q.y + layout.bubbleRadius + 1.05).toFixed(2)}" x2="${x2.toFixed(2)}" y2="${(q.y + layout.bubbleRadius + 1.05).toFixed(2)}" stroke="#e2e8f0" stroke-width="0.28" />`
       );
     }
     parts.push(
-      `<text x="${q.labelX.toFixed(2)}" y="${(q.y + numFontSize * 0.35).toFixed(2)}" font-size="${numFontSize.toFixed(2)}" font-weight="700" text-anchor="end" fill="#111827">${q.num}</text>`
+      `<text x="${q.labelX.toFixed(2)}" y="${(q.y + numFontSize * 0.34).toFixed(2)}" font-size="${numFontSize.toFixed(2)}" font-weight="700" text-anchor="end" fill="#0f172a">${q.num}</text>`
     );
     for (const b of q.bubbles) {
       parts.push(
-        `<circle cx="${b.x.toFixed(2)}" cy="${b.y.toFixed(2)}" r="${b.r.toFixed(2)}" fill="#ffffff" stroke="#111827" stroke-width="0.42" />`
+        `<circle cx="${b.x.toFixed(2)}" cy="${b.y.toFixed(2)}" r="${b.r.toFixed(2)}" fill="#ffffff" stroke="#0f172a" stroke-width="${isCompact ? '0.36' : '0.42'}" />`
       );
       parts.push(
-        `<text x="${b.x.toFixed(2)}" y="${(b.y + letterFontSize * 0.36).toFixed(2)}" font-size="${letterFontSize.toFixed(2)}" font-weight="500" text-anchor="middle" fill="#9ca3af">${escapeXml(b.choice)}</text>`
+        `<text x="${b.x.toFixed(2)}" y="${(b.y + letterFontSize * 0.35).toFixed(2)}" font-size="${letterFontSize.toFixed(2)}" font-weight="500" text-anchor="middle" fill="#94a3b8">${escapeXml(b.choice)}</text>`
       );
     }
   }
 
-  // Footer note
+  // Official Footer note
+  const footerFont = isCompact ? 2.1 : 2.55;
   parts.push(
-    `<text x="105" y="291" font-size="2.6" text-anchor="middle" fill="#9ca3af">AnswerCheck OMR Sheet • วางกระดาษให้เห็นกรอบสี่เหลี่ยมดำทั้ง 4 มุมขณะสแกน</text>`
+    `<text x="${(w / 2).toFixed(2)}" y="${(h - (isCompact ? 3.2 : 5.2)).toFixed(2)}" font-size="${footerFont}" text-anchor="middle" fill="#94a3b8">AnswerCheck Official OMR Sheet • วางกระดาษให้เห็นกรอบสี่เหลี่ยมดำทั้ง 4 มุมขณะสแกน</text>`
   );
+
+  return parts.join('\n');
+}
+
+/**
+ * Renders a complete printable vector SVG document (A4 Full, A4 Half-Fold 2-up, or A5 Single, Portrait or Landscape)
+ * using the official Thai exam font Sarabun.
+ */
+export function renderOmrDocumentSvg(
+  config: OmrSheetConfig,
+  options: OmrPrintOptions = DEFAULT_OMR_PRINT_OPTIONS
+): string {
+  const { w, h } = getPageDimensionsMm(options);
+  const parts: string[] = [];
+
+  parts.push(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}mm" height="${h}mm" style="background:#ffffff;font-family:var(--font-sarabun),'Sarabun','TH Sarabun New','IBM Plex Sans Thai',sans-serif;">`
+  );
+  parts.push(`<rect x="0" y="0" width="${w}" height="${h}" fill="#ffffff" />`);
+
+  if (options.preset === 'a4_half_2up') {
+    if (options.orientation === 'landscape') {
+      // 2 × A5 Portrait side-by-side on A4 Landscape (297 × 210 mm)
+      const halfW = w / 2; // 148.5 mm
+      parts.push(`<g transform="translate(0, 0)">`);
+      parts.push(renderOmrPanelGroup(config, { w: halfW, h, canonicalA4: false }, options, 'omr-L'));
+      parts.push(`</g>`);
+      parts.push(`<g transform="translate(${halfW}, 0)">`);
+      parts.push(renderOmrPanelGroup(config, { w: halfW, h, canonicalA4: false }, options, 'omr-R'));
+      parts.push(`</g>`);
+      // Dashed vertical fold / cut line in exact center
+      parts.push(
+        `<line x1="${halfW}" y1="3" x2="${halfW}" y2="${h - 3}" stroke="#94a3b8" stroke-width="0.35" stroke-dasharray="2.2,2.2" />`
+      );
+      parts.push(
+        `<text x="${halfW}" y="${(h / 2).toFixed(2)}" transform="rotate(-90 ${halfW} ${(h / 2).toFixed(2)})" font-size="2.3" text-anchor="middle" fill="#94a3b8" dy="-1.2">พับครึ่ง / ตัดแบ่งตามแนวเส้นประ (A4 พับครึ่ง • 2 ชุด)</text>`
+      );
+    } else {
+      // 2 × A5 Landscape stacked top/bottom on A4 Portrait (210 × 297 mm)
+      const halfH = h / 2; // 148.5 mm
+      parts.push(`<g transform="translate(0, 0)">`);
+      parts.push(renderOmrPanelGroup(config, { w, h: halfH, canonicalA4: false }, options, 'omr-T'));
+      parts.push(`</g>`);
+      parts.push(`<g transform="translate(0, ${halfH})">`);
+      parts.push(renderOmrPanelGroup(config, { w, h: halfH, canonicalA4: false }, options, 'omr-B'));
+      parts.push(`</g>`);
+      // Dashed horizontal fold / cut line in exact center
+      parts.push(
+        `<line x1="4" y1="${halfH}" x2="${w - 4}" y2="${halfH}" stroke="#94a3b8" stroke-width="0.35" stroke-dasharray="2.2,2.2" />`
+      );
+      parts.push(
+        `<rect x="${(w / 2 - 28).toFixed(2)}" y="${(halfH - 2.2).toFixed(2)}" width="56" height="4.4" fill="#ffffff" />`
+      );
+      parts.push(
+        `<text x="${(w / 2).toFixed(2)}" y="${(halfH + 0.85).toFixed(2)}" font-size="2.3" text-anchor="middle" fill="#94a3b8">พับครึ่ง / ตัดแบ่งตามแนวเส้นประ (A4 พับครึ่ง • 2 ชุด)</text>`
+      );
+    }
+  } else {
+    const canonicalA4 = options.preset === 'a4_full' && options.orientation === 'portrait';
+    parts.push(renderOmrPanelGroup(config, { w, h, canonicalA4 }, options, 'omr-main'));
+  }
 
   parts.push(`</svg>`);
   return parts.join('\n');
+}
+
+/**
+ * Backward-compatible helper for canonical A4 Portrait OMR SVG.
+ */
+export function renderOmrSheetSvg(config: OmrSheetConfig): string {
+  return renderOmrDocumentSvg(config, DEFAULT_OMR_PRINT_OPTIONS);
 }

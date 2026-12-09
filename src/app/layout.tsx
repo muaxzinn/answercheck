@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { IBM_Plex_Sans_Thai, Inter, JetBrains_Mono } from 'next/font/google';
+import { IBM_Plex_Sans_Thai, Inter, JetBrains_Mono, Sarabun } from 'next/font/google';
 import './globals.css';
 
 const inter = Inter({
@@ -19,6 +19,13 @@ const jetbrainsMono = JetBrains_Mono({
   subsets: ['latin'],
   weight: ['500', '600', '700'],
   variable: '--font-mono',
+  display: 'swap',
+});
+
+const sarabun = Sarabun({
+  subsets: ['thai', 'latin'],
+  weight: ['400', '500', '600', '700', '800'],
+  variable: '--font-sarabun',
   display: 'swap',
 });
 
@@ -43,7 +50,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="th"
-      className={`${inter.variable} ${ibmThai.variable} ${jetbrainsMono.variable} dark`}
+      className={`${inter.variable} ${ibmThai.variable} ${jetbrainsMono.variable} ${sarabun.variable} dark`}
       suppressHydrationWarning
     >
       <body className="bg-[#F5F5F3] text-[#18181B] dark:bg-[#0B0D11] dark:text-[#F4F4F5] font-sans antialiased min-h-dvh leading-relaxed selection:bg-indigo-500/20 ">

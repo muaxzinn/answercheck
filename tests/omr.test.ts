@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { scanOmrImage } from '@/lib/omr/engine';
-import { buildOmrLayout, renderOmrSheetSvg, type OmrSheetConfig } from '@/lib/omr/layout';
+import { buildOmrLayout, getPageDimensionsMm, renderOmrDocumentSvg, renderOmrSheetSvg, type OmrSheetConfig } from '@/lib/omr/layout';
 
 /**
  * Renders a synthetic RGBA raster image of an AnswerCheck OMR sheet
@@ -139,5 +139,36 @@ describe('OMR Layout & Pure TS Scanner Engine', () => {
         expect(q.answer).toBe(groundTruth[q.num]);
       }
     }
+  });
+
+  it('renders official Sarabun SVG for A4 full, A4 half-fold 2-up (portrait & landscape), and A5 single', () => {
+    const cfg: OmrSheetConfig = {
+      subjectName: 'ข้อสอบจริง A-Level TCAS69 — สายวิทย์-คณิต (พร้อมคลังเฉลยทางการ ทปอ.)',
+      chapterName: 'รหัส 64 ฟิสิกส์ (ตอนที่ 1 ปรนัย 25 ข้อ • เฉลยทางการครบ)',
+      numQuestions: 25,
+      choices: ['1', '2', '3', '4', '5'],
+    };
+
+    const a4Full = renderOmrDocumentSvg(cfg, { preset: 'a4_full', orientation: 'portrait', showStudentInfo: true });
+    expect(a4Full).toContain('Sarabun');
+    expect(a4Full).toContain('viewBox="0 0 210 297"');
+    expect(a4Full).toContain('clipPath');
+    expect(a4Full).toContain('คะแนนที่ได้');
+
+    const a4HalfLand = renderOmrDocumentSvg(cfg, { preset: 'a4_half_2up', orientation: 'landscape', showStudentInfo: true });
+    expect(a4HalfLand).toContain('viewBox="0 0 297 210"');
+    expect(a4HalfLand).toContain('stroke-dasharray="2.2,2.2"');
+    expect(a4HalfLand).toContain('omr-L');
+    expect(a4HalfLand).toContain('omr-R');
+
+    const a4HalfPort = renderOmrDocumentSvg(cfg, { preset: 'a4_half_2up', orientation: 'portrait', showStudentInfo: false });
+    expect(a4HalfPort).toContain('viewBox="0 0 210 297"');
+    expect(a4HalfPort).toContain('omr-T');
+    expect(a4HalfPort).toContain('omr-B');
+
+    const a5 = getPageDimensionsMm({ preset: 'a5_single', orientation: 'landscape' });
+    expect(a5.w).toBe(210);
+    expect(a5.h).toBe(148);
+    expect(a5.cssPageSize).toBe('A5 landscape');
   });
 });
