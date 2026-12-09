@@ -149,22 +149,24 @@ describe('OMR Layout & Pure TS Scanner Engine', () => {
       choices: ['1', '2', '3', '4', '5'],
     };
 
-    const a4Full = renderOmrDocumentSvg(cfg, { preset: 'a4_full', orientation: 'portrait', showStudentInfo: true });
+    const a4Full = renderOmrDocumentSvg(cfg, { preset: 'a4_full', orientation: 'portrait', showStudentName: true, showScoreBox: true });
     expect(a4Full).toContain('Sarabun');
     expect(a4Full).toContain('viewBox="0 0 210 297"');
     expect(a4Full).toContain('clipPath');
     expect(a4Full).toContain('คะแนนที่ได้');
 
-    const a4HalfLand = renderOmrDocumentSvg(cfg, { preset: 'a4_half_2up', orientation: 'landscape', showStudentInfo: true });
+    const a4HalfLand = renderOmrDocumentSvg(cfg, { preset: 'a4_half_2up', orientation: 'landscape', showStudentName: true, showScoreBox: true });
     expect(a4HalfLand).toContain('viewBox="0 0 297 210"');
     expect(a4HalfLand).toContain('stroke-dasharray="2.4,2.4"');
     expect(a4HalfLand).toContain('omr-L');
     expect(a4HalfLand).toContain('omr-R');
 
-    const a4HalfPort = renderOmrDocumentSvg(cfg, { preset: 'a4_half_2up', orientation: 'portrait', showStudentInfo: false });
+    const a4HalfPort = renderOmrDocumentSvg(cfg, { preset: 'a4_half_2up', orientation: 'portrait', showStudentName: false, showScoreBox: true });
     expect(a4HalfPort).toContain('viewBox="0 0 210 297"');
     expect(a4HalfPort).toContain('omr-T');
     expect(a4HalfPort).toContain('omr-B');
+    expect(a4HalfPort).not.toContain('ชื่อ–สกุล');
+    expect(a4HalfPort).toContain('คะแนนที่ได้');
 
     const a5 = getPageDimensionsMm({ preset: 'a5_single', orientation: 'landscape' });
     expect(a5.w).toBe(210);

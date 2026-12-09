@@ -15,13 +15,17 @@ export type OmrOrientation = 'portrait' | 'landscape';
 export interface OmrPrintOptions {
   preset: OmrPaperPreset;
   orientation: OmrOrientation;
-  showStudentInfo: boolean;
+  showStudentName: boolean;
+  showScoreBox: boolean;
+  /** @deprecated legacy fallback */
+  showStudentInfo?: boolean;
 }
 
 export const DEFAULT_OMR_PRINT_OPTIONS: OmrPrintOptions = {
   preset: 'a4_full',
   orientation: 'portrait',
-  showStudentInfo: true,
+  showStudentName: true,
+  showScoreBox: true,
 };
 
 export interface OmrBubble {
@@ -310,7 +314,9 @@ export function renderOmrPanelGroup(
   const bodyTop = headerTop + titleBarH;
   const infoFont = isCompact ? 2.75 : 3.35;
   const subFont = isCompact ? 2.45 : 2.95;
-  const lineGap = (headerH - titleBarH) / (options.showStudentInfo ? 3.25 : 2.4);
+  const showName = options.showStudentName ?? options.showStudentInfo ?? true;
+  const showScore = options.showScoreBox ?? options.showStudentInfo ?? true;
+  const lineGap = (headerH - titleBarH) / (showName ? 3.25 : 2.4);
 
   parts.push(`<g clip-path="url(#${clipPrefix}-left)">`);
   parts.push(
@@ -319,7 +325,7 @@ export function renderOmrPanelGroup(
   parts.push(
     `<text x="${(padX + 3.2).toFixed(2)}" y="${(bodyTop + lineGap * 1.9).toFixed(2)}" font-size="${subFont}" font-weight="700" fill="#0f172a">ชุดสอบ: <tspan font-weight="500" fill="#334155">${escapeXml(truncateText(config.chapterName || '—', maxChars))}</tspan></text>`
   );
-  if (options.showStudentInfo) {
+  if (showName) {
     const fieldLine = isCompact
       ? 'ชื่อ–สกุล __________________  วันที่ ___/___/___'
       : 'ชื่อ–สกุล __________________________   รหัส/เลขที่ ____________   วันที่ ____/____/____';
@@ -332,7 +338,7 @@ export function renderOmrPanelGroup(
   // Right side: Score Box + Marking Guide
   const rightPadX = dividerX + 2.8;
   const guideFont = isCompact ? 2.3 : 2.75;
-  if (options.showStudentInfo) {
+  if (showScore) {
     const scoreBoxH = (headerH - titleBarH) * 0.44;
     parts.push(
       `<line x1="${dividerX.toFixed(2)}" y1="${(bodyTop + scoreBoxH).toFixed(2)}" x2="${(padX + headerW).toFixed(2)}" y2="${(bodyTop + scoreBoxH).toFixed(2)}" stroke="#e2e8f0" stroke-width="0.3" />`

@@ -494,13 +494,24 @@ export function OmrPrintModal({
               <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer select-none">
                 <input
                   type="checkbox"
-                  checked={options.showStudentInfo}
+                  checked={options.showStudentName}
                   onChange={(e) =>
-                    setOptions((prev) => ({ ...prev, showStudentInfo: e.target.checked }))
+                    setOptions((prev) => ({ ...prev, showStudentName: e.target.checked }))
                   }
                   className="w-4 h-4 rounded accent-[#2563EB]"
                 />
-                <span>ช่องชื่อ &amp; คะแนน</span>
+                <span>ช่องชื่อ</span>
+              </label>
+              <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={options.showScoreBox}
+                  onChange={(e) =>
+                    setOptions((prev) => ({ ...prev, showScoreBox: e.target.checked }))
+                  }
+                  className="w-4 h-4 rounded accent-[#2563EB]"
+                />
+                <span>ช่องคะแนน</span>
               </label>
             </div>
           </div>
