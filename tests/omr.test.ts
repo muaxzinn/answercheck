@@ -188,4 +188,31 @@ describe('OMR Layout & Pure TS Scanner Engine', () => {
       expect(spec.inStandardRange).toBe(true);
     }
   });
+
+  it("supports granular per-sheet header fields (subject blank line + score only, no student name)", () => {
+    const cfg: OmrSheetConfig = {
+      subjectName: "ฟิสิกส์",
+      chapterName: "ชุดที่ 1",
+      numQuestions: 50,
+      choices: ["1", "2", "3", "4", "5"],
+    };
+
+    const subjectScoreOnly = renderOmrDocumentSvg(cfg, {
+      preset: "a4_full",
+      orientation: "portrait",
+      showSubjectField: true,
+      subjectBlankLine: true,
+      showChapterField: false,
+      showStudentName: false,
+      showDateField: false,
+      showScoreBox: true,
+      showMarkingGuide: false,
+    });
+    expect(subjectScoreOnly).toContain("วิชา:");
+    expect(subjectScoreOnly).toContain("____");
+    expect(subjectScoreOnly).toContain("คะแนนที่ได้");
+    expect(subjectScoreOnly).not.toContain("ชุดสอบ:");
+    expect(subjectScoreOnly).not.toContain("ชื่อ–สกุล");
+    expect(subjectScoreOnly).not.toContain("ห้ามกากบาท");
+  });
 });

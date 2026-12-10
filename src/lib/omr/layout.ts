@@ -17,6 +17,14 @@ export interface OmrPrintOptions {
   orientation: OmrOrientation;
   showStudentName: boolean;
   showScoreBox: boolean;
+  /** Granular per-sheet header controls */
+  showSubjectField?: boolean;
+  subjectBlankLine?: boolean;
+  showChapterField?: boolean;
+  chapterBlankLine?: boolean;
+  showDateField?: boolean;
+  showMarkingGuide?: boolean;
+  customHeaderTitle?: string;
   /** @deprecated legacy fallback */
   showStudentInfo?: boolean;
 }
@@ -328,15 +336,30 @@ export function renderOmrPanelGroup(
   const headerW = w - padX * 2;
   const titleBarH = isCompact ? 6.5 : 7.8;
 
-  // Score box + marking guide reserve on right side of header
-  const rightColW = isCompact ? Math.min(46, headerW * 0.36) : Math.min(62, headerW * 0.34);
+  // Resolve granular per-sheet header controls
+  const showSubject = options.showSubjectField ?? true;
+  const subjectBlank = options.subjectBlankLine ?? false;
+  const showChapter = options.showChapterField ?? true;
+  const chapterBlank = options.chapterBlankLine ?? false;
+  const showName = options.showStudentName ?? options.showStudentInfo ?? true;
+  const showDate = options.showDateField ?? false;
+  const showScore = options.showScoreBox ?? options.showStudentInfo ?? true;
+  const showGuide = options.showMarkingGuide ?? true;
+  const hasRightCol = showScore || showGuide;
+
+  // Score box + marking guide reserve on right side of header (omitted cleanly when both hidden)
+  const rightColW = hasRightCol
+    ? isCompact
+      ? Math.min(46, headerW * 0.36)
+      : Math.min(62, headerW * 0.34)
+    : 0;
   const dividerX = padX + headerW - rightColW;
   const leftTextMaxW = dividerX - padX - 4.5;
-  const maxChars = Math.max(24, Math.floor(leftTextMaxW / (isCompact ? 1.45 : 1.7)));
+  const maxChars = Math.max(22, Math.floor(leftTextMaxW / (isCompact ? 1.45 : 1.7)));
 
   // Strict clipPath for left info column so text can NEVER bleed across the divider line
   parts.push(
-    `<defs><clipPath id="${clipPrefix}-left"><rect x="${(padX + 2.5).toFixed(2)}" y="${(headerTop + titleBarH).toFixed(2)}" width="${(leftTextMaxW).toFixed(2)}" height="${(headerH - titleBarH - 0.5).toFixed(2)}" /></clipPath></defs>`
+    `<defs><clipPath id="${clipPrefix}-left"><rect x="${(padX + 2.5).toFixed(2)}" y="${(headerTop + titleBarH).toFixed(2)}" width="${leftTextMaxW.toFixed(2)}" height="${(headerH - titleBarH - 0.5).toFixed(2)}" /></clipPath></defs>`
   );
 
   // Outer official header box
@@ -351,48 +374,85 @@ export function renderOmrPanelGroup(
 
   const titleFontSize = isCompact ? 3.3 : 4.1;
   const badgeFontSize = isCompact ? 2.5 : 3.0;
+  const headerBarTitle = (options.customHeaderTitle || "").trim() || "กระดาษคำตอบแบบปรนัย (OMR) • AnswerCheck";
   parts.push(
-    `<text x="${(padX + 3.2).toFixed(2)}" y="${(headerTop + titleBarH * 0.68).toFixed(2)}" font-size="${titleFontSize}" font-weight="700" fill="#ffffff">กระดาษคำตอบแบบปรนัย (OMR) • AnswerCheck</text>`
+    `<text x="${(padX + 3.2).toFixed(2)}" y="${(headerTop + titleBarH * 0.68).toFixed(2)}" font-size="${titleFontSize}" font-weight="700" fill="#ffffff">${escapeXml(headerBarTitle)}</text>`
   );
   parts.push(
-    `<text x="${(padX + headerW - 3.2).toFixed(2)}" y="${(headerTop + titleBarH * 0.67).toFixed(2)}" font-size="${badgeFontSize}" font-weight="600" text-anchor="end" fill="#cbd5e1">${config.numQuestions} ข้อ • ตัวเลือก ${escapeXml(config.choices.join(' '))}</text>`
+    `<text x="${(padX + headerW - 3.2).toFixed(2)}" y="${(headerTop + titleBarH * 0.67).toFixed(2)}" font-size="${badgeFontSize}" font-weight="600" text-anchor="end" fill="#cbd5e1">${config.numQuestions} ข้อ • ตัวเลือก ${escapeXml(config.choices.join(" "))}</text>`
   );
 
   // Vertical divider between left exam metadata & right score/guide box
-  parts.push(
-    `<line x1="${dividerX.toFixed(2)}" y1="${(headerTop + titleBarH).toFixed(2)}" x2="${dividerX.toFixed(2)}" y2="${(headerTop + headerH).toFixed(2)}" stroke="#cbd5e1" stroke-width="0.35" />`
-  );
+  if (hasRightCol) {
+    parts.push(
+      `<line x1="${dividerX.toFixed(2)}" y1="${(headerTop + titleBarH).toFixed(2)}" x2="${dividerX.toFixed(2)}" y2="${(headerTop + headerH).toFixed(2)}" stroke="#cbd5e1" stroke-width="0.35" />`
+    );
+  }
 
-  // Left info block (strictly clipped)
+  // Left info block (dynamically distributed vertically based on active fields)
   const bodyTop = headerTop + titleBarH;
-  const infoFont = isCompact ? 2.75 : 3.35;
-  const subFont = isCompact ? 2.45 : 2.95;
-  const showName = options.showStudentName ?? options.showStudentInfo ?? true;
-  const showScore = options.showScoreBox ?? options.showStudentInfo ?? true;
-  const lineGap = (headerH - titleBarH) / (showName ? 3.25 : 2.4);
+  const bodyH = headerH - titleBarH;
+  const infoFont = isCompact ? 2.85 : 3.45;
+  const subFont = isCompact ? 2.5 : 3.0;
+  const blankBar = isCompact ? (hasRightCol ? "________________________" : "________________________________________") : hasRightCol ? "__________________________________" : "________________________________________________________";
+
+  const leftLines: Array<{ fontSize: number; content: string }> = [];
+  if (showSubject) {
+    leftLines.push({
+      fontSize: infoFont,
+      content: subjectBlank
+        ? `วิชา: <tspan font-weight="400" fill="#64748b">${blankBar}</tspan>`
+        : `วิชา: <tspan font-weight="500" fill="#334155">${escapeXml(truncateText(config.subjectName || "—", maxChars))}</tspan>`,
+    });
+  }
+  if (showChapter) {
+    leftLines.push({
+      fontSize: subFont,
+      content: chapterBlank
+        ? `ชุดสอบ: <tspan font-weight="400" fill="#64748b">${blankBar}</tspan>`
+        : `ชุดสอบ: <tspan font-weight="500" fill="#334155">${escapeXml(truncateText(config.chapterName || "—", maxChars))}</tspan>`,
+    });
+  }
+  if (showName && showDate) {
+    const combined = isCompact
+      ? "ชื่อ–สกุล __________________  วันที่ ___/___/___"
+      : "ชื่อ–สกุล __________________________   วันที่ ____/____/____";
+    leftLines.push({
+      fontSize: subFont - 0.1,
+      content: `<tspan font-weight="500" fill="#475569">${combined}</tspan>`,
+    });
+  } else if (showName) {
+    const nameLine = isCompact
+      ? "ชื่อ–สกุล ________________________"
+      : "ชื่อ–สกุล ______________________________   รหัส/เลขที่ ____________";
+    leftLines.push({
+      fontSize: subFont - 0.1,
+      content: `<tspan font-weight="500" fill="#475569">${nameLine}</tspan>`,
+    });
+  } else if (showDate) {
+    leftLines.push({
+      fontSize: subFont - 0.1,
+      content: `<tspan font-weight="700" fill="#0f172a">วันที่:</tspan> <tspan font-weight="400" fill="#64748b">______ / ______ / ____________</tspan>`,
+    });
+  }
 
   parts.push(`<g clip-path="url(#${clipPrefix}-left)">`);
-  parts.push(
-    `<text x="${(padX + 3.2).toFixed(2)}" y="${(bodyTop + lineGap * 0.95).toFixed(2)}" font-size="${infoFont}" font-weight="700" fill="#0f172a">วิชา: <tspan font-weight="500" fill="#334155">${escapeXml(truncateText(config.subjectName || '—', maxChars))}</tspan></text>`
-  );
-  parts.push(
-    `<text x="${(padX + 3.2).toFixed(2)}" y="${(bodyTop + lineGap * 1.9).toFixed(2)}" font-size="${subFont}" font-weight="700" fill="#0f172a">ชุดสอบ: <tspan font-weight="500" fill="#334155">${escapeXml(truncateText(config.chapterName || '—', maxChars))}</tspan></text>`
-  );
-  if (showName) {
-    const fieldLine = isCompact
-      ? 'ชื่อ–สกุล __________________  วันที่ ___/___/___'
-      : 'ชื่อ–สกุล __________________________   รหัส/เลขที่ ____________   วันที่ ____/____/____';
-    parts.push(
-      `<text x="${(padX + 3.2).toFixed(2)}" y="${(bodyTop + lineGap * 2.85).toFixed(2)}" font-size="${(subFont - 0.15).toFixed(2)}" fill="#475569">${fieldLine}</text>`
-    );
+  if (leftLines.length > 0) {
+    const step = bodyH / (leftLines.length + 0.55);
+    leftLines.forEach((line, idx) => {
+      const y = bodyTop + step * (idx + 0.85);
+      parts.push(
+        `<text x="${(padX + 3.2).toFixed(2)}" y="${y.toFixed(2)}" font-size="${line.fontSize.toFixed(2)}" font-weight="700" fill="#0f172a">${line.content}</text>`
+      );
+    });
   }
   parts.push(`</g>`);
 
-  // Right side: Score Box + Marking Guide
+  // Right side: Score Box + Marking Guide (each independently toggleable)
   const rightPadX = dividerX + 2.8;
   const guideFont = isCompact ? 2.3 : 2.75;
-  if (showScore) {
-    const scoreBoxH = (headerH - titleBarH) * 0.44;
+  if (showScore && showGuide) {
+    const scoreBoxH = bodyH * 0.44;
     parts.push(
       `<line x1="${dividerX.toFixed(2)}" y1="${(bodyTop + scoreBoxH).toFixed(2)}" x2="${(padX + headerW).toFixed(2)}" y2="${(bodyTop + scoreBoxH).toFixed(2)}" stroke="#e2e8f0" stroke-width="0.3" />`
     );
@@ -403,7 +463,7 @@ export function renderOmrPanelGroup(
       `<text x="${(padX + headerW - 3).toFixed(2)}" y="${(bodyTop + scoreBoxH * 0.68).toFixed(2)}" font-size="${(guideFont + 0.5).toFixed(2)}" font-weight="700" text-anchor="end" fill="#0f172a">______ / ${config.numQuestions}</text>`
     );
     const gTop = bodyTop + scoreBoxH;
-    const gH = headerH - titleBarH - scoreBoxH;
+    const gH = bodyH - scoreBoxH;
     const cR = isCompact ? 1.45 : 1.75;
     parts.push(
       `<circle cx="${(rightPadX + cR + 0.5).toFixed(2)}" cy="${(gTop + gH * 0.34).toFixed(2)}" r="${cR}" fill="#0f172a" />`
@@ -422,7 +482,15 @@ export function renderOmrPanelGroup(
     parts.push(
       `<text x="${(rightPadX + cR * 2 + 2).toFixed(2)}" y="${(badY + 0.85).toFixed(2)}" font-size="${(guideFont - 0.15).toFixed(2)}" fill="#64748b">ห้ามกากบาท/ขีดทับมุมดำ</text>`
     );
-  } else {
+  } else if (showScore && !showGuide) {
+    const scoreMidY = bodyTop + bodyH * 0.5;
+    parts.push(
+      `<text x="${(dividerX + rightColW / 2).toFixed(2)}" y="${(scoreMidY - 2.6).toFixed(2)}" font-size="${(guideFont + 0.2).toFixed(2)}" font-weight="700" text-anchor="middle" fill="#475569">คะแนนที่ได้</text>`
+    );
+    parts.push(
+      `<text x="${(dividerX + rightColW / 2).toFixed(2)}" y="${(scoreMidY + 4.4).toFixed(2)}" font-size="${(guideFont + 1.4).toFixed(2)}" font-weight="800" text-anchor="middle" fill="#0f172a">________ / ${config.numQuestions}</text>`
+    );
+  } else if (!showScore && showGuide) {
     const cR = isCompact ? 1.55 : 1.9;
     parts.push(
       `<text x="${rightPadX.toFixed(2)}" y="${(bodyTop + 5).toFixed(2)}" font-size="${guideFont}" font-weight="700" fill="#0f172a">วิธีฝนให้สแกนแม่นยำ</text>`

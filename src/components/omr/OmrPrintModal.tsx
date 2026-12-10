@@ -7,13 +7,19 @@ import {
   ChevronRight,
   Download,
   FileText,
+  LayoutList,
   Printer,
   Scissors,
+  SlidersHorizontal,
   X,
 } from 'lucide-react';
 import {
   computeSaddleStitchImposition,
+  DEFAULT_BOOKLET_COVER_OPTIONS,
   renderBookletSpreadSvg,
+  type BookletBackCoverStyle,
+  type BookletCoverOptions,
+  type BookletCoverStyle,
 } from '@/lib/omr/booklet';
 import {
   DEFAULT_OMR_PRINT_OPTIONS,
@@ -32,6 +38,8 @@ interface OmrPrintModalProps {
   config: OmrSheetConfig;
   customizable?: boolean;
 }
+
+type StudioTab = 'paper' | 'header' | 'cover';
 
 const PAPER_PRESETS: Array<{
   id: OmrPaperPreset;
@@ -76,17 +84,70 @@ const BOOKLET_COPIES = [
   { count: 10, label: 'เล่ม 10 แผ่น' },
 ];
 
+const COVER_STYLES: Array<{ id: BookletCoverStyle; label: string; desc: string }> = [
+  { id: 'blank', label: 'ว่างเปล่า', desc: 'หน้าขาวโล่ง ไม่มีข้อความ' },
+  { id: 'minimal', label: 'เรียบ', desc: 'เฉพาะหัวข้อและจำนวนข้อ' },
+  { id: 'standard', label: 'มาตรฐาน', desc: 'หัวข้อ + ช่องกรอกข้อมูล' },
+  { id: 'none', label: 'ไม่มีปก', desc: 'เริ่มหน้า 1 ทันที' },
+];
+
 function stripCentralLabel(str: string, fallback: string): string {
   const cleaned = str.replace(/ส่วนกลาง|กลาง/g, '').replace(/\s+/g, ' ').trim();
   return cleaned || fallback;
 }
 
+function escapeHtml(str: string): string {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
 function renderStandardFullCoverHtml(
   cfg: OmrSheetConfig,
   dims: { w: number; h: number },
-  copies: number
-) {
-  const title = stripCentralLabel(cfg.subjectName, `กระดาษคำตอบ ${cfg.numQuestions} ข้อ`).replace(/[<>]/g, '');
+  copies: number,
+  coverOpts: BookletCoverOptions
+): string {
+  if (coverOpts.style === 'none') return '';
+
+  // Pure blank white cover page
+  if (coverOpts.style === 'blank') {
+    return `<section class="page" style="width:${dims.w}mm;height:${dims.h}mm;background:#ffffff;page-break-after:always;"></section>`;
+  }
+
+  const defaultTitle = stripCentralLabel(cfg.subjectName, `กระดาษคำตอบ ${cfg.numQuestions} ข้อ`);
+  const title = escapeHtml((coverOpts.title ?? '').trim() || defaultTitle);
+  const subtitle = escapeHtml(
+    (coverOpts.subtitle ?? '').trim() ||
+      `จำนวน ${cfg.numQuestions} ข้อ • ตัวเลือก ${cfg.choices.join(' ')} • ทั้งหมด ${copies} แผ่น`
+  );
+
+  if (coverOpts.style === 'minimal') {
+    return `
+    <section class="page" style="width:${dims.w}mm;height:${dims.h}mm;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24mm 20mm;background:#ffffff;color:#0f172a;page-break-after:always;text-align:center;">
+      <div style="width:42mm;height:1.5mm;background:#2563EB;border-radius:1mm;margin-bottom:8mm;"></div>
+      <h1 style="font-size:26pt;font-weight:800;margin:0 0 4mm 0;">${title}</h1>
+      <p style="font-size:13pt;color:#475569;margin:0;">${subtitle}</p>
+    </section>`;
+  }
+
+  const rows: string[] = [];
+  if (coverOpts.showName) {
+    rows.push('<div><strong>ชื่อ–สกุล:</strong> ____________________________________</div>');
+  }
+  if (coverOpts.showSubject ?? true) {
+    rows.push('<div><strong>วิชา / ชุดสอบ:</strong> ________________________________</div>');
+  }
+  if (coverOpts.showDate) {
+    rows.push('<div><strong>เริ่มใช้เมื่อวันที่:</strong> _______ / _______ / _____________</div>');
+  }
+
+  const infoCard =
+    rows.length > 0
+      ? `<div style="max-width:120mm;margin:0 auto;text-align:left;border:1px solid #cbd5e1;border-radius:4mm;padding:7mm 8mm;font-size:12pt;line-height:2.2;">${rows.join('')}</div>`
+      : '';
+
   return `
   <section class="page" style="width:${dims.w}mm;height:${dims.h}mm;display:flex;flex-direction:column;justify-content:space-between;padding:24mm 20mm;background:#ffffff;color:#0f172a;page-break-after:always;">
     <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1.5px solid #0f172a;padding-bottom:6mm;">
@@ -97,14 +158,8 @@ function renderStandardFullCoverHtml(
     </div>
     <div style="text-align:center;margin:auto 0;">
       <h1 style="font-size:26pt;font-weight:800;margin:0 0 4mm 0;">${title}</h1>
-      <p style="font-size:13pt;color:#475569;margin:0 0 10mm 0;">
-        จำนวน ${cfg.numQuestions} ข้อ • ตัวเลือก ${cfg.choices.join(' ')} • ทั้งหมด ${copies} แผ่น
-      </p>
-      <div style="max-width:120mm;margin:0 auto;text-align:left;border:1px solid #cbd5e1;border-radius:4mm;padding:7mm 8mm;font-size:12pt;line-height:2.2;">
-        <div><strong>ชื่อ–สกุล:</strong> ____________________________________</div>
-        <div><strong>วิชา / ชุดสอบ:</strong> ________________________________</div>
-        <div><strong>เริ่มใช้เมื่อวันที่:</strong> _______ / _______ / _____________</div>
-      </div>
+      <p style="font-size:13pt;color:#475569;margin:0 0 10mm 0;">${subtitle}</p>
+      ${infoCard}
     </div>
     <div style="text-align:center;font-size:9.5pt;color:#64748b;border-top:1px solid #e2e8f0;padding-top:4mm;">
       AnswerCheck • วางกระดาษให้เห็นกรอบสี่เหลี่ยมดำทั้ง 4 มุมขณะสแกน
@@ -118,52 +173,98 @@ export function OmrPrintModal({
   config,
   customizable = false,
 }: OmrPrintModalProps) {
-  const [options, setOptions] = useState<OmrPrintOptions>(DEFAULT_OMR_PRINT_OPTIONS);
+  const [activeTab, setActiveTab] = useState<StudioTab>('paper');
+  const [options, setOptions] = useState<OmrPrintOptions>(() => ({
+    ...DEFAULT_OMR_PRINT_OPTIONS,
+    showSubjectField: true,
+    subjectBlankLine: customizable,
+    showChapterField: !customizable,
+    chapterBlankLine: false,
+    showStudentName: false,
+    showDateField: false,
+    showScoreBox: true,
+    showMarkingGuide: true,
+    customHeaderTitle: '',
+  }));
   const [numQuestions, setNumQuestions] = useState(config.numQuestions);
   const [choices, setChoices] = useState<string[]>(config.choices);
   const [customChoiceOpen, setCustomChoiceOpen] = useState(false);
   const [customChoiceInput, setCustomChoiceInput] = useState(config.choices.join(', '));
+  const [customSubjectText, setCustomSubjectText] = useState('');
+  const [customChapterText, setCustomChapterText] = useState('');
   const [copies, setCopies] = useState(1);
-  const [includeCover, setIncludeCover] = useState(true);
+  const [coverOpts, setCoverOpts] = useState<BookletCoverOptions>({
+    ...DEFAULT_BOOKLET_COVER_OPTIONS,
+    title: '',
+  });
   const [previewSpreadIdx, setPreviewSpreadIdx] = useState(0);
 
   useEffect(() => {
     if (open) {
+      setActiveTab('paper');
       setNumQuestions(config.numQuestions);
       setChoices(config.choices);
       setCustomChoiceInput(config.choices.join(', '));
       setCustomChoiceOpen(false);
+      setCustomSubjectText(
+        customizable ? '' : stripCentralLabel(config.subjectName, '')
+      );
+      setCustomChapterText(
+        customizable ? '' : stripCentralLabel(config.chapterName, '')
+      );
+      setOptions({
+        ...DEFAULT_OMR_PRINT_OPTIONS,
+        showSubjectField: true,
+        subjectBlankLine: customizable,
+        showChapterField: !customizable,
+        chapterBlankLine: false,
+        showStudentName: false,
+        showDateField: false,
+        showScoreBox: true,
+        showMarkingGuide: true,
+        customHeaderTitle: '',
+      });
+      setCoverOpts({
+        ...DEFAULT_BOOKLET_COVER_OPTIONS,
+        title: '',
+      });
       setCopies(1);
       setPreviewSpreadIdx(0);
     }
-  }, [open, config.numQuestions, config.choices]);
+  }, [open, config.numQuestions, config.choices, config.subjectName, config.chapterName, customizable]);
 
-  const effectiveConfig: OmrSheetConfig = useMemo(
-    () => ({
-      ...config,
-      subjectName: customizable
+  const effectiveConfig: OmrSheetConfig = useMemo(() => {
+    const resolvedSubject =
+      customSubjectText.trim() ||
+      (customizable
         ? `กระดาษคำตอบ ${numQuestions} ข้อ`
-        : stripCentralLabel(config.subjectName, `กระดาษคำตอบ ${numQuestions} ข้อ`),
-      chapterName: stripCentralLabel(config.chapterName, 'แบบปรนัยมาตรฐาน'),
+        : stripCentralLabel(config.subjectName, `กระดาษคำตอบ ${numQuestions} ข้อ`));
+    const resolvedChapter =
+      customChapterText.trim() ||
+      stripCentralLabel(config.chapterName, 'แบบปรนัยมาตรฐาน');
+
+    return {
+      ...config,
+      subjectName: resolvedSubject,
+      chapterName: resolvedChapter,
       numQuestions: Math.max(1, Math.min(100, Number(numQuestions) || 30)),
       choices,
-    }),
-    [config, customizable, numQuestions, choices]
-  );
+    };
+  }, [config, customizable, numQuestions, choices, customSubjectText, customChapterText]);
 
   // Adobe Saddle-Stitch Booklet mode activates whenever A4 Half-Fold 2-up + >1 physical sheet
   const isSaddleBooklet = options.preset === 'a4_half_2up' && copies > 1;
 
   const effectiveOptions: OmrPrintOptions = useMemo(
-    () =>
-      isSaddleBooklet
-        ? { ...options, orientation: 'landscape' }
-        : options,
+    () => (isSaddleBooklet ? { ...options, orientation: 'landscape' } : options),
     [options, isSaddleBooklet]
   );
 
   const dims = useMemo(() => getPageDimensionsMm(effectiveOptions), [effectiveOptions]);
-  const bubbleSpec = useMemo(() => inspectOmrBubbleSpec(effectiveConfig, effectiveOptions), [effectiveConfig, effectiveOptions]);
+  const bubbleSpec = useMemo(
+    () => inspectOmrBubbleSpec(effectiveConfig, effectiveOptions),
+    [effectiveConfig, effectiveOptions]
+  );
 
   const bookletSheets = useMemo(
     () => (isSaddleBooklet ? computeSaddleStitchImposition(copies) : []),
@@ -185,15 +286,27 @@ export function OmrPrintModal({
         effectiveOptions,
         currentSpread,
         totalBookletPages,
-        includeCover
+        coverOpts
       );
     }
     return renderOmrDocumentSvg(effectiveConfig, effectiveOptions);
-  }, [isSaddleBooklet, currentSpread, effectiveConfig, effectiveOptions, totalBookletPages, includeCover]);
+  }, [isSaddleBooklet, currentSpread, effectiveConfig, effectiveOptions, totalBookletPages, coverOpts]);
 
   if (!open) return null;
 
-  const isCanonicalScan = effectiveOptions.preset === 'a4_full' && effectiveOptions.orientation === 'portrait';
+  const isCanonicalScan =
+    effectiveOptions.preset === 'a4_full' && effectiveOptions.orientation === 'portrait';
+
+  const handleSwitchTab = (tab: StudioTab) => {
+    setActiveTab(tab);
+    if (isSaddleBooklet) {
+      if (tab === 'cover') {
+        setPreviewSpreadIdx(0); // Sheet 1 Front = Back Cover | Front Cover
+      } else if (tab === 'header' && safeSpreadIdx === 0 && coverOpts.style !== 'none' && allSpreads.length > 1) {
+        setPreviewSpreadIdx(1); // Jump to Sheet 1 Back so user sees answer sheet header live
+      }
+    }
+  };
 
   const handleSelectPreset = (preset: OmrPaperPreset) => {
     const meta = PAPER_PRESETS.find((p) => p.id === preset);
@@ -203,6 +316,40 @@ export function OmrPrintModal({
       orientation: meta?.defaultOrientation ?? prev.orientation,
     }));
     setPreviewSpreadIdx(0);
+  };
+
+  const applyHeaderQuickPreset = (mode: 'subject_score' | 'full' | 'minimal') => {
+    if (mode === 'subject_score') {
+      setOptions((prev) => ({
+        ...prev,
+        showSubjectField: true,
+        showChapterField: false,
+        showStudentName: false,
+        showDateField: false,
+        showScoreBox: true,
+        showMarkingGuide: false,
+      }));
+    } else if (mode === 'full') {
+      setOptions((prev) => ({
+        ...prev,
+        showSubjectField: true,
+        showChapterField: true,
+        showStudentName: true,
+        showDateField: true,
+        showScoreBox: true,
+        showMarkingGuide: true,
+      }));
+    } else {
+      setOptions((prev) => ({
+        ...prev,
+        showSubjectField: false,
+        showChapterField: false,
+        showStudentName: false,
+        showDateField: false,
+        showScoreBox: true,
+        showMarkingGuide: false,
+      }));
+    }
   };
 
   const openPrintDocument = (titleSuffix: string, pagesHtml: string) => {
@@ -278,7 +425,7 @@ export function OmrPrintModal({
           effectiveOptions,
           sp,
           totalBookletPages,
-          includeCover
+          coverOpts
         );
         const isLast = idx === targetSpreads.length - 1;
         return `<div class="page" style="${isLast ? '' : 'page-break-after:always;'}">${svg}</div>`;
@@ -296,9 +443,7 @@ export function OmrPrintModal({
 
   const handlePrintStandard = () => {
     const coverHtml =
-      copies > 1 && includeCover
-        ? renderStandardFullCoverHtml(effectiveConfig, dims, copies)
-        : '';
+      copies > 1 ? renderStandardFullCoverHtml(effectiveConfig, dims, copies, coverOpts) : '';
     const pagesHtml = Array.from({ length: copies }, (_, idx) => {
       const isLast = idx === copies - 1;
       return `<div class="page" style="${isLast ? '' : 'page-break-after:always;'}">${previewSvg}</div>`;
@@ -331,9 +476,10 @@ export function OmrPrintModal({
               {customizable ? 'ตั้งค่าและดาวน์โหลดกระดาษคำตอบ PDF' : 'ปริ้นกระดาษคำตอบ OMR'}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 truncate tabular-nums">
-              {effectiveConfig.subjectName} • {effectiveConfig.numQuestions} ข้อ • วงฝน Ø {bubbleSpec.diameterMm} mm • {bubbleSpec.columns} คอลัมน์ • {dims.label}
+              {effectiveConfig.numQuestions} ข้อ • วงฝน Ø {bubbleSpec.diameterMm} mm •{' '}
+              {bubbleSpec.columns} คอลัมน์ • {dims.label}
               {isSaddleBooklet
-                ? ` • เข้าเล่ม A5 ทั้งหมด ${totalBookletPages} หน้า (${copies} แผ่น A4)`
+                ? ` • เข้าเล่ม A5 ${totalBookletPages} หน้า (${copies} แผ่น)`
                 : copies > 1
                   ? ` • รวม ${copies} แผ่น`
                   : ''}
@@ -349,224 +495,520 @@ export function OmrPrintModal({
           </button>
         </div>
 
-        {/* Studio Controls */}
-        <div className="px-4 sm:px-5 py-3 border-b border-[#E5E5E0] dark:border-[#262B36] bg-[#F8F8F7] dark:bg-[#0F1115] space-y-2.5 shrink-0 max-h-[40dvh] overflow-y-auto">
-          {customizable && (
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-black/[0.06] dark:border-white/[0.07]">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-xs font-bold text-slate-600 dark:text-slate-300">จำนวนข้อ:</span>
-                {[20, 30, 50, 100].map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    onClick={() => setNumQuestions(n)}
-                    className={`min-h-[30px] px-2.5 rounded-lg text-xs font-bold font-mono tabular-nums border ${
-                      numQuestions === n
-                        ? 'bg-[#2563EB] text-white border-[#2563EB]'
-                        : 'bg-white dark:bg-[#161920] border-[#E5E5E0] dark:border-[#262B36]'
-                    }`}
-                  >
-                    {n}
-                  </button>
-                ))}
-                <input
-                  type="number"
-                  min={1}
-                  max={100}
-                  aria-label="กำหนดจำนวนข้อเอง"
-                  value={numQuestions}
-                  onChange={(e) => setNumQuestions(Math.max(1, Math.min(100, Number(e.target.value) || 1)))}
-                  className="w-16 min-h-[30px] px-2 rounded-lg bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] text-xs font-mono font-bold text-center tabular-nums"
-                />
-              </div>
+        {/* 3-Tab Studio Switcher */}
+        <div className="px-4 sm:px-5 pt-2.5 pb-2 border-b border-[#E5E5E0] dark:border-[#262B36] bg-white dark:bg-[#161920] flex items-center gap-1.5 shrink-0">
+          {(
+            [
+              { id: 'paper', label: 'กระดาษ & ข้อสอบ', icon: FileText },
+              { id: 'header', label: 'หัวกระดาษ', icon: LayoutList },
+              { id: 'cover', label: 'หน้าปก', icon: BookOpen },
+            ] as const
+          ).map((t) => {
+            const Icon = t.icon;
+            const active = activeTab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => handleSwitchTab(t.id)}
+                className={`min-h-[34px] px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                  active
+                    ? 'bg-[#2563EB] text-white shadow-sm'
+                    : 'bg-[#F8F8F7] dark:bg-[#0F1115] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1D212B]'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5 shrink-0" />
+                <span>{t.label}</span>
+              </button>
+            );
+          })}
+        </div>
 
-              <div className="flex items-center gap-1 flex-wrap">
-                <span className="text-xs font-bold text-slate-600 dark:text-slate-300 mr-0.5">ตัวเลือก:</span>
-                {CHOICE_PRESETS.map((p) => {
-                  const active = !customChoiceOpen && choices.join(',') === p.choices.join(',');
-                  return (
+        {/* Studio Controls Body */}
+        <div className="px-4 sm:px-5 py-3 border-b border-[#E5E5E0] dark:border-[#262B36] bg-[#F8F8F7] dark:bg-[#0F1115] space-y-2.5 shrink-0 max-h-[38dvh] overflow-y-auto">
+          {activeTab === 'paper' && (
+            <>
+              {customizable && (
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-black/[0.06] dark:border-white/[0.07]">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                      จำนวนข้อ:
+                    </span>
+                    {[20, 30, 50, 100].map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        onClick={() => setNumQuestions(n)}
+                        className={`min-h-[30px] px-2.5 rounded-lg text-xs font-bold font-mono tabular-nums border ${
+                          numQuestions === n
+                            ? 'bg-[#2563EB] text-white border-[#2563EB]'
+                            : 'bg-white dark:bg-[#161920] border-[#E5E5E0] dark:border-[#262B36]'
+                        }`}
+                      >
+                        {n}
+                      </button>
+                    ))}
+                    <input
+                      type="number"
+                      min={1}
+                      max={100}
+                      aria-label="กำหนดจำนวนข้อเอง"
+                      value={numQuestions}
+                      onChange={(e) =>
+                        setNumQuestions(Math.max(1, Math.min(100, Number(e.target.value) || 1)))
+                      }
+                      className="w-16 min-h-[30px] px-2 rounded-lg bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] text-xs font-mono font-bold text-center tabular-nums"
+                    />
+                  </div>
+
+                  <div className="flex items-center gap-1 flex-wrap">
+                    <span className="text-xs font-bold text-slate-600 dark:text-slate-300 mr-0.5">
+                      ตัวเลือก:
+                    </span>
+                    {CHOICE_PRESETS.map((p) => {
+                      const active = !customChoiceOpen && choices.join(',') === p.choices.join(',');
+                      return (
+                        <button
+                          key={p.label}
+                          type="button"
+                          onClick={() => {
+                            setCustomChoiceOpen(false);
+                            setChoices(p.choices);
+                            setCustomChoiceInput(p.choices.join(', '));
+                          }}
+                          className={`min-h-[30px] px-2 rounded-lg text-xs font-semibold border ${
+                            active
+                              ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 border-transparent'
+                              : 'bg-white dark:bg-[#161920] border-[#E5E5E0] dark:border-[#262B36]'
+                          }`}
+                        >
+                          {p.label}
+                        </button>
+                      );
+                    })}
                     <button
-                      key={p.label}
                       type="button"
-                      onClick={() => {
-                        setCustomChoiceOpen(false);
-                        setChoices(p.choices);
-                        setCustomChoiceInput(p.choices.join(', '));
-                      }}
+                      onClick={() => setCustomChoiceOpen((v) => !v)}
                       className={`min-h-[30px] px-2 rounded-lg text-xs font-semibold border ${
-                        active
-                          ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 border-transparent'
+                        customChoiceOpen
+                          ? 'bg-[#2563EB] text-white border-[#2563EB]'
                           : 'bg-white dark:bg-[#161920] border-[#E5E5E0] dark:border-[#262B36]'
                       }`}
                     >
-                      {p.label}
+                      กำหนดเอง
+                    </button>
+                    {customChoiceOpen && (
+                      <input
+                        type="text"
+                        aria-label="กำหนดตัวเลือกเอง"
+                        value={customChoiceInput}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setCustomChoiceInput(val);
+                          const parsed = val
+                            .split(/[,\s]+/)
+                            .map((item) => item.trim())
+                            .filter(Boolean)
+                            .slice(0, 5);
+                          if (parsed.length >= 2) {
+                            setChoices(parsed);
+                          }
+                        }}
+                        placeholder="เช่น 1, 2, 3, 4 หรือ ถูก, ผิด"
+                        className="w-40 min-h-[30px] px-2.5 rounded-lg bg-white dark:bg-[#161920] border border-[#2563EB] text-xs font-medium"
+                      />
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Paper Size Presets */}
+              <div className="grid grid-cols-3 gap-2">
+                {PAPER_PRESETS.map((preset) => {
+                  const active = options.preset === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => handleSelectPreset(preset.id)}
+                      className={`p-2 sm:p-2.5 rounded-xl border text-left transition-colors ${
+                        active
+                          ? 'bg-[#2563EB] text-white border-[#2563EB] shadow-sm'
+                          : 'bg-white dark:bg-[#161920] border-[#E5E5E0] dark:border-[#262B36] hover:border-blue-400'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5 text-xs font-bold">
+                        {preset.id === 'a4_half_2up' ? (
+                          <Scissors className="w-3.5 h-3.5 shrink-0" />
+                        ) : (
+                          <FileText className="w-3.5 h-3.5 shrink-0" />
+                        )}
+                        <span className="truncate">{preset.label}</span>
+                      </div>
+                      <div
+                        className={`text-[10px] sm:text-[11px] mt-0.5 truncate ${
+                          active ? 'text-blue-100' : 'text-slate-500 dark:text-slate-400'
+                        }`}
+                      >
+                        {preset.desc}
+                      </div>
                     </button>
                   );
                 })}
-                <button
-                  type="button"
-                  onClick={() => setCustomChoiceOpen((v) => !v)}
-                  className={`min-h-[30px] px-2 rounded-lg text-xs font-semibold border ${
-                    customChoiceOpen
-                      ? 'bg-[#2563EB] text-white border-[#2563EB]'
-                      : 'bg-white dark:bg-[#161920] border-[#E5E5E0] dark:border-[#262B36]'
-                  }`}
-                >
-                  กำหนดเอง
-                </button>
-                {customChoiceOpen && (
-                  <input
-                    type="text"
-                    aria-label="กำหนดตัวเลือกเอง"
-                    value={customChoiceInput}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setCustomChoiceInput(val);
-                      const parsed = val
-                        .split(/[,\s]+/)
-                        .map((item) => item.trim())
-                        .filter(Boolean)
-                        .slice(0, 5);
-                      if (parsed.length >= 2) {
-                        setChoices(parsed);
-                      }
-                    }}
-                    placeholder="เช่น 1, 2, 3, 4 หรือ ถูก, ผิด"
-                    className="w-40 min-h-[30px] px-2.5 rounded-lg bg-white dark:bg-[#161920] border border-[#2563EB] text-xs font-medium"
-                  />
+              </div>
+
+              {/* Orientation + Single Sheet vs Booklet */}
+              <div className="flex flex-wrap items-center gap-2">
+                {!isSaddleBooklet && (
+                  <div className="inline-flex items-center gap-1 p-0.5 rounded-xl bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36]">
+                    {(
+                      [
+                        ['portrait', 'แนวตั้ง'],
+                        ['landscape', 'แนวนอน'],
+                      ] as const
+                    ).map(([orient, label]) => (
+                      <button
+                        key={orient}
+                        type="button"
+                        onClick={() => setOptions((prev) => ({ ...prev, orientation: orient }))}
+                        className={`min-h-[30px] px-2.5 rounded-lg text-xs font-semibold transition-colors ${
+                          options.orientation === orient
+                            ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                            : 'text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                <div className="inline-flex items-center gap-1 p-0.5 rounded-xl bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36]">
+                  <BookOpen className="w-3.5 h-3.5 text-slate-400 ml-1.5 shrink-0" />
+                  {BOOKLET_COPIES.map((b) => (
+                    <button
+                      key={b.count}
+                      type="button"
+                      onClick={() => {
+                        setCopies(b.count);
+                        setPreviewSpreadIdx(0);
+                      }}
+                      className={`min-h-[30px] px-2 rounded-lg text-[11px] font-semibold transition-colors ${
+                        copies === b.count
+                          ? 'bg-emerald-600 text-white'
+                          : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1D212B]'
+                      }`}
+                    >
+                      {b.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+
+          {activeTab === 'header' && (
+            <div className="space-y-2.5">
+              {/* Quick 1-Tap Header Templates */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                    รูปแบบเร็ว:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => applyHeaderQuickPreset('subject_score')}
+                    className="min-h-[28px] px-2.5 rounded-lg text-xs font-semibold bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] hover:border-[#2563EB]"
+                  >
+                    วิชา + คะแนน
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyHeaderQuickPreset('full')}
+                    className="min-h-[28px] px-2.5 rounded-lg text-xs font-semibold bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] hover:border-[#2563EB]"
+                  >
+                    ครบทุกช่อง
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyHeaderQuickPreset('minimal')}
+                    className="min-h-[28px] px-2.5 rounded-lg text-xs font-semibold bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] hover:border-[#2563EB]"
+                  >
+                    เฉพาะคะแนน
+                  </button>
+                </div>
+              </div>
+
+              {/* 6 Independent Sheet Header Field Toggles */}
+              <div className="flex flex-wrap items-center gap-2">
+                {(
+                  [
+                    ['showSubjectField', 'วิชา'],
+                    ['showChapterField', 'ชุดสอบ'],
+                    ['showStudentName', 'ชื่อ–สกุล'],
+                    ['showDateField', 'วันที่'],
+                    ['showScoreBox', 'คะแนน'],
+                    ['showMarkingGuide', 'คำแนะนำฝน'],
+                  ] as const
+                ).map(([key, label]) => {
+                  const checked = Boolean(options[key]);
+                  return (
+                    <label
+                      key={key}
+                      className={`inline-flex items-center gap-1.5 min-h-[32px] px-2.5 rounded-xl border text-xs font-semibold cursor-pointer select-none transition-colors ${
+                        checked
+                          ? 'bg-blue-50 dark:bg-blue-500/15 border-[#2563EB] text-[#2563EB] dark:text-blue-300'
+                          : 'bg-white dark:bg-[#161920] border-[#E5E5E0] dark:border-[#262B36] text-slate-600 dark:text-slate-400'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) =>
+                          setOptions((prev) => ({ ...prev, [key]: e.target.checked }))
+                        }
+                        className="w-3.5 h-3.5 rounded accent-[#2563EB]"
+                      />
+                      <span>{label}</span>
+                    </label>
+                  );
+                })}
+              </div>
+
+              {/* Custom Subject & Chapter Inputs */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {options.showSubjectField && (
+                  <div className="p-2 rounded-xl bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                        ช่องวิชาบนกระดาษ
+                      </span>
+                      <div className="inline-flex rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] p-0.5 text-[11px]">
+                        <button
+                          type="button"
+                          onClick={() => setOptions((prev) => ({ ...prev, subjectBlankLine: true }))}
+                          className={`px-2 py-0.5 rounded-md font-semibold ${
+                            options.subjectBlankLine
+                              ? 'bg-[#2563EB] text-white'
+                              : 'text-slate-500 dark:text-slate-400'
+                          }`}
+                        >
+                          เว้นเส้นเขียนเอง
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setOptions((prev) => ({ ...prev, subjectBlankLine: false }))}
+                          className={`px-2 py-0.5 rounded-md font-semibold ${
+                            !options.subjectBlankLine
+                              ? 'bg-[#2563EB] text-white'
+                              : 'text-slate-500 dark:text-slate-400'
+                          }`}
+                        >
+                          พิมพ์ชื่อวิชา
+                        </button>
+                      </div>
+                    </div>
+                    {!options.subjectBlankLine && (
+                      <input
+                        type="text"
+                        aria-label="กำหนดชื่อวิชาบนกระดาษคำตอบ"
+                        value={customSubjectText}
+                        onChange={(e) => setCustomSubjectText(e.target.value)}
+                        placeholder="เช่น ฟิสิกส์, คณิตศาสตร์ประยุกต์ 1"
+                        className="w-full min-h-[32px] px-2.5 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-xs"
+                      />
+                    )}
+                  </div>
+                )}
+
+                {options.showChapterField && (
+                  <div className="p-2 rounded-xl bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                        ช่องชุดสอบบนกระดาษ
+                      </span>
+                      <div className="inline-flex rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] p-0.5 text-[11px]">
+                        <button
+                          type="button"
+                          onClick={() => setOptions((prev) => ({ ...prev, chapterBlankLine: true }))}
+                          className={`px-2 py-0.5 rounded-md font-semibold ${
+                            options.chapterBlankLine
+                              ? 'bg-[#2563EB] text-white'
+                              : 'text-slate-500 dark:text-slate-400'
+                          }`}
+                        >
+                          เว้นเส้นเขียนเอง
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setOptions((prev) => ({ ...prev, chapterBlankLine: false }))}
+                          className={`px-2 py-0.5 rounded-md font-semibold ${
+                            !options.chapterBlankLine
+                              ? 'bg-[#2563EB] text-white'
+                              : 'text-slate-500 dark:text-slate-400'
+                          }`}
+                        >
+                          พิมพ์ชื่อชุด
+                        </button>
+                      </div>
+                    </div>
+                    {!options.chapterBlankLine && (
+                      <input
+                        type="text"
+                        aria-label="กำหนดชื่อชุดสอบบนกระดาษคำตอบ"
+                        value={customChapterText}
+                        onChange={(e) => setCustomChapterText(e.target.value)}
+                        placeholder="เช่น ชุดที่ 1, บทที่ 3 กลศาสตร์"
+                        className="w-full min-h-[32px] px-2.5 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-xs"
+                      />
+                    )}
+                  </div>
                 )}
               </div>
             </div>
           )}
 
-          {/* Paper Size Presets */}
-          <div className="grid grid-cols-3 gap-2">
-            {PAPER_PRESETS.map((preset) => {
-              const active = options.preset === preset.id;
-              return (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => handleSelectPreset(preset.id)}
-                  className={`p-2 sm:p-2.5 rounded-xl border text-left transition-colors ${
-                    active
-                      ? 'bg-[#2563EB] text-white border-[#2563EB] shadow-sm'
-                      : 'bg-white dark:bg-[#161920] border-[#E5E5E0] dark:border-[#262B36] hover:border-blue-400'
-                  }`}
-                >
-                  <div className="flex items-center gap-1.5 text-xs font-bold">
-                    {preset.id === 'a4_half_2up' ? (
-                      <Scissors className="w-3.5 h-3.5 shrink-0" />
-                    ) : (
-                      <FileText className="w-3.5 h-3.5 shrink-0" />
-                    )}
-                    <span className="truncate">{preset.label}</span>
+          {activeTab === 'cover' && (
+            <div className="space-y-2.5">
+              {copies === 1 ? (
+                <div className="p-3 rounded-xl bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs text-slate-600 dark:text-slate-300">
+                    โหมด <strong>1 แผ่นเดี่ยว</strong> ไม่มีหน้าปก — เปลี่ยนเป็นโหมดเล่มเพื่อตั้งค่าหน้าปกได้ทันที
                   </div>
-                  <div
-                    className={`text-[10px] sm:text-[11px] mt-0.5 truncate ${
-                      active ? 'text-blue-100' : 'text-slate-500 dark:text-slate-400'
-                    }`}
-                  >
-                    {preset.desc}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Orientation + Single Sheet vs Saddle-Stitch Booklet */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              {!isSaddleBooklet && (
-                <div className="inline-flex items-center gap-1 p-0.5 rounded-xl bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36]">
-                  {(
-                    [
-                      ['portrait', 'แนวตั้ง'],
-                      ['landscape', 'แนวนอน'],
-                    ] as const
-                  ).map(([orient, label]) => (
-                    <button
-                      key={orient}
-                      type="button"
-                      onClick={() => setOptions((prev) => ({ ...prev, orientation: orient }))}
-                      className={`min-h-[30px] px-2.5 rounded-lg text-xs font-semibold transition-colors ${
-                        options.orientation === orient
-                          ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
-                          : 'text-slate-600 dark:text-slate-300'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              <div className="inline-flex items-center gap-1 p-0.5 rounded-xl bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36]">
-                <BookOpen className="w-3.5 h-3.5 text-slate-400 ml-1.5 shrink-0" />
-                {BOOKLET_COPIES.map((b) => (
                   <button
-                    key={b.count}
                     type="button"
                     onClick={() => {
-                      setCopies(b.count);
+                      setCopies(5);
                       setPreviewSpreadIdx(0);
                     }}
-                    className={`min-h-[30px] px-2 rounded-lg text-[11px] font-semibold transition-colors ${
-                      copies === b.count
-                        ? 'bg-emerald-600 text-white'
-                        : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1D212B]'
-                    }`}
+                    className="min-h-[32px] px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
                   >
-                    {b.label}
+                    เปลี่ยนเป็นเล่ม 5 แผ่น
                   </button>
-                ))}
-              </div>
-            </div>
+                </div>
+              ) : (
+                <>
+                  {/* 4 Cover Style Cards */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {COVER_STYLES.map((st) => {
+                      const active = coverOpts.style === st.id;
+                      return (
+                        <button
+                          key={st.id}
+                          type="button"
+                          onClick={() =>
+                            setCoverOpts((prev) => ({
+                              ...prev,
+                              style: st.id,
+                              backStyle: st.id === 'blank' ? 'blank' : prev.backStyle,
+                            }))
+                          }
+                          className={`p-2 rounded-xl border text-left transition-colors ${
+                            active
+                              ? 'bg-[#2563EB] text-white border-[#2563EB] shadow-sm'
+                              : 'bg-white dark:bg-[#161920] border-[#E5E5E0] dark:border-[#262B36] hover:border-blue-400'
+                          }`}
+                        >
+                          <div className="text-xs font-bold">{st.label}</div>
+                          <div
+                            className={`text-[10px] mt-0.5 truncate ${
+                              active ? 'text-blue-100' : 'text-slate-500 dark:text-slate-400'
+                            }`}
+                          >
+                            {st.desc}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
 
-            <div className="flex items-center gap-3 flex-wrap">
-              {copies > 1 && (
-                <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={includeCover}
-                    onChange={(e) => setIncludeCover(e.target.checked)}
-                    className="w-4 h-4 rounded accent-emerald-600"
-                  />
-                  <span>ปกหน้า–หลัง A5</span>
-                </label>
+                  {/* Cover Details & Back Cover Options */}
+                  {coverOpts.style !== 'none' && (
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      {(coverOpts.style === 'standard' || coverOpts.style === 'minimal') && (
+                        <input
+                          type="text"
+                          aria-label="กำหนดชื่อบนหน้าปก"
+                          value={coverOpts.title ?? ''}
+                          onChange={(e) =>
+                            setCoverOpts((prev) => ({ ...prev, title: e.target.value }))
+                          }
+                          placeholder="พิมพ์ชื่อหน้าปกเอง เช่น สมุดฝึกทำข้อสอบฟิสิกส์"
+                          className="flex-1 min-w-[200px] min-h-[34px] px-3 rounded-xl bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] text-xs"
+                        />
+                      )}
+
+                      {isSaddleBooklet && (
+                        <div className="inline-flex items-center gap-1 p-0.5 rounded-xl bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36]">
+                          <span className="text-[11px] font-bold text-slate-500 px-2">ปกหลัง:</span>
+                          {(
+                            [
+                              ['blank', 'ว่างเปล่า'],
+                              ['notes', 'เส้นโน้ต'],
+                            ] as Array<[BookletBackCoverStyle, string]>
+                          ).map(([bk, lbl]) => (
+                            <button
+                              key={bk}
+                              type="button"
+                              onClick={() =>
+                                setCoverOpts((prev) => ({ ...prev, backStyle: bk }))
+                              }
+                              className={`min-h-[28px] px-2.5 rounded-lg text-[11px] font-semibold ${
+                                coverOpts.backStyle === bk
+                                  ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                                  : 'text-slate-600 dark:text-slate-300'
+                              }`}
+                            >
+                              {lbl}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {coverOpts.style === 'standard' && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                        ช่องกรอกบนหน้าปก:
+                      </span>
+                      {(
+                        [
+                          ['showName', 'ชื่อ–สกุล'],
+                          ['showSubject', 'วิชา / ชุดสอบ'],
+                          ['showDate', 'วันที่เริ่มใช้'],
+                        ] as const
+                      ).map(([k, lbl]) => (
+                        <label
+                          key={k}
+                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer select-none"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={Boolean(coverOpts[k])}
+                            onChange={(e) =>
+                              setCoverOpts((prev) => ({ ...prev, [k]: e.target.checked }))
+                            }
+                            className="w-3.5 h-3.5 rounded accent-[#2563EB]"
+                          />
+                          <span>{lbl}</span>
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                </>
               )}
-              <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={options.showStudentName}
-                  onChange={(e) =>
-                    setOptions((prev) => ({ ...prev, showStudentName: e.target.checked }))
-                  }
-                  className="w-4 h-4 rounded accent-[#2563EB]"
-                />
-                <span>ช่องชื่อ</span>
-              </label>
-              <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={options.showScoreBox}
-                  onChange={(e) =>
-                    setOptions((prev) => ({ ...prev, showScoreBox: e.target.checked }))
-                  }
-                  className="w-4 h-4 rounded accent-[#2563EB]"
-                />
-                <span>ช่องคะแนน</span>
-              </label>
             </div>
-          </div>
+          )}
 
           {/* Saddle-Stitch Booklet Imposition Guide & Spread Stepper */}
           {isSaddleBooklet && currentSpread && (
             <div className="rounded-xl bg-emerald-50/80 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="text-emerald-900 dark:text-emerald-200 leading-snug">
-                <strong>เรียงหน้าเข้าเล่มมุงหลังคาอัตโนมัติ:</strong>{' '}
-                ปริ้น <strong>ไฟล์ 1 ด้านหน้า</strong> ก่อน → กลับปึกกระดาษตามขอบสั้นใส่ถาด → ปริ้น{' '}
-                <strong>ไฟล์ 2 ด้านหลัง</strong> แล้วพับครึ่งตามเส้นประ เลขหน้าจะเรียง 1–{totalBookletPages} พอดี
+                <strong>เข้าเล่มมุงหลังคาอัตโนมัติ:</strong> ปริ้น <strong>ด้านหน้า</strong> →
+                กลับปึกตามขอบสั้น → ปริ้น <strong>ด้านหลัง</strong> แล้วพับครึ่งตามเส้นประ เลขหน้าเรียง 1–
+                {totalBookletPages}
               </div>
               <div className="inline-flex items-center gap-1 bg-white dark:bg-[#13161D] border border-emerald-200 dark:border-emerald-500/30 rounded-lg p-0.5 shrink-0">
                 <button
@@ -663,7 +1105,9 @@ export function OmrPrintModal({
                   className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold"
                 >
                   <Printer className="w-4 h-4" />
-                  <span>{copies > 1 ? `สั่งปริ้นเล่ม PDF (${copies} แผ่น)` : 'สั่งปริ้น / บันทึก PDF'}</span>
+                  <span>
+                    {copies > 1 ? `สั่งปริ้นเล่ม PDF (${copies} แผ่น)` : 'สั่งปริ้น / บันทึก PDF'}
+                  </span>
                 </button>
               </div>
             </>

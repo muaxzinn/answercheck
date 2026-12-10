@@ -62,4 +62,37 @@ describe('Adobe Saddle-Stitch Booklet Imposition Engine', () => {
     expect(sheet1BackSvg).toContain('หน้า 1');
     expect(sheet1BackSvg).toContain('หน้า 18');
   });
+
+  it("supports blank cover, minimal cover, custom title, and no-name standard cover", () => {
+    const cfg: OmrSheetConfig = {
+      subjectName: "กระดาษคำตอบ 50 ข้อ",
+      chapterName: "ชุดฝึก",
+      numQuestions: 50,
+      choices: ["1", "2", "3", "4"],
+    };
+    const sheets = computeSaddleStitchImposition(5);
+
+    const blankCoverSvg = renderBookletSpreadSvg(
+      cfg,
+      { ...DEFAULT_OMR_PRINT_OPTIONS, preset: "a4_half_2up", orientation: "landscape" },
+      sheets[0].front,
+      20,
+      { style: "blank", backStyle: "blank" }
+    );
+    expect(blankCoverSvg).not.toContain("สมุดกระดาษคำตอบ");
+    expect(blankCoverSvg).not.toContain("ปกหลัง");
+    expect(blankCoverSvg).not.toContain("ชื่อ–สกุล");
+
+    const customStandardSvg = renderBookletSpreadSvg(
+      cfg,
+      { ...DEFAULT_OMR_PRINT_OPTIONS, preset: "a4_half_2up", orientation: "landscape" },
+      sheets[0].front,
+      20,
+      { style: "standard", backStyle: "blank", title: "สมุดฟิสิกส์ A-Level", showName: false, showSubject: true, showDate: false }
+    );
+    expect(customStandardSvg).toContain("สมุดฟิสิกส์ A-Level");
+    expect(customStandardSvg).toContain("วิชา / ชุดสอบ:");
+    expect(customStandardSvg).not.toContain("ชื่อ–สกุล:");
+    expect(customStandardSvg).not.toContain("ปกหลัง");
+  });
 });
