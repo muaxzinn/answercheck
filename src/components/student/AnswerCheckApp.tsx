@@ -116,6 +116,12 @@ export function AnswerCheckApp() {
   const [scanOpen, setScanOpen] = useState(false);
   const [helpersOpen, setHelpersOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<{
+    kind: 'subject' | 'chapter';
+    subjectId: string;
+    chapterId?: string;
+    title: string;
+  } | null>(null);
   const autoSyncedRef = useRef(false);
   const [toast, setToast] = useState<string | null>(null);
   const importFileRef = useRef<HTMLInputElement | null>(null);
@@ -704,29 +710,31 @@ export function AnswerCheckApp() {
             ? 'หนังสือมาตรฐานที่ผู้ดูแลระบบอัปเดตให้พร้อมบทเรียนและเฉลย'
             : 'ปรับแต่งหน้าตาและจัดการข้อมูลในเครื่อง';
 
+  const headerLeading =
+    route.kind === 'subject' && currentSubject ? (
+      <button
+        type="button"
+        onClick={() => setRoute({ kind: 'shell' })}
+        aria-label="ย้อนกลับไปคลังของฉัน"
+        className="w-9 h-9 rounded-xl border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-[#13161D] hover:bg-slate-100 dark:hover:bg-[#1D212B] flex items-center justify-center transition-colors"
+      >
+        <ArrowLeft className="w-4 h-4" />
+      </button>
+    ) : undefined;
+
   const headerAction =
     route.kind === 'subject' && currentSubject ? (
-      <div className="flex items-center gap-1.5">
-        <button
-          type="button"
-          onClick={() => setRoute({ kind: 'shell' })}
-          className="min-h-[40px] px-3 rounded-lg border border-[#E5E5E0] dark:border-[#262B36] hover:bg-slate-100 dark:hover:bg-[#1D212B] text-xs font-semibold inline-flex items-center gap-1.5"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span className="hidden sm:inline">คลังของฉัน</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setCreateDefaultSubject(currentSubject.name);
-            setCreateModalOpen(true);
-          }}
-          className={`min-h-[40px] px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 ${theme.btn}`}
-        >
-          <Plus className="w-4 h-4" />
-          <span>เพิ่มบท</span>
-        </button>
-      </div>
+      <button
+        type="button"
+        onClick={() => {
+          setCreateDefaultSubject(currentSubject.name);
+          setCreateModalOpen(true);
+        }}
+        className={`min-h-[38px] px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 ${theme.btn}`}
+      >
+        <Plus className="w-4 h-4" />
+        <span>เพิ่มบท</span>
+      </button>
     ) : shellTab === 'catalog' ? (
       <button
         type="button"
@@ -780,6 +788,7 @@ export function AnswerCheckApp() {
         appName={session.siteSettings.appName}
         pageTitle={shellTitle}
         pageSubtitle={shellSubtitle}
+        headerLeading={headerLeading}
         headerAction={headerAction}
         theme={theme}
         showCatalogTab={session.flags.book_catalog_enabled}
@@ -857,18 +866,14 @@ export function AnswerCheckApp() {
                       )}
                       <button
                         type="button"
-                        onClick={() => {
-                          if (confirm(`ลบบท "${ch.name}"?`)) {
-                            setDb((prev) => ({
-                              ...prev,
-                              subjects: prev.subjects.map((s) =>
-                                s.id === currentSubject.id
-                                  ? { ...s, chapters: s.chapters.filter((c) => c.id !== ch.id) }
-                                  : s
-                              ),
-                            }));
-                          }
-                        }}
+                        onClick={() =>
+                          setConfirmDelete({
+                            kind: 'chapter',
+                            subjectId: currentSubject.id,
+                            chapterId: ch.id,
+                            title: ch.name,
+                          })
+                        }
                         aria-label={`ลบบท ${ch.name}`}
                         className="w-10 h-10 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 flex items-center justify-center shrink-0"
                       >
@@ -883,15 +888,13 @@ export function AnswerCheckApp() {
             <div className="pt-4 border-t border-[#E5E5E0] dark:border-[#262B36] flex justify-end">
               <button
                 type="button"
-                onClick={() => {
-                  if (confirm(`ลบ "${currentSubject.name}" และทุกบทในเล่มนี้?`)) {
-                    setDb((prev) => ({
-                      ...prev,
-                      subjects: prev.subjects.filter((s) => s.id !== currentSubject.id),
-                    }));
-                    setRoute({ kind: 'shell' });
-                  }
-                }}
+                onClick={() =>
+                  setConfirmDelete({
+                    kind: 'subject',
+                    subjectId: currentSubject.id,
+                    title: currentSubject.name,
+                  })
+                }
                 className="min-h-[40px] inline-flex items-center gap-1.5 px-3 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 text-xs font-semibold"
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -943,6 +946,12 @@ export function AnswerCheckApp() {
             }}
             onGoToCatalog={() => setShellTab('catalog')}
             onSyncBook={handleSyncCatalogBook}
+            onDeleteSubject={(subId) => {
+              const target = db.subjects.find((s) => s.id === subId);
+              if (target) {
+                setConfirmDelete({ kind: 'subject', subjectId: subId, title: target.name });
+              }
+            }}
           />
         ) : shellTab === 'catalog' ? (
           <CatalogView
@@ -1015,6 +1024,64 @@ export function AnswerCheckApp() {
           }
         }}
       />
+      {confirmDelete && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="ยืนยันการลบ"
+          className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4"
+        >
+          <div className="bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] rounded-2xl w-full max-w-sm p-5 space-y-4 shadow-2xl">
+            <div className="space-y-1.5">
+              <h3 className="text-base font-bold">
+                {confirmDelete.kind === 'subject' ? 'ยืนยันการลบวิชานี้?' : 'ยืนยันการลบบทนี้?'}
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                คุณแน่ใจหรือไม่ที่จะลบ <strong>&ldquo;{confirmDelete.title}&rdquo;</strong>{' '}
+                ออกจากคลัง ข้อมูลคำตอบและประวัติคะแนนของรายการนี้จะถูกลบออกจากเครื่อง
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(null)}
+                className="min-h-[40px] px-4 rounded-xl border border-[#E5E5E0] dark:border-[#262B36] hover:bg-slate-100 dark:hover:bg-[#1D212B] text-xs font-semibold"
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (confirmDelete.kind === 'subject') {
+                    setDb((prev) => ({
+                      ...prev,
+                      subjects: prev.subjects.filter((s) => s.id !== confirmDelete.subjectId),
+                    }));
+                    if (route.kind === 'subject' && route.subjectId === confirmDelete.subjectId) {
+                      setRoute({ kind: 'shell' });
+                    }
+                    showToast(`ลบ "${confirmDelete.title}" ออกจากคลังแล้ว`);
+                  } else if (confirmDelete.chapterId) {
+                    setDb((prev) => ({
+                      ...prev,
+                      subjects: prev.subjects.map((s) =>
+                        s.id === confirmDelete.subjectId
+                          ? { ...s, chapters: s.chapters.filter((c) => c.id !== confirmDelete.chapterId) }
+                          : s
+                      ),
+                    }));
+                    showToast(`ลบบท "${confirmDelete.title}" แล้ว`);
+                  }
+                  setConfirmDelete(null);
+                }}
+                className="min-h-[40px] px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold"
+              >
+                ยืนยันลบ
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

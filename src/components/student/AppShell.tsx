@@ -22,6 +22,7 @@ interface AppShellProps {
   appName: string;
   pageTitle: string;
   pageSubtitle?: string;
+  headerLeading?: ReactNode;
   headerAction?: ReactNode;
   theme: AccentPalette;
   showCatalogTab: boolean;
@@ -38,6 +39,7 @@ export function AppShell({
   appName,
   pageTitle,
   pageSubtitle,
+  headerLeading,
   headerAction,
   theme,
   showCatalogTab,
@@ -152,14 +154,17 @@ export function AppShell({
 
         {/* Refined Calm Top Header */}
         <header className="no-print sticky top-0 z-20 pt-safe pb-2.5 bg-[#F5F5F3]/85 dark:bg-[#0B0D11]/85 backdrop-blur-xl border-b border-black/[0.04] dark:border-white/[0.05]">
-          <div className="max-w-4xl mx-auto px-5 sm:px-8 min-h-[56px] flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <h1 className="text-lg sm:text-xl font-bold tracking-tight truncate">{pageTitle}</h1>
+          <div className="max-w-4xl mx-auto px-4 sm:px-8 min-h-[56px] flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              {headerLeading && <div className="shrink-0">{headerLeading}</div>}
+              <div className="min-w-0">
+                <h1 className="text-lg sm:text-xl font-bold tracking-tight truncate">{pageTitle}</h1>
               {pageSubtitle && (
-                <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                  {pageSubtitle}
-                </p>
-              )}
+                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                    {pageSubtitle}
+                  </p>
+                )}
+              </div>
             </div>
             {headerAction && <div className="shrink-0">{headerAction}</div>}
           </div>

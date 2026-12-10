@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { BarChart3, BookMarked, BookOpen, Plus, RefreshCw } from 'lucide-react';
+import { BarChart3, BookMarked, BookOpen, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { ACCENT_THEMES, type AccentPalette } from '@/components/theme';
 import { getSubjectStats } from '@/lib/storage/db';
 import type { CatalogBook, StudentLocalDB, Subject } from '@/types/domain';
@@ -18,6 +18,7 @@ interface LibraryViewProps {
   onOpenCreate: () => void;
   onGoToCatalog: () => void;
   onSyncBook: (book: CatalogBook) => void;
+  onDeleteSubject: (subjectId: string) => void;
 }
 
 export function LibraryView({
@@ -31,6 +32,7 @@ export function LibraryView({
   onOpenCreate,
   onGoToCatalog,
   onSyncBook,
+  onDeleteSubject,
 }: LibraryViewProps) {
   const [subTab, setSubTab] = useState<'books' | 'stats'>('books');
   const catalogById = new Map(catalogBooks.map((b) => [b.id, b]));
@@ -140,12 +142,24 @@ export function LibraryView({
             return (
               <div
                 key={sub.id}
-                className="bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] hover:border-indigo-400/70 rounded-2xl overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col transition-colors"
+                className="relative bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] hover:border-indigo-400/70 rounded-2xl overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex flex-col transition-colors"
               >
                 <button
                   type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDeleteSubject(sub.id);
+                  }}
+                  aria-label={`ลบวิชา ${sub.name}`}
+                  title="ลบออกจากคลัง"
+                  className="absolute top-3 right-3 z-10 w-8 h-8 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/15 flex items-center justify-center transition-colors"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
                   onClick={() => onOpenSubject(sub.id)}
-                  className="text-left p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4"
+                  className="text-left p-4 sm:p-5 pr-12 flex-1 flex flex-col justify-between gap-4"
                 >
                   <div className="flex items-start gap-3">
                     <div
