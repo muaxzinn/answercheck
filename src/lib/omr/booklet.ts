@@ -274,3 +274,37 @@ export function renderBookletSpreadSvg(
   parts.push(`</svg>`);
   return parts.join('\n');
 }
+
+/**
+ * Renders a standalone full-page A4 or A5 cover SVG (works for both 1-sheet and multi-sheet prints)
+ * with exact WYSIWYG fidelity for live preview and print output.
+ */
+export function renderSingleCoverSvg(
+  config: OmrSheetConfig,
+  dims: { w: number; h: number },
+  copies: number,
+  coverOpts: BookletCoverOptions
+): string {
+  const { w, h } = dims;
+  const parts: string[] = [];
+  parts.push(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}mm" height="${h}mm" style="background:#ffffff;font-family:var(--font-sarabun),'Sarabun','TH Sarabun New','IBM Plex Sans Thai',sans-serif;">`
+  );
+  parts.push(`<rect x="0" y="0" width="${w}" height="${h}" fill="#ffffff" />`);
+  if (coverOpts.style !== "none" && coverOpts.style !== "blank") {
+    // Scale proportionally from canonical A5 (148.5 x 210) to fit A4/A5 portrait or landscape cleanly
+    const isLand = w > h;
+    const baseW = isLand ? 210 : 148.5;
+    const baseH = isLand ? 148.5 : 210;
+    const sx = w / baseW;
+    const sy = h / baseH;
+    const s = Math.min(sx, sy);
+    const tx = (w - baseW * s) / 2;
+    const ty = (h - baseH * s) / 2;
+    parts.push(`<g transform="translate(${tx.toFixed(2)}, ${ty.toFixed(2)}) scale(${s.toFixed(4)})">`);
+    parts.push(renderA5FrontCoverGroup(config, baseW, baseH, copies, coverOpts));
+    parts.push(`</g>`);
+  }
+  parts.push(`</svg>`);
+  return parts.join("\n");
+}

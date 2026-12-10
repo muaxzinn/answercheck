@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeSaddleStitchImposition, renderBookletSpreadSvg } from '@/lib/omr/booklet';
+import { computeSaddleStitchImposition, renderBookletSpreadSvg, renderSingleCoverSvg } from '@/lib/omr/booklet';
 import { DEFAULT_OMR_PRINT_OPTIONS, type OmrSheetConfig } from '@/lib/omr/layout';
 
 describe('Adobe Saddle-Stitch Booklet Imposition Engine', () => {
@@ -94,5 +94,31 @@ describe('Adobe Saddle-Stitch Booklet Imposition Engine', () => {
     expect(customStandardSvg).toContain("วิชา / ชุดสอบ:");
     expect(customStandardSvg).not.toContain("ชื่อ–สกุล:");
     expect(customStandardSvg).not.toContain("ปกหลัง");
+  });
+
+  it("renders standalone single-page A4 and A5 covers (standard, minimal, blank)", () => {
+    const cfg: OmrSheetConfig = {
+      subjectName: "ฟิสิกส์ A-Level",
+      chapterName: "ชุดที่ 1",
+      numQuestions: 30,
+      choices: ["1", "2", "3", "4", "5"],
+    };
+    const a4Cover = renderSingleCoverSvg(cfg, { w: 210, h: 297 }, 1, {
+      style: "standard",
+      backStyle: "blank",
+      title: "หน้าปก A4 เดี่ยว",
+      showName: false,
+      showSubject: true,
+    });
+    expect(a4Cover).toContain('viewBox="0 0 210 297"');
+    expect(a4Cover).toContain("หน้าปก A4 เดี่ยว");
+    expect(a4Cover).not.toContain("ชื่อ–สกุล:");
+
+    const a5Blank = renderSingleCoverSvg(cfg, { w: 148, h: 210 }, 1, {
+      style: "blank",
+      backStyle: "blank",
+    });
+    expect(a5Blank).toContain('viewBox="0 0 148 210"');
+    expect(a5Blank).not.toContain("สมุดกระดาษคำตอบ");
   });
 });

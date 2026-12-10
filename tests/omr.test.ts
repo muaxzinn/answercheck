@@ -242,4 +242,25 @@ describe('OMR Layout & Pure TS Scanner Engine', () => {
     check(80, [20, 20, 20, 20]);
     check(100, [25, 25, 25, 25]);
   });
+
+  it("scales bubble diameter dynamically across 3.5–4.5 mm and respects custom 3.2–4.6 mm override", () => {
+    const spacious = inspectOmrBubbleSpec(
+      { subjectName: "ทดสอบ", chapterName: "1", numQuestions: 20, choices: ["1", "2", "3", "4"] },
+      { preset: "a4_full", orientation: "portrait" }
+    );
+    expect(spacious.diameterMm).toBe(4.5);
+
+    const a5Compact = inspectOmrBubbleSpec(
+      { subjectName: "ทดสอบ", chapterName: "1", numQuestions: 40, choices: ["1", "2", "3", "4", "5"] },
+      { preset: "a5_single", orientation: "portrait" }
+    );
+    expect(a5Compact.diameterMm).toBeGreaterThanOrEqual(3.2);
+    expect(a5Compact.diameterMm).toBeLessThanOrEqual(4.5);
+
+    const customSmall = inspectOmrBubbleSpec(
+      { subjectName: "ทดสอบ", chapterName: "1", numQuestions: 20, choices: ["1", "2", "3", "4"] },
+      { preset: "a4_full", orientation: "portrait", customBubbleDiameterMm: 3.4 }
+    );
+    expect(customSmall.diameterMm).toBe(3.4);
+  });
 });

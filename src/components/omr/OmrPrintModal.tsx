@@ -17,6 +17,7 @@ import {
   computeSaddleStitchImposition,
   DEFAULT_BOOKLET_COVER_OPTIONS,
   renderBookletSpreadSvg,
+  renderSingleCoverSvg,
   type BookletBackCoverStyle,
   type BookletCoverOptions,
   type BookletCoverStyle,
@@ -96,77 +97,6 @@ function stripCentralLabel(str: string, fallback: string): string {
   return cleaned || fallback;
 }
 
-function escapeHtml(str: string): string {
-  return String(str || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-}
-
-function renderStandardFullCoverHtml(
-  cfg: OmrSheetConfig,
-  dims: { w: number; h: number },
-  copies: number,
-  coverOpts: BookletCoverOptions
-): string {
-  if (coverOpts.style === 'none') return '';
-
-  // Pure blank white cover page
-  if (coverOpts.style === 'blank') {
-    return `<section class="page" style="width:${dims.w}mm;height:${dims.h}mm;background:#ffffff;page-break-after:always;"></section>`;
-  }
-
-  const defaultTitle = stripCentralLabel(cfg.subjectName, `กระดาษคำตอบ ${cfg.numQuestions} ข้อ`);
-  const title = escapeHtml((coverOpts.title ?? '').trim() || defaultTitle);
-  const subtitle = escapeHtml(
-    (coverOpts.subtitle ?? '').trim() ||
-      `จำนวน ${cfg.numQuestions} ข้อ • ตัวเลือก ${cfg.choices.join(' ')} • ทั้งหมด ${copies} แผ่น`
-  );
-
-  if (coverOpts.style === 'minimal') {
-    return `
-    <section class="page" style="width:${dims.w}mm;height:${dims.h}mm;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24mm 20mm;background:#ffffff;color:#0f172a;page-break-after:always;text-align:center;">
-      <div style="width:42mm;height:1.5mm;background:#2563EB;border-radius:1mm;margin-bottom:8mm;"></div>
-      <h1 style="font-size:26pt;font-weight:800;margin:0 0 4mm 0;">${title}</h1>
-      <p style="font-size:13pt;color:#475569;margin:0;">${subtitle}</p>
-    </section>`;
-  }
-
-  const rows: string[] = [];
-  if (coverOpts.showName) {
-    rows.push('<div><strong>ชื่อ–สกุล:</strong> ____________________________________</div>');
-  }
-  if (coverOpts.showSubject ?? true) {
-    rows.push('<div><strong>วิชา / ชุดสอบ:</strong> ________________________________</div>');
-  }
-  if (coverOpts.showDate) {
-    rows.push('<div><strong>เริ่มใช้เมื่อวันที่:</strong> _______ / _______ / _____________</div>');
-  }
-
-  const infoCard =
-    rows.length > 0
-      ? `<div style="max-width:120mm;margin:0 auto;text-align:left;border:1px solid #cbd5e1;border-radius:4mm;padding:7mm 8mm;font-size:12pt;line-height:2.2;">${rows.join('')}</div>`
-      : '';
-
-  return `
-  <section class="page" style="width:${dims.w}mm;height:${dims.h}mm;display:flex;flex-direction:column;justify-content:space-between;padding:24mm 20mm;background:#ffffff;color:#0f172a;page-break-after:always;">
-    <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1.5px solid #0f172a;padding-bottom:6mm;">
-      <div style="font-size:15pt;font-weight:800;">
-        <span style="color:#2563EB;">Answer</span><span style="color:#10B981;">Check</span>
-      </div>
-      <div style="font-size:10pt;font-weight:600;color:#475569;">สมุดกระดาษคำตอบ OMR</div>
-    </div>
-    <div style="text-align:center;margin:auto 0;">
-      <h1 style="font-size:26pt;font-weight:800;margin:0 0 4mm 0;">${title}</h1>
-      <p style="font-size:13pt;color:#475569;margin:0 0 10mm 0;">${subtitle}</p>
-      ${infoCard}
-    </div>
-    <div style="text-align:center;font-size:9.5pt;color:#64748b;border-top:1px solid #e2e8f0;padding-top:4mm;">
-      AnswerCheck • วางกระดาษให้เห็นกรอบสี่เหลี่ยมดำทั้ง 4 มุมขณะสแกน
-    </div>
-  </section>`;
-}
-
 export function OmrPrintModal({
   open,
   onClose,
@@ -195,8 +125,10 @@ export function OmrPrintModal({
   const [copies, setCopies] = useState(1);
   const [coverOpts, setCoverOpts] = useState<BookletCoverOptions>({
     ...DEFAULT_BOOKLET_COVER_OPTIONS,
+    style: 'none',
     title: '',
   });
+  const [customBubbleEnabled, setCustomBubbleEnabled] = useState(false);
   const [previewSpreadIdx, setPreviewSpreadIdx] = useState(0);
 
   useEffect(() => {
@@ -226,8 +158,10 @@ export function OmrPrintModal({
       });
       setCoverOpts({
         ...DEFAULT_BOOKLET_COVER_OPTIONS,
+        style: 'none',
         title: '',
       });
+      setCustomBubbleEnabled(false);
       setCopies(1);
       setPreviewSpreadIdx(0);
     }
@@ -279,6 +213,19 @@ export function OmrPrintModal({
   const safeSpreadIdx = Math.min(previewSpreadIdx, Math.max(0, allSpreads.length - 1));
   const currentSpread = allSpreads[safeSpreadIdx];
 
+  const sheetSvg = useMemo(
+    () => renderOmrDocumentSvg(effectiveConfig, effectiveOptions),
+    [effectiveConfig, effectiveOptions]
+  );
+
+  const singleCoverSvg = useMemo(
+    () =>
+      !isSaddleBooklet && coverOpts.style !== 'none'
+        ? renderSingleCoverSvg(effectiveConfig, dims, copies, coverOpts)
+        : null,
+    [isSaddleBooklet, coverOpts, effectiveConfig, dims, copies]
+  );
+
   const previewSvg = useMemo(() => {
     if (isSaddleBooklet && currentSpread) {
       return renderBookletSpreadSvg(
@@ -289,8 +236,11 @@ export function OmrPrintModal({
         coverOpts
       );
     }
-    return renderOmrDocumentSvg(effectiveConfig, effectiveOptions);
-  }, [isSaddleBooklet, currentSpread, effectiveConfig, effectiveOptions, totalBookletPages, coverOpts]);
+    if (activeTab === 'cover' && singleCoverSvg) {
+      return singleCoverSvg;
+    }
+    return sheetSvg;
+  }, [isSaddleBooklet, currentSpread, effectiveConfig, effectiveOptions, totalBookletPages, coverOpts, activeTab, singleCoverSvg, sheetSvg]);
 
   if (!open) return null;
 
@@ -443,12 +393,17 @@ export function OmrPrintModal({
 
   const handlePrintStandard = () => {
     const coverHtml =
-      copies > 1 ? renderStandardFullCoverHtml(effectiveConfig, dims, copies, coverOpts) : '';
+      singleCoverSvg
+        ? `<div class="page" style="page-break-after:always;">${singleCoverSvg}</div>\n`
+        : '';
     const pagesHtml = Array.from({ length: copies }, (_, idx) => {
       const isLast = idx === copies - 1;
-      return `<div class="page" style="${isLast ? '' : 'page-break-after:always;'}">${previewSvg}</div>`;
+      return `<div class="page" style="${isLast ? '' : 'page-break-after:always;'}">${sheetSvg}</div>`;
     }).join('\n');
-    openPrintDocument(copies > 1 ? `เล่ม ${copies} แผ่น` : '1 แผ่น', coverHtml + pagesHtml);
+    openPrintDocument(
+      copies > 1 ? `เล่ม ${copies} แผ่น` : coverHtml ? '1 แผ่น + หน้าปก' : '1 แผ่น',
+      coverHtml + pagesHtml
+    );
   };
 
   const handleDownloadSvg = () => {
@@ -692,6 +647,9 @@ export function OmrPrintModal({
                       onClick={() => {
                         setCopies(b.count);
                         setPreviewSpreadIdx(0);
+                        if (b.count > 1 && coverOpts.style === 'none') {
+                          setCoverOpts((prev) => ({ ...prev, style: 'standard' }));
+                        }
                       }}
                       className={`min-h-[30px] px-2 rounded-lg text-[11px] font-semibold transition-colors ${
                         copies === b.count
@@ -703,6 +661,68 @@ export function OmrPrintModal({
                     </button>
                   ))}
                 </div>
+              </div>
+
+              {/* Bubble Diameter Standard Control: Auto 3.5–4.5 mm or Custom 3.2–4.6 mm */}
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                  ขนาดวงฝน:
+                </span>
+                <div className="inline-flex items-center gap-1 p-0.5 rounded-xl bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCustomBubbleEnabled(false);
+                      setOptions((prev) => ({ ...prev, customBubbleDiameterMm: undefined }));
+                    }}
+                    className={`min-h-[28px] px-2.5 rounded-lg text-[11px] font-semibold ${
+                      !customBubbleEnabled
+                        ? 'bg-[#2563EB] text-white'
+                        : 'text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    อัตโนมัติ (3.5–4.5 mm)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCustomBubbleEnabled(true);
+                      setOptions((prev) => ({
+                        ...prev,
+                        customBubbleDiameterMm: prev.customBubbleDiameterMm ?? bubbleSpec.diameterMm,
+                      }));
+                    }}
+                    className={`min-h-[28px] px-2.5 rounded-lg text-[11px] font-semibold ${
+                      customBubbleEnabled
+                        ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                        : 'text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    กำหนดเอง
+                  </button>
+                </div>
+                {customBubbleEnabled && (
+                  <div className="inline-flex items-center gap-2">
+                    <input
+                      type="range"
+                      min={3.2}
+                      max={4.6}
+                      step={0.1}
+                      aria-label="ปรับขนาดเส้นผ่านศูนย์กลางวงฝน"
+                      value={options.customBubbleDiameterMm ?? bubbleSpec.diameterMm}
+                      onChange={(e) =>
+                        setOptions((prev) => ({
+                          ...prev,
+                          customBubbleDiameterMm: Number(e.target.value),
+                        }))
+                      }
+                      className="w-28 accent-[#2563EB]"
+                    />
+                    <span className="text-xs font-mono font-bold tabular-nums text-[#2563EB] dark:text-blue-400">
+                      Ø {(options.customBubbleDiameterMm ?? bubbleSpec.diameterMm).toFixed(1)} mm
+                    </span>
+                  </div>
+                )}
               </div>
             </>
           )}
@@ -871,23 +891,6 @@ export function OmrPrintModal({
 
           {activeTab === 'cover' && (
             <div className="space-y-2.5">
-              {copies === 1 ? (
-                <div className="p-3 rounded-xl bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] flex flex-wrap items-center justify-between gap-2">
-                  <div className="text-xs text-slate-600 dark:text-slate-300">
-                    โหมด <strong>1 แผ่นเดี่ยว</strong> ไม่มีหน้าปก — เปลี่ยนเป็นโหมดเล่มเพื่อตั้งค่าหน้าปกได้ทันที
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCopies(5);
-                      setPreviewSpreadIdx(0);
-                    }}
-                    className="min-h-[32px] px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
-                  >
-                    เปลี่ยนเป็นเล่ม 5 แผ่น
-                  </button>
-                </div>
-              ) : (
                 <>
                   {/* 4 Cover Style Cards */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -998,7 +1001,6 @@ export function OmrPrintModal({
                     </div>
                   )}
                 </>
-              )}
             </div>
           )}
 

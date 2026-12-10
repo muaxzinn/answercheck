@@ -25,6 +25,8 @@ export interface OmrPrintOptions {
   showDateField?: boolean;
   showMarkingGuide?: boolean;
   customHeaderTitle?: string;
+  /** Optional manual bubble diameter in mm (3.2–4.6); omit for auto 3.5–4.5 mm scaling */
+  customBubbleDiameterMm?: number;
   /** @deprecated legacy fallback */
   showStudentInfo?: boolean;
 }
@@ -86,7 +88,9 @@ export const A5_MM = { w: 148, h: 210 } as const;
  */
 export const OMR_BUBBLE_STANDARD_MM = {
   minDiameter: 3.2,
+  autoMinDiameter: 3.5,
   idealDiameter: 4.0,
+  autoMaxDiameter: 4.5,
   maxDiameter: 4.6,
   minPitchRatio: 1.38,
   idealPitchRatio: 1.48,
@@ -122,7 +126,7 @@ export interface PanelGeometry {
   canonicalA4: boolean;
 }
 
-function buildPanelLayout(config: OmrSheetConfig, panel: PanelGeometry): OmrLayout {
+function buildPanelLayout(config: OmrSheetConfig, panel: PanelGeometry, customBubbleDiameterMm?: number): OmrLayout {
   const numQuestions = Math.max(1, Math.min(100, Math.round(config.numQuestions)));
   const choices = (config.choices.length >= 2 ? config.choices : ['ก', 'ข', 'ค', 'ง']).slice(0, 5);
   const numChoices = choices.length;
@@ -232,9 +236,18 @@ function buildPanelLayout(config: OmrSheetConfig, panel: PanelGeometry): OmrLayo
     const maxDiamByCol = bubbleArea / (numChoices * OMR_BUBBLE_STANDARD_MM.minPitchRatio);
     const achievableDiam = Math.min(maxDiamByRow, maxDiamByCol);
 
-    // Target the golden 4.0 mm optical standard whenever space permits; never exceed 4.6 mm or drop below floor
+    // Dynamic OMR standard scaling:
+    // - Auto mode naturally scales across Ø 3.5–4.5 mm (larger on spacious A4, adaptive on A5/dense)
+    // - Manual custom mode respects user diameter within certified Ø 3.2–4.6 mm (capped by achievable space)
     const hardFloor = canonicalA4 ? OMR_BUBBLE_STANDARD_MM.minDiameter : 2.6;
-    const targetCeiling = OMR_BUBBLE_STANDARD_MM.idealDiameter;
+    const requestedCustom =
+      typeof customBubbleDiameterMm === "number" && Number.isFinite(customBubbleDiameterMm)
+        ? Math.max(
+            OMR_BUBBLE_STANDARD_MM.minDiameter,
+            Math.min(OMR_BUBBLE_STANDARD_MM.maxDiameter, customBubbleDiameterMm)
+          )
+        : null;
+    const targetCeiling = requestedCustom ?? OMR_BUBBLE_STANDARD_MM.autoMaxDiameter;
     const diameter = Math.max(
       hardFloor,
       Math.min(targetCeiling, achievableDiam)
@@ -250,13 +263,26 @@ function buildPanelLayout(config: OmrSheetConfig, panel: PanelGeometry): OmrLayo
     const bubbleStep = Math.min(maxStep, diameter * OMR_BUBBLE_STANDARD_MM.idealPitchRatio);
 
     // Scoring:
-    // 1. Optical standard compliance (Ø 3.2–4.6 mm, closest to golden 4.0 mm)
-    // 2. Exact equal columns (numQuestions % rows === 0)
-    // 3. Clean multiple-of-10 grouping (e.g. 25Q -> 10-10-5, 30Q -> 10-10-10, 60Q -> 20-20-20)
-    // 4. Multi-column readability when numQuestions >= 15
+    // 1. Auto sweet-spot compliance (Ø 3.5–4.5 mm gets zero penalty so bubbles scale naturally!)
+    // 2. Certified optical range (Ø 3.2–4.6 mm)
+    // 3. Exact equal columns & clean multiple-of-10 / multiple-of-5 grouping
+    const inSweetSpot =
+      diameter >= OMR_BUBBLE_STANDARD_MM.autoMinDiameter &&
+      diameter <= OMR_BUBBLE_STANDARD_MM.autoMaxDiameter;
     const inStandard =
-      achievableDiam >= OMR_BUBBLE_STANDARD_MM.minDiameter ? 120 : achievableDiam * 25;
-    const distFromIdeal = Math.abs(diameter - OMR_BUBBLE_STANDARD_MM.idealDiameter);
+      achievableDiam >= OMR_BUBBLE_STANDARD_MM.autoMinDiameter
+        ? 125
+        : achievableDiam >= OMR_BUBBLE_STANDARD_MM.minDiameter
+          ? 110
+          : achievableDiam * 25;
+    const distFromZone = requestedCustom
+      ? Math.abs(diameter - requestedCustom)
+      : inSweetSpot
+        ? 0
+        : Math.min(
+            Math.abs(diameter - OMR_BUBBLE_STANDARD_MM.autoMinDiameter),
+            Math.abs(diameter - OMR_BUBBLE_STANDARD_MM.autoMaxDiameter)
+          );
     const rem = numQuestions % rows;
     const lastColRatio = c === 1 ? 0 : rem === 0 ? 1 : rem / rows;
     const isEqualCols = c >= 2 && rem === 0 ? 18 : 0;
@@ -265,7 +291,7 @@ function buildPanelLayout(config: OmrSheetConfig, panel: PanelGeometry): OmrLayo
     const fillBalance = Math.min(1, (rows * rowStep) / gridH);
     const score =
       inStandard -
-      distFromIdeal * 14 +
+      distFromZone * 16 +
       isEqualCols +
       lastColRatio * 10 +
       isMultipleOf10 +
@@ -369,7 +395,7 @@ export function renderOmrPanelGroup(
   clipPrefix: string,
   pageMeta?: { pageNumber: number; side: 'left' | 'right' }
 ): string {
-  const layout = buildPanelLayout(config, panel);
+  const layout = buildPanelLayout(config, panel, options.customBubbleDiameterMm);
   const { w, h, canonicalA4 } = panel;
   const isCompact = w < 175 || h < 175;
   const parts: string[] = [];
@@ -711,7 +737,7 @@ export function renderOmrSheetSvg(config: OmrSheetConfig): string {
 
 export function inspectOmrBubbleSpec(
   config: OmrSheetConfig,
-  options: Pick<OmrPrintOptions, 'preset' | 'orientation'>
+  options: Pick<OmrPrintOptions, 'preset' | 'orientation' | 'customBubbleDiameterMm'>
 ): {
   diameterMm: number;
   columns: number;
@@ -723,7 +749,7 @@ export function inspectOmrBubbleSpec(
   const panelW = options.preset === 'a4_half_2up' && options.orientation === 'landscape' ? w / 2 : w;
   const panelH = options.preset === 'a4_half_2up' && options.orientation === 'portrait' ? h / 2 : h;
   const canonicalA4 = options.preset === 'a4_full' && options.orientation === 'portrait';
-  const layout = buildPanelLayout(config, { w: panelW, h: panelH, canonicalA4 });
+  const layout = buildPanelLayout(config, { w: panelW, h: panelH, canonicalA4 }, options.customBubbleDiameterMm);
   const diameterMm = Number((layout.bubbleRadius * 2).toFixed(1));
   const distribution: number[] = [];
   let remaining = Math.max(1, Math.min(100, Math.round(config.numQuestions)));
