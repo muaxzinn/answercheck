@@ -275,7 +275,7 @@ export const PHYSICS_FORMULAS: ReadonlyArray<{
     topic: "การเคลื่อนที่แนวตรง (5 สูตรสุวัตร)",
     items: [
       { tex: "v = u + at" },
-      { tex: "s = \\dfrac{u + v}{2}\,t" },
+      { tex: "s = \\dfrac{u + v}{2}\\,t" },
       { tex: "s = ut + \\dfrac{1}{2}at^2" },
       { tex: "s = vt - \\dfrac{1}{2}at^2" },
       { tex: "v^2 = u^2 + 2as" },

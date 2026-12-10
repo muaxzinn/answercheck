@@ -59,6 +59,12 @@ import {
   EXTRA_MATH_FORMULAS,
 } from '@/lib/helpers/formula-guides';
 import { FormulaCardList } from './FormulaCardList';
+import {
+  HardyWeinbergSolverCard,
+  IdealGasSolverCard,
+  LensMirrorSolverCard,
+  SuvatSolverCard,
+} from './StepSolverWidgets';
 import { MathFormula } from './MathFormula';
 import { PeriodicTableWidget } from './PeriodicTableWidget';
 
@@ -423,6 +429,7 @@ export function StudyHelpersDrawer({
 
               {chemSub === 'calc' && (
                 <div className="space-y-5">
+                  <IdealGasSolverCard />
                   {/* Molar Mass */}
                   <div className="space-y-2">
                     <span className="block text-xs font-bold text-slate-500">
@@ -648,6 +655,8 @@ export function StudyHelpersDrawer({
 
               {physSub === 'calc' && (
                 <div className="space-y-5">
+                  <SuvatSolverCard />
+                  <LensMirrorSolverCard />
                   <div className="space-y-2.5">
                     <span className="block text-xs font-bold text-slate-500">แปลงหน่วย SI ฟิสิกส์</span>
                     <select
@@ -1105,6 +1114,7 @@ export function StudyHelpersDrawer({
 
               {bioSub === 'tools' && (
                 <div className="space-y-5">
+                  <HardyWeinbergSolverCard />
                   <div className="space-y-2">
                     <span className="block text-xs font-bold text-slate-500">
                       แปลงรหัสพันธุกรรม (DNA / mRNA → กรดอะมิโน)

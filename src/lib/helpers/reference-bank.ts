@@ -178,9 +178,9 @@ export const MATH_FORMULAS: readonly FormulaGroup[] = [
   {
     topic: 'ตรรกศาสตร์ & เซต',
     items: [
-      { label: 'สมมูลท่าแล้ว', tex: 'p \\to q \\equiv \\sim p \\lor q \\equiv \\sim q \\to \\sim p' },
+      { label: 'สมมูลถ้า...แล้ว', tex: 'p \\to q \\equiv \\sim p \\lor q \\equiv \\sim q \\to \\sim p' },
       { label: 'กฎเดอมอร์แกน', tex: '\\sim(p \\land q) \\equiv \\sim p \\lor \\sim q, \\quad \\sim(p \\lor q) \\equiv \\sim p \\land \\sim q' },
-      { label: 'นิเสธท่าแล้ว', tex: '\\sim(p \\to q) \\equiv p \\land \\sim q' },
+      { label: 'นิเสธถ้า...แล้ว', tex: '\\sim(p \\to q) \\equiv p \\land \\sim q' },
       { label: 'จำนวนสมาชิก 2 เซต', tex: 'n(A \\cup B) = n(A) + n(B) - n(A \\cap B)' },
       { label: 'จำนวนสมาชิก 3 เซต', tex: 'n(A \\cup B \\cup C) = n(A)+n(B)+n(C) - n(A\\cap B) - n(B\\cap C) - n(A\\cap C) + n(A\\cap B\\cap C)' },
     ],

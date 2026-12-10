@@ -1,6 +1,7 @@
 // Textbook-Accurate Formula Usage Guides & Quantitative Biology/Chemistry/Math Expansions
 // Click any formula in StudyHelpersDrawer to inspect variables, SI units, usage, worked example & exam tips.
 
+import { EXTRA_FORMULA_GUIDES } from './formula-guides-extra';
 import type { FormulaGroup, FormulaItem } from './reference-bank';
 
 type GuideEntry = Pick<FormulaItem, 'variables' | 'usage' | 'example' | 'tip'>;
@@ -335,7 +336,9 @@ export function enrichFormulaGroups(groups: readonly FormulaGroup[]): FormulaGro
         return item;
       }
       const guide =
-        (item.label ? GUIDE_BY_LABEL[item.label] : undefined) || GUIDE_BY_LABEL[item.tex];
+        (item.label ? GUIDE_BY_LABEL[item.label] || EXTRA_FORMULA_GUIDES[item.label] : undefined) ||
+        GUIDE_BY_LABEL[item.tex] ||
+        EXTRA_FORMULA_GUIDES[item.tex];
       return guide ? { ...item, ...guide } : item;
     }),
   }));
