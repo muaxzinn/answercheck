@@ -215,4 +215,31 @@ describe('OMR Layout & Pure TS Scanner Engine', () => {
     expect(subjectScoreOnly).not.toContain("ชื่อ–สกุล");
     expect(subjectScoreOnly).not.toContain("ห้ามกากบาท");
   });
+
+  it("groups columns cleanly in multiples of 5 or 10 (e.g., 25Q -> 10-10-5, 50Q -> 25-25, 100Q -> 25-25-25-25)", () => {
+    const check = (numQuestions: number, expected: number[]) => {
+      const spec = inspectOmrBubbleSpec(
+        {
+          subjectName: "ทดสอบ",
+          chapterName: "ชุดที่ 1",
+          numQuestions,
+          choices: ["1", "2", "3", "4", "5"],
+        },
+        { preset: "a4_full", orientation: "portrait" }
+      );
+      expect(spec.distribution).toEqual(expected);
+      expect(spec.rowsPerCol % 5).toBe(0);
+      expect(spec.inStandardRange).toBe(true);
+    };
+
+    check(20, [10, 10]);
+    check(25, [10, 10, 5]);
+    check(30, [10, 10, 10]);
+    check(40, [20, 20]);
+    check(45, [15, 15, 15]);
+    check(50, [25, 25]);
+    check(60, [30, 30]);
+    check(80, [20, 20, 20, 20]);
+    check(100, [25, 25, 25, 25]);
+  });
 });

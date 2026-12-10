@@ -476,8 +476,8 @@ export function OmrPrintModal({
               {customizable ? 'ตั้งค่าและดาวน์โหลดกระดาษคำตอบ PDF' : 'ปริ้นกระดาษคำตอบ OMR'}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 truncate tabular-nums">
-              {effectiveConfig.numQuestions} ข้อ • วงฝน Ø {bubbleSpec.diameterMm} mm •{' '}
-              {bubbleSpec.columns} คอลัมน์ • {dims.label}
+              {effectiveConfig.numQuestions} ข้อ • วงฝน Ø {bubbleSpec.diameterMm} mm • แบ่ง{' '}
+              {bubbleSpec.distribution.join('-')} • {dims.label}
               {isSaddleBooklet
                 ? ` • เข้าเล่ม A5 ${totalBookletPages} หน้า (${copies} แผ่น)`
                 : copies > 1

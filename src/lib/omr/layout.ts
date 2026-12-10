@@ -163,8 +163,9 @@ function buildPanelLayout(config: OmrSheetConfig, panel: PanelGeometry): OmrLayo
   const gridW = gridRight - gridLeft;
   const gridH = gridBottom - gridTop;
 
-  // Automatic OMR Standard Solver: evaluate candidate column counts (1..5) and pick the layout
-  // whose bubble diameter lands closest to the golden standard (Ø 4.0 mm, range Ø 3.2–4.6 mm)
+  // Automatic OMR Standard Solver with Block-of-5 / Block-of-10 Equal Column Grouping:
+  // Evaluates clean rowsPerCol multiples of 5/10 (e.g. 25Q -> 10-10-5, 30Q -> 10-10-10 or 15-15,
+  // 50Q -> 25-25, 60Q -> 20-20-20, 100Q -> 25-25-25-25) while keeping bubble diameter in Ø 3.2–4.6 mm.
   const maxCols = isWide ? 5 : 4;
   let best = {
     columns: 1,
@@ -178,9 +179,35 @@ function buildPanelLayout(config: OmrSheetConfig, panel: PanelGeometry): OmrLayo
     score: -Infinity,
   };
 
-  for (let c = 1; c <= maxCols; c++) {
-    if (c > numQuestions) break;
-    const rows = Math.ceil(numQuestions / c);
+  // Build candidate (columns, rowsPerCol) pairs prioritizing multiples of 5 and 10
+  const candidates: Array<{ c: number; rows: number }> = [];
+  const seenPairs = new Set<string>();
+  const addCandidate = (c: number, rows: number) => {
+    if (c < 1 || c > maxCols || rows < 1) return;
+    if (c * rows < numQuestions) return;
+    const key = `${c}x${rows}`;
+    if (seenPairs.has(key)) return;
+    seenPairs.add(key);
+    candidates.push({ c, rows });
+  };
+
+  if (numQuestions <= 5) {
+    addCandidate(1, numQuestions);
+  } else {
+    const maxStep = Math.ceil(numQuestions / 5) * 5;
+    for (let rows = 5; rows <= maxStep; rows += 5) {
+      const c = Math.ceil(numQuestions / rows);
+      addCandidate(c, rows);
+    }
+  }
+  // Safety fallback if none fit maxCols
+  if (candidates.length === 0) {
+    for (let c = 1; c <= maxCols; c++) {
+      addCandidate(c, Math.ceil(numQuestions / c));
+    }
+  }
+
+  for (const { c, rows } of candidates) {
     const gap =
       c === 1
         ? 0
@@ -205,11 +232,12 @@ function buildPanelLayout(config: OmrSheetConfig, panel: PanelGeometry): OmrLayo
     const maxDiamByCol = bubbleArea / (numChoices * OMR_BUBBLE_STANDARD_MM.minPitchRatio);
     const achievableDiam = Math.min(maxDiamByRow, maxDiamByCol);
 
-    // Clamp to certified standard ceiling (4.6 mm) and ergonomic floor (2.6 mm on ultra-dense A5 100Q)
+    // Target the golden 4.0 mm optical standard whenever space permits; never exceed 4.6 mm or drop below floor
     const hardFloor = canonicalA4 ? OMR_BUBBLE_STANDARD_MM.minDiameter : 2.6;
+    const targetCeiling = OMR_BUBBLE_STANDARD_MM.idealDiameter;
     const diameter = Math.max(
       hardFloor,
-      Math.min(OMR_BUBBLE_STANDARD_MM.maxDiameter, achievableDiam)
+      Math.min(targetCeiling, achievableDiam)
     );
     const radius = Number((diameter / 2).toFixed(2));
 
@@ -221,13 +249,29 @@ function buildPanelLayout(config: OmrSheetConfig, panel: PanelGeometry): OmrLayo
     const maxStep = bubbleArea / Math.max(numChoices, 1);
     const bubbleStep = Math.min(maxStep, diameter * OMR_BUBBLE_STANDARD_MM.idealPitchRatio);
 
-    // Score: strongly prefer diameters inside [3.2, 4.6] mm closest to golden 4.0 mm,
-    // with a gentle tie-breaker favoring fewer wasted columns & clean vertical rhythm
+    // Scoring:
+    // 1. Optical standard compliance (Ø 3.2–4.6 mm, closest to golden 4.0 mm)
+    // 2. Exact equal columns (numQuestions % rows === 0)
+    // 3. Clean multiple-of-10 grouping (e.g. 25Q -> 10-10-5, 30Q -> 10-10-10, 60Q -> 20-20-20)
+    // 4. Multi-column readability when numQuestions >= 15
     const inStandard =
-      achievableDiam >= OMR_BUBBLE_STANDARD_MM.minDiameter ? 100 : achievableDiam * 25;
+      achievableDiam >= OMR_BUBBLE_STANDARD_MM.minDiameter ? 120 : achievableDiam * 25;
     const distFromIdeal = Math.abs(diameter - OMR_BUBBLE_STANDARD_MM.idealDiameter);
+    const rem = numQuestions % rows;
+    const lastColRatio = c === 1 ? 0 : rem === 0 ? 1 : rem / rows;
+    const isEqualCols = c >= 2 && rem === 0 ? 18 : 0;
+    const isMultipleOf10 = rows % 10 === 0 ? 12 : rows % 5 === 0 ? 4 : 0;
+    const singleColPenalty = c === 1 && numQuestions >= 15 ? -14 : 0;
     const fillBalance = Math.min(1, (rows * rowStep) / gridH);
-    const score = inStandard - distFromIdeal * 14 + fillBalance * 3 - c * 0.4;
+    const score =
+      inStandard -
+      distFromIdeal * 14 +
+      isEqualCols +
+      lastColRatio * 10 +
+      isMultipleOf10 +
+      singleColPenalty +
+      fillBalance * 2.5 -
+      c * 0.35;
 
     if (score > best.score) {
       best = {
@@ -561,7 +605,9 @@ export function renderOmrPanelGroup(
   const numFontSize = Math.max(2.3, Math.min(3.5, layout.bubbleRadius * 1.38));
   const letterFontSize = Math.max(1.85, layout.bubbleRadius * 0.96);
   for (const q of layout.questions) {
-    if (q.num % 5 === 0) {
+    const posInCol = (q.num - 1) % layout.rowsPerCol;
+    const isEndOfCol = posInCol === layout.rowsPerCol - 1 || q.num === config.numQuestions;
+    if (q.num % 5 === 0 && !isEndOfCol) {
       const x1 = q.labelX - (isCompact ? 4.2 : 5.5);
       const lastB = q.bubbles[q.bubbles.length - 1];
       const x2 = lastB.x + lastB.r + 1.2;
@@ -666,16 +712,31 @@ export function renderOmrSheetSvg(config: OmrSheetConfig): string {
 export function inspectOmrBubbleSpec(
   config: OmrSheetConfig,
   options: Pick<OmrPrintOptions, 'preset' | 'orientation'>
-): { diameterMm: number; columns: number; inStandardRange: boolean } {
+): {
+  diameterMm: number;
+  columns: number;
+  rowsPerCol: number;
+  distribution: number[];
+  inStandardRange: boolean;
+} {
   const { w, h } = getPageDimensionsMm(options);
   const panelW = options.preset === 'a4_half_2up' && options.orientation === 'landscape' ? w / 2 : w;
   const panelH = options.preset === 'a4_half_2up' && options.orientation === 'portrait' ? h / 2 : h;
   const canonicalA4 = options.preset === 'a4_full' && options.orientation === 'portrait';
   const layout = buildPanelLayout(config, { w: panelW, h: panelH, canonicalA4 });
   const diameterMm = Number((layout.bubbleRadius * 2).toFixed(1));
+  const distribution: number[] = [];
+  let remaining = Math.max(1, Math.min(100, Math.round(config.numQuestions)));
+  for (let c = 0; c < layout.columns; c++) {
+    const take = Math.min(layout.rowsPerCol, remaining);
+    if (take > 0) distribution.push(take);
+    remaining -= take;
+  }
   return {
     diameterMm,
     columns: layout.columns,
+    rowsPerCol: layout.rowsPerCol,
+    distribution,
     inStandardRange:
       diameterMm >= OMR_BUBBLE_STANDARD_MM.minDiameter &&
       diameterMm <= OMR_BUBBLE_STANDARD_MM.maxDiameter,
