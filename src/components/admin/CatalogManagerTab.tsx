@@ -417,13 +417,20 @@ export function CatalogManagerTab({ books, onRefresh, showToast }: CatalogManage
                     <span className="block text-[11px] font-semibold text-slate-500 mb-1">
                       ตัวเลือก
                     </span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {(['th4', 'th5', 'en4', 'en5', 'num4'] as const).map((presetKey) => {
-                        const preset = CHOICE_PRESETS[presetKey];
-                        const active = ch.choices.join(',') === preset.choices.join(',');
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {[
+                        { label: "1–4", choices: ["1", "2", "3", "4"] },
+                        { label: "1–5", choices: ["1", "2", "3", "4", "5"] },
+                        { label: "1–3", choices: ["1", "2", "3"] },
+                        { label: "ก–ง", choices: ["ก", "ข", "ค", "ง"] },
+                        { label: "ก–จ", choices: ["ก", "ข", "ค", "ง", "จ"] },
+                        { label: "A–D", choices: ["A", "B", "C", "D"] },
+                        { label: "A–E", choices: ["A", "B", "C", "D", "E"] },
+                      ].map((preset) => {
+                        const active = ch.choices.join(",") === preset.choices.join(",");
                         return (
                           <button
-                            key={presetKey}
+                            key={preset.label}
                             type="button"
                             onClick={() =>
                               setChapters((prev) =>
@@ -434,14 +441,36 @@ export function CatalogManagerTab({ books, onRefresh, showToast }: CatalogManage
                             }
                             className={`min-h-[34px] px-2.5 rounded-lg text-xs font-semibold border ${
                               active
-                                ? 'bg-indigo-600 text-white border-indigo-600'
-                                : 'bg-white dark:bg-[#161920] border-[#E5E5E0] dark:border-[#262B36]'
+                                ? "bg-indigo-600 text-white border-indigo-600"
+                                : "bg-white dark:bg-[#161920] border-[#E5E5E0] dark:border-[#262B36]"
                             }`}
                           >
                             {preset.label}
                           </button>
                         );
                       })}
+                      <input
+                        type="text"
+                        aria-label="กำหนดตัวเลือกเองสำหรับบทนี้"
+                        defaultValue={ch.choices.join(", ")}
+                        key={`ch-choices-${idx}-${ch.choices.length}`}
+                        onBlur={(e) => {
+                          const parsed = e.target.value
+                            .split(/[,\s]+/)
+                            .map((s) => s.trim())
+                            .filter(Boolean)
+                            .slice(0, 5);
+                          if (parsed.length >= 2) {
+                            setChapters((prev) =>
+                              prev.map((item, i) =>
+                                i === idx ? { ...item, choices: parsed } : item
+                              )
+                            );
+                          }
+                        }}
+                        placeholder="กำหนดเอง เช่น 1, 2, 3, 4"
+                        className="w-40 min-h-[34px] px-2.5 rounded-lg bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] focus:border-indigo-500 text-xs"
+                      />
                     </div>
                   </div>
 

@@ -6,6 +6,9 @@ import {
   ArrowLeft,
   Ban,
   BookMarked,
+  Camera,
+  LayoutDashboard,
+  Printer,
   CheckCircle2,
   Copy,
   Download,
@@ -43,6 +46,10 @@ import type { UniversalOmrTemplate } from '@/lib/omr/universal-presets';
 import { CatalogManagerTab } from './CatalogManagerTab';
 import { ReportsTab } from './ReportsTab';
 import { UniversalOmrTab } from './UniversalOmrTab';
+import { AdminOverviewTab } from './AdminOverviewTab';
+import { OmrPrintModal } from '@/components/omr/OmrPrintModal';
+import { OmrScannerModal } from '@/components/omr/OmrScannerModal';
+import { StudyHelpersDrawer } from '@/components/helpers/StudyHelpersDrawer';
 
 interface FlagDetail {
   key: FeatureFlagKey;
@@ -93,7 +100,7 @@ const FLAG_LABELS: Record<FeatureFlagKey, { title: string; desc: string }> = {
   },
 };
 
-type AdminTab = 'catalog' | 'omr' | 'reports' | 'keys' | 'flags' | 'settings' | 'security';
+type AdminTab = 'overview' | 'catalog' | 'omr' | 'reports' | 'keys' | 'flags' | 'settings' | 'security';
 
 export function AdminConsole() {
   const [authState, setAuthState] = useState<'loading' | 'unauth' | 'auth'>('loading');
@@ -101,7 +108,11 @@ export function AdminConsole() {
   const [loginError, setLoginError] = useState<string | null>(null);
   const [loggingIn, setLoggingIn] = useState(false);
 
-  const [tab, setTab] = useState<AdminTab>('catalog');
+  const [tab, setTab] = useState<AdminTab>('overview');
+  const [printStudioOpen, setPrintStudioOpen] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [helpersOpen, setHelpersOpen] = useState(false);
+  const [adminScratchpad, setAdminScratchpad] = useState('');
   const [toast, setToast] = useState<string | null>(null);
 
   // Catalog, Universal OMR & Reports state
@@ -417,9 +428,8 @@ export function AdminConsole() {
   };
 
   const openReportCount = reports.filter((r) => r.status === 'open').length;
-  const activeKeyCount = keys.filter((k) => k.status === 'active').length;
-  const activeOmrCount = omrTemplates.filter((t) => t.active).length;
   const navItems: Array<{ id: AdminTab; label: string; shortLabel: string; icon: typeof Shield; badge?: number }> = [
+    { id: 'overview', label: 'หน้าแรก', shortLabel: 'หน้าแรก', icon: LayoutDashboard },
     { id: 'catalog', label: 'คลังหนังสือกลาง', shortLabel: 'หนังสือ', icon: BookMarked },
     { id: 'omr', label: 'กระดาษส่วนกลาง', shortLabel: 'กระดาษ', icon: FileText },
     { id: 'reports', label: 'รายงาน & ข้อความ', shortLabel: 'รายงาน', icon: MessageSquareWarning, badge: openReportCount },
@@ -511,37 +521,54 @@ export function AdminConsole() {
               </Link>
               <h1 className="text-base sm:text-lg font-bold truncate">{currentTabTitle}</h1>
             </div>
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="md:hidden min-h-[38px] inline-flex items-center gap-1.5 px-3 rounded-lg bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-semibold"
-            >
-              <LogOut className="w-4 h-4" />
-              <span>ออก</span>
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setPrintStudioOpen(true)}
+                className="min-h-[36px] inline-flex items-center gap-1.5 px-2.5 sm:px-3 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-semibold"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">สตูดิโอ PDF</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setScannerOpen(true)}
+                className="min-h-[36px] inline-flex items-center gap-1.5 px-2.5 sm:px-3 rounded-lg border border-[#E5E5E0] dark:border-[#262B36] hover:bg-slate-100 dark:hover:bg-[#1D212B] text-xs font-semibold"
+              >
+                <Camera className="w-3.5 h-3.5 text-emerald-600" />
+                <span className="hidden sm:inline">สแกน OMR</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="md:hidden min-h-[36px] inline-flex items-center gap-1 px-2.5 rounded-lg bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-semibold"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>ออก</span>
+              </button>
+            </div>
           </div>
         </header>
 
         <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 pt-5 space-y-5">
-          {/* Overview KPI Strip */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] rounded-xl p-3.5">
-              <div className="text-[11px] font-semibold text-slate-500">คลังหนังสือทางการ</div>
-              <div className="text-xl font-bold font-mono tabular-nums mt-1">{catalogBooks.length}</div>
-            </div>
-            <div className="bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] rounded-xl p-3.5">
-              <div className="text-[11px] font-semibold text-slate-500">กระดาษส่วนกลาง</div>
-              <div className="text-xl font-bold font-mono tabular-nums mt-1 text-indigo-600 dark:text-indigo-400">{activeOmrCount}</div>
-            </div>
-            <div className="bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] rounded-xl p-3.5">
-              <div className="text-[11px] font-semibold text-slate-500">คีย์ที่ใช้งานอยู่</div>
-              <div className="text-xl font-bold font-mono tabular-nums mt-1 text-emerald-600 dark:text-emerald-400">{activeKeyCount}</div>
-            </div>
-            <div className="bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] rounded-xl p-3.5">
-              <div className="text-[11px] font-semibold text-slate-500">รายงานรอตรวจสอบ</div>
-              <div className="text-xl font-bold font-mono tabular-nums mt-1 text-amber-600 dark:text-amber-400">{openReportCount}</div>
-            </div>
-          </div>
+          {tab === 'overview' && (
+            <AdminOverviewTab
+              books={catalogBooks}
+              omrTemplates={omrTemplates}
+              reports={reports}
+              keys={keys}
+              flags={flags}
+              flagshipConnected={flagshipConnected}
+              siteSettings={siteSettings}
+              logs={logs}
+              onNavigate={setTab}
+              onToggleFlag={handleToggleFlag}
+              onOpenPrintStudio={() => setPrintStudioOpen(true)}
+              onOpenScanner={() => setScannerOpen(true)}
+              onOpenHelpers={() => setHelpersOpen(true)}
+              onRefresh={loadAllAdminData}
+            />
+          )}
 
           {tab === 'omr' && (
             <UniversalOmrTab
@@ -1233,12 +1260,12 @@ export function AdminConsole() {
         </main>
       </div>
 
-      {/* Mobile Bottom Navigation Bar for Admin (5 concise tabs) */}
+      {/* Mobile Bottom Navigation Bar for Admin (single-row horizontal scroll) */}
       <nav
         aria-label="แถบนำทางผู้ดูแลระบบ"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white dark:bg-[#161920] border-t border-[#E5E5E0] dark:border-[#262B36] px-1 pt-1.5 pb-safe"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white dark:bg-[#161920] border-t border-[#E5E5E0] dark:border-[#262B36] px-2 pt-1.5 pb-safe"
       >
-        <div className="grid grid-cols-5 gap-0.5">
+        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = tab === item.id;
@@ -1247,19 +1274,60 @@ export function AdminConsole() {
                 key={item.id}
                 type="button"
                 onClick={() => setTab(item.id)}
-                className={`min-h-[50px] rounded-lg flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${
+                className={`min-w-[60px] flex-1 min-h-[48px] px-1.5 rounded-lg flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold shrink-0 ${
                   active
-                    ? 'text-indigo-600 dark:text-indigo-400 bg-indigo-50/70 dark:bg-indigo-500/10'
+                    ? 'text-[#2563EB] dark:text-blue-400 bg-blue-50/80 dark:bg-blue-500/15'
                     : 'text-slate-500 dark:text-slate-400'
                 }`}
               >
                 <Icon className="w-4 h-4" />
-                <span>{item.shortLabel}</span>
+                <span className="truncate">{item.shortLabel}</span>
               </button>
             );
           })}
         </div>
       </nav>
+
+      {/* Embedded Full-Power User Tools inside Admin */}
+      <OmrPrintModal
+        open={printStudioOpen}
+        customizable
+        onClose={() => setPrintStudioOpen(false)}
+        config={{
+          subjectName: 'กระดาษคำตอบ 50 ข้อ',
+          chapterName: 'แบบปรนัยมาตรฐาน',
+          numQuestions: 50,
+          choices: ['1', '2', '3', '4', '5'],
+        }}
+      />
+
+      <OmrScannerModal
+        open={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        config={{
+          subjectName: 'ทดสอบสแกน OMR (แอดมิน)',
+          chapterName: 'แบบปรนัยมาตรฐาน',
+          numQuestions: 30,
+          choices: ['1', '2', '3', '4', '5'],
+        }}
+        onApplyAnswers={(answers) => {
+          const filled = Object.values(answers).filter(Boolean).length;
+          showToast(`สแกน OMR สำเร็จ ตรวจพบคำตอบ ${filled} ข้อ`);
+        }}
+      />
+
+      <StudyHelpersDrawer
+        open={helpersOpen}
+        onClose={() => setHelpersOpen(false)}
+        flags={flags}
+        totalQuestions={50}
+        scratchpad={adminScratchpad}
+        onScratchpadChange={setAdminScratchpad}
+        elapsedSec={0}
+        timerRunning={false}
+        onToggleTimer={() => {}}
+        onResetTimer={() => {}}
+      />
     </div>
   );
 }
