@@ -4,6 +4,10 @@
 export interface FormulaItem {
   label?: string;
   tex: string;
+  variables?: string;
+  usage?: string;
+  example?: string;
+  tip?: string;
 }
 
 export interface FormulaGroup {

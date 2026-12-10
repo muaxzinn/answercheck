@@ -3,6 +3,12 @@
 import { useMemo } from 'react';
 import {
   ArrowRight,
+  Atom,
+  BookOpen,
+  Calculator,
+  Dna,
+  FlaskConical,
+  Globe2,
   Download,
   FileText,
   SlidersHorizontal,
@@ -17,6 +23,7 @@ import { ACCENT_THEMES, type AccentPalette } from '@/components/theme';
 import type { UniversalOmrTemplate } from '@/lib/omr/universal-presets';
 import { computeStudyAnalytics } from '@/lib/storage/analytics';
 import { getChapterStats } from '@/lib/storage/db';
+import type { HelperTab } from '@/components/helpers/StudyHelpersDrawer';
 import type { CatalogBook, StudentLocalDB } from '@/types/domain';
 
 interface HomeViewProps {
@@ -34,6 +41,7 @@ interface HomeViewProps {
   universalTemplates?: UniversalOmrTemplate[];
   onPrintUniversalTemplate?: (tpl: UniversalOmrTemplate) => void;
   onOpenCustomUniversalPrint?: () => void;
+  onOpenHelpers?: (tab?: HelperTab) => void;
   onSyncBook: (book: CatalogBook) => void;
 }
 
@@ -52,6 +60,7 @@ export function HomeView({
   universalTemplates = [],
   onPrintUniversalTemplate,
   onOpenCustomUniversalPrint,
+  onOpenHelpers,
   onSyncBook,
 }: HomeViewProps) {
   const stats = useMemo(() => computeStudyAnalytics(db), [db]);
@@ -137,6 +146,62 @@ export function HomeView({
                 </div>
               </button>
             ))}
+          </div>
+        </section>
+      )}
+
+
+      {/* 1.5. Study Helpers & Formula Bank Quick Launcher (accessible right from Home) */}
+      {onOpenHelpers && (
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between px-0.5">
+            <div className="flex items-center gap-1.5">
+              <Calculator className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                ตัวช่วยคำนวณ &amp; คลังสูตรทุกวิชา
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => onOpenHelpers('math')}
+              className="text-xs font-semibold text-[#2563EB] dark:text-blue-400 hover:underline"
+            >
+              เปิดทั้งหมด
+            </button>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            {(
+              [
+                { tab: 'math' as const, label: 'คณิตศาสตร์', sub: 'สูตร KaTeX • เครื่องคิดเลข', icon: Calculator, color: 'text-indigo-600 dark:text-indigo-400' },
+                { tab: 'physics' as const, label: 'ฟิสิกส์', sub: 'สูตรสุวัตร–ไฟฟ้า • แปลงหน่วย', icon: Atom, color: 'text-[#2563EB] dark:text-blue-400' },
+                { tab: 'chemistry' as const, label: 'เคมี', sub: 'ตารางธาตุ 118 ธาตุ • มวลโมลาร์', icon: FlaskConical, color: 'text-amber-600 dark:text-amber-400' },
+                { tab: 'biology' as const, label: 'ชีววิทยา', sub: 'พันธุศาสตร์ • DNA • เอนไซม์', icon: Dna, color: 'text-emerald-600 dark:text-emerald-400' },
+                { tab: 'english' as const, label: 'อังกฤษ', sub: '12 Tenses • กริยา 3 ช่อง', icon: Globe2, color: 'text-sky-600 dark:text-sky-400' },
+                { tab: 'thaisoc' as const, label: 'ไทย & สังคม', sub: 'หลักภาษา • กฎหมาย • ก.พ.', icon: BookOpen, color: 'text-rose-600 dark:text-rose-400' },
+              ]
+            ).map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.tab}
+                  type="button"
+                  onClick={() => onOpenHelpers(item.tab)}
+                  className="bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] hover:border-[#2563EB]/60 rounded-2xl p-3 text-left transition-colors flex items-start gap-2.5"
+                >
+                  <div className="w-8 h-8 rounded-xl bg-[#F5F5F3] dark:bg-[#1A1E28] flex items-center justify-center shrink-0">
+                    <Icon className={`w-4 h-4 ${item.color}`} />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                      {item.label}
+                    </div>
+                    <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                      {item.sub}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </section>
       )}

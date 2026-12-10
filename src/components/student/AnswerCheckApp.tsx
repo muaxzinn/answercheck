@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
+  Calculator,
   KeyRound,
   Lock,
   Plus,
@@ -11,7 +12,7 @@ import {
   Trash2,
   Wrench,
 } from 'lucide-react';
-import { StudyHelpersDrawer } from '@/components/helpers/StudyHelpersDrawer';
+import { StudyHelpersDrawer, type HelperTab } from '@/components/helpers/StudyHelpersDrawer';
 import { BrandLogo } from '@/components/brand/BrandLogo';
 import { OmrPrintModal } from '@/components/omr/OmrPrintModal';
 import type { OmrSheetConfig } from '@/lib/omr/layout';
@@ -116,6 +117,9 @@ export function AnswerCheckApp() {
   const [scanOpen, setScanOpen] = useState(false);
   const [helpersOpen, setHelpersOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [globalHelpersOpen, setGlobalHelpersOpen] = useState(false);
+  const [globalHelpersTab, setGlobalHelpersTab] = useState<HelperTab>('math');
+  const [globalScratchpad, setGlobalScratchpad] = useState('');
   const [confirmDelete, setConfirmDelete] = useState<{
     kind: 'subject' | 'chapter';
     subjectId: string;
@@ -735,17 +739,35 @@ export function AnswerCheckApp() {
         <Plus className="w-4 h-4" />
         <span>เพิ่มบท</span>
       </button>
-    ) : shellTab === 'catalog' ? (
-      <button
-        type="button"
-        onClick={fetchCatalog}
-        aria-label="รีเฟรชคลังหนังสือกลาง"
-        className="min-h-[40px] px-3 rounded-lg border border-[#E5E5E0] dark:border-[#262B36] hover:bg-slate-100 dark:hover:bg-[#1D212B] text-xs font-semibold inline-flex items-center gap-1.5"
-      >
-        <RefreshCw className={`w-3.5 h-3.5 ${catalogLoading ? 'animate-spin' : ''}`} />
-        <span className="hidden sm:inline">รีเฟรช</span>
-      </button>
-    ) : undefined;
+    ) : (
+      <div className="flex items-center gap-1.5 shrink-0">
+        {shellTab === 'catalog' && (
+          <button
+            type="button"
+            onClick={fetchCatalog}
+            aria-label="รีเฟรชคลังหนังสือกลาง"
+            className="min-h-[38px] px-2.5 sm:px-3 rounded-xl border border-[#E5E5E0] dark:border-[#262B36] hover:bg-slate-100 dark:hover:bg-[#1D212B] text-xs font-semibold inline-flex items-center gap-1.5"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${catalogLoading ? 'animate-spin' : ''}`} />
+            <span className="hidden sm:inline">รีเฟรช</span>
+          </button>
+        )}
+        {session.flags.study_helpers_enabled && (
+          <button
+            type="button"
+            onClick={() => {
+              setGlobalHelpersTab('math');
+              setGlobalHelpersOpen(true);
+            }}
+            aria-label="เปิดตัวช่วยคำนวณและคลังสูตร"
+            className="min-h-[38px] px-3 rounded-xl bg-white dark:bg-[#13161D] border border-black/[0.08] dark:border-white/[0.1] hover:border-[#2563EB] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+          >
+            <Calculator className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
+            <span>ตัวช่วย</span>
+          </button>
+        )}
+      </div>
+    );
 
   const remoteUpdateForCurrentSubject =
     route.kind === 'subject' && currentSubject?.catalogBookId
@@ -924,6 +946,14 @@ export function AnswerCheckApp() {
             onGoToCatalog={() => setShellTab('catalog')}
             universalTemplates={universalTemplates}
             onPrintUniversalTemplate={(tpl) => setUniversalPrintState({ config: universalTemplateToSheetConfig(tpl), customizable: false })}
+            onOpenHelpers={
+              session.flags.study_helpers_enabled
+                ? (t) => {
+                    setGlobalHelpersTab(t || 'math');
+                    setGlobalHelpersOpen(true);
+                  }
+                : undefined
+            }
             onOpenCustomUniversalPrint={() => setUniversalPrintState({ config: { subjectName: 'กระดาษคำตอบกลาง 30 ข้อ', chapterName: 'ใช้ได้กับข้อสอบทุกวิชา', numQuestions: 30, choices: ['1', '2', '3', '4', '5'] }, customizable: true })}
             onSyncBook={handleSyncCatalogBook}
           />
@@ -987,6 +1017,20 @@ export function AnswerCheckApp() {
           />
         )}
       </AppShell>
+
+      <StudyHelpersDrawer
+        open={globalHelpersOpen}
+        initialTab={globalHelpersTab}
+        onClose={() => setGlobalHelpersOpen(false)}
+        flags={session.flags}
+        totalQuestions={50}
+        scratchpad={globalScratchpad}
+        onScratchpadChange={setGlobalScratchpad}
+        elapsedSec={0}
+        timerRunning={false}
+        onToggleTimer={() => {}}
+        onResetTimer={() => {}}
+      />
 
       <GuideModal
         open={guideOpen}

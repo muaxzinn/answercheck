@@ -51,10 +51,17 @@ import {
   transcribeAndTranslateDna,
 } from '@/lib/helpers/stem-tools';
 import type { FeatureFlags } from '@/types/domain';
+import {
+  BIO_FORMULAS,
+  enrichFormulaGroups,
+  EXTRA_CHEM_FORMULAS,
+  EXTRA_MATH_FORMULAS,
+} from '@/lib/helpers/formula-guides';
+import { FormulaCardList } from './FormulaCardList';
 import { MathFormula } from './MathFormula';
 import { PeriodicTableWidget } from './PeriodicTableWidget';
 
-type HelperTab =
+export type HelperTab =
   | 'timer'
   | 'math'
   | 'physics'
@@ -75,6 +82,7 @@ interface StudyHelpersDrawerProps {
   timerRunning: boolean;
   onToggleTimer: () => void;
   onResetTimer: () => void;
+  initialTab?: HelperTab;
 }
 
 export function StudyHelpersDrawer({
@@ -88,8 +96,27 @@ export function StudyHelpersDrawer({
   timerRunning,
   onToggleTimer,
   onResetTimer,
+  initialTab,
 }: StudyHelpersDrawerProps) {
-  const [tab, setTab] = useState<HelperTab>('math');
+  const [tab, setTab] = useState<HelperTab>(initialTab || 'math');
+  const enrichedMath = useMemo(
+    () => enrichFormulaGroups([...MATH_FORMULAS, ...EXTRA_MATH_FORMULAS]),
+    []
+  );
+  const enrichedPhysics = useMemo(
+    () => enrichFormulaGroups(PHYSICS_FORMULAS),
+    []
+  );
+  const enrichedChem = useMemo(
+    () => enrichFormulaGroups([...CHEM_FORMULAS, ...EXTRA_CHEM_FORMULAS]),
+    []
+  );
+
+  useEffect(() => {
+    if (open && initialTab) {
+      setTab(initialTab);
+    }
+  }, [open, initialTab]);
   const [expanded, setExpanded] = useState(false);
 
   // Timer state
@@ -507,30 +534,11 @@ export function StudyHelpersDrawer({
                   </div>
 
                   <div className="space-y-2.5">
-                    {CHEM_FORMULAS.map((f) => (
-                      <div
-                        key={f.topic}
-                        className="p-3 rounded-xl bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] space-y-1.5"
-                      >
-                        <div className="text-xs font-bold text-indigo-600 dark:text-indigo-400">
-                          {f.topic}
-                        </div>
-                        <ul className="divide-y divide-[#EAEAE5] dark:divide-[#20242E]">
-                          {f.items.map((item, i) => (
-                            <li key={i} className="py-2 first:pt-1 last:pb-0.5 space-y-1">
-                              {item.label && (
-                                <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                                  {item.label}
-                                </div>
-                              )}
-                              <div className="text-sm text-slate-900 dark:text-slate-100">
-                                <MathFormula tex={item.tex} />
-                              </div>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    ))}
+                    <FormulaCardList
+                      groups={enrichedChem}
+                      accentColor="amber"
+                      searchPlaceholder="ค้นหาสูตรเคมี เช่น โมล, แก๊ส, pH, บัฟเฟอร์, ไฟฟ้าเคมี..."
+                    />
                     {CHEM_MEMORY_CARDS.map((card) => (
                       <div
                         key={card.title}
@@ -733,30 +741,11 @@ export function StudyHelpersDrawer({
 
               {physSub === 'formulas' && (
                 <div className="space-y-2.5">
-                  {PHYSICS_FORMULAS.map((f) => (
-                    <div
-                      key={f.topic}
-                      className="p-3 rounded-xl bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] space-y-1.5"
-                    >
-                      <div className="text-xs font-bold text-indigo-600 dark:text-indigo-400">
-                        {f.topic}
-                      </div>
-                      <ul className="divide-y divide-[#EAEAE5] dark:divide-[#20242E]">
-                        {f.items.map((item, i) => (
-                          <li key={i} className="py-2 first:pt-1 last:pb-0.5 space-y-1">
-                            {item.label && (
-                              <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                                {item.label}
-                              </div>
-                            )}
-                            <div className="text-sm text-slate-900 dark:text-slate-100">
-                              <MathFormula tex={item.tex} />
-                            </div>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  ))}
+                  <FormulaCardList
+                    groups={enrichedPhysics}
+                    accentColor="blue"
+                    searchPlaceholder="ค้นหาสูตรฟิสิกส์ เช่น สุวัตร, นิวตัน, พลังงาน, เลนส์, ไฟฟ้า..."
+                  />
                 </div>
               )}
             </div>
@@ -1011,10 +1000,10 @@ export function StudyHelpersDrawer({
                           {MATH_TRIG_TABLE.map((row) => (
                             <tr key={row.deg}>
                               <td className="py-2 font-bold">{row.deg}</td>
-                              <td className="py-2 text-slate-500"><MathFormula tex={row.rad} /></td>
-                              <td className="py-2"><MathFormula tex={row.sin} /></td>
-                              <td className="py-2"><MathFormula tex={row.cos} /></td>
-                              <td className="py-2"><MathFormula tex={row.tan} /></td>
+                              <td className="py-2 text-slate-500"><MathFormula inline tex={row.rad} /></td>
+                              <td className="py-2"><MathFormula inline tex={row.sin} /></td>
+                              <td className="py-2"><MathFormula inline tex={row.cos} /></td>
+                              <td className="py-2"><MathFormula inline tex={row.tan} /></td>
                             </tr>
                           ))}
                         </tbody>
@@ -1023,30 +1012,11 @@ export function StudyHelpersDrawer({
                   </div>
 
                   <div className="space-y-2.5">
-                    {MATH_FORMULAS.map((f) => (
-                      <div
-                        key={f.topic}
-                        className="p-3 rounded-xl bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] space-y-1.5"
-                      >
-                        <div className="text-xs font-bold text-indigo-600 dark:text-indigo-400">
-                          {f.topic}
-                        </div>
-                        <ul className="divide-y divide-[#EAEAE5] dark:divide-[#20242E]">
-                          {f.items.map((item, i) => (
-                            <li key={i} className="py-2 first:pt-1 last:pb-0.5 space-y-1">
-                              {item.label && (
-                                <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                                  {item.label}
-                                </div>
-                              )}
-                              <div className="text-sm text-slate-900 dark:text-slate-100">
-                                <MathFormula tex={item.tex} />
-                              </div>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    ))}
+                    <FormulaCardList
+                      groups={enrichedMath}
+                      accentColor="indigo"
+                      searchPlaceholder="ค้นหาสูตรคณิต เช่น ตรีโกณ, ลอการิทึม, อนุกรม, เวกเตอร์, ภาคตัดกรวย..."
+                    />
                   </div>
                 </div>
               )}
@@ -1200,7 +1170,12 @@ export function StudyHelpersDrawer({
               )}
 
               {bioSub === 'memory' && (
-                <div className="space-y-2.5">
+                <div className="space-y-3">
+                  <FormulaCardList
+                    groups={BIO_FORMULAS}
+                    accentColor="emerald"
+                    searchPlaceholder="ค้นหาสูตรชีวะ เช่น ฮาร์ดี-ไวน์เบิร์ก, DNA, เอนไซม์, กล้องจุลทรรศน์..."
+                  />
                   {BIO_MEMORY_CARDS.map((card) => (
                     <div
                       key={card.title}
