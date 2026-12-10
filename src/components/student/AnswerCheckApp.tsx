@@ -1020,6 +1020,7 @@ export function AnswerCheckApp() {
 
       <StudyHelpersDrawer
         open={globalHelpersOpen}
+        fullScreen
         initialTab={globalHelpersTab}
         onClose={() => setGlobalHelpersOpen(false)}
         flags={session.flags}

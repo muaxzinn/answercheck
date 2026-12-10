@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowLeft,
   Atom,
   BookOpen,
   Calculator,
@@ -83,6 +84,7 @@ interface StudyHelpersDrawerProps {
   onToggleTimer: () => void;
   onResetTimer: () => void;
   initialTab?: HelperTab;
+  fullScreen?: boolean;
 }
 
 export function StudyHelpersDrawer({
@@ -97,6 +99,7 @@ export function StudyHelpersDrawer({
   onToggleTimer,
   onResetTimer,
   initialTab,
+  fullScreen = false,
 }: StudyHelpersDrawerProps) {
   const [tab, setTab] = useState<HelperTab>(initialTab || 'math');
   const enrichedMath = useMemo(
@@ -258,9 +261,15 @@ export function StudyHelpersDrawer({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end lg:items-stretch lg:justify-end pointer-events-none">
-      {/* Backdrop only when expanded so answer choices stay 100% clickable in docked mode */}
-      {expanded && (
+    <div
+      className={
+        fullScreen
+          ? 'fixed inset-0 z-50 flex flex-col bg-[#F5F5F3] dark:bg-[#0B0D11]'
+          : 'fixed inset-0 z-50 flex items-end lg:items-stretch lg:justify-end pointer-events-none'
+      }
+    >
+      {/* Backdrop only when expanded in docked mode so answer choices stay 100% clickable */}
+      {!fullScreen && expanded && (
         <div
           onClick={() => setExpanded(false)}
           className="fixed inset-0 bg-black/35 transition-opacity pointer-events-auto"
@@ -268,50 +277,93 @@ export function StudyHelpersDrawer({
         />
       )}
 
-      {/* Non-blocking Docked Drawer / Expandable Studio */}
+      {/* Full-Screen Standalone Page OR Non-blocking Docked Drawer */}
       <aside
         aria-label="ศูนย์ตัวช่วย & คลังความจำครบทุกวิชา"
-        className={`relative z-10 w-full bg-white dark:bg-[#161920] border-t lg:border-t-0 lg:border-l border-[#E5E5E0] dark:border-[#262B36] rounded-t-2xl lg:rounded-none flex flex-col shadow-[0_-12px_36px_rgba(0,0,0,0.16)] lg:shadow-2xl transition-[height,width] duration-200 pointer-events-auto ${
-          expanded
-            ? 'h-[82dvh] max-h-[calc(100dvh-env(safe-area-inset-top,0px)-2rem)] lg:h-dvh lg:max-h-dvh lg:w-[820px]'
-            : 'h-[46dvh] max-h-[calc(100dvh-env(safe-area-inset-top,0px)-5rem)] lg:h-dvh lg:max-h-dvh lg:w-[440px]'
-        }`}
+        className={
+          fullScreen
+            ? 'relative z-10 w-full h-dvh bg-white dark:bg-[#13161D] flex flex-col'
+            : `relative z-10 w-full bg-white dark:bg-[#161920] border-t lg:border-t-0 lg:border-l border-[#E5E5E0] dark:border-[#262B36] rounded-t-2xl lg:rounded-none flex flex-col shadow-[0_-12px_36px_rgba(0,0,0,0.16)] lg:shadow-2xl transition-[height,width] duration-200 pointer-events-auto ${
+                expanded
+                  ? 'h-[82dvh] max-h-[calc(100dvh-env(safe-area-inset-top,0px)-2rem)] lg:h-dvh lg:max-h-dvh lg:w-[820px]'
+                  : 'h-[46dvh] max-h-[calc(100dvh-env(safe-area-inset-top,0px)-5rem)] lg:h-dvh lg:max-h-dvh lg:w-[440px]'
+              }`
+        }
       >
-        <div className="pt-2.5 pb-1 flex justify-center lg:hidden">
-          <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700" />
-        </div>
+        {!fullScreen && (
+          <div className="pt-2.5 pb-1 flex justify-center lg:hidden">
+            <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700" />
+          </div>
+        )}
 
         {/* Header with iPhone/iPad safe-area clearance */}
-        <div className="px-4 py-3 lg:pt-safe border-b border-[#E5E5E0] dark:border-[#262B36] flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <h2 className="text-sm font-bold truncate">ตัวช่วยคำนวณ &amp; คลังสูตรครบทุกวิชา</h2>
-            <p className="text-[11px] text-slate-500 truncate">
-              คณิต • ทดเลข • อังกฤษ • ไทย/สังคม • ฟิสิกส์ • เคมี 118 ธาตุ • ชีวะ
-            </p>
-          </div>
-          <div className="flex items-center gap-1 shrink-0">
-            <button
-              type="button"
-              onClick={() => setExpanded((e) => !e)}
-              title={expanded ? 'ย่อขนาดแถบตัวช่วย' : 'ขยายเพื่อดูตารางธาตุและสูตรชัดเจน'}
-              className="inline-flex h-9 px-2.5 rounded-lg border border-[#E5E5E0] dark:border-[#262B36] hover:bg-slate-100 dark:hover:bg-[#1D212B] items-center gap-1 text-xs font-semibold text-slate-600 dark:text-slate-300"
-            >
-              {expanded ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
-              <span>{expanded ? 'ย่อ' : 'ขยาย'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="ปิดตัวช่วย"
-              className="w-9 h-9 rounded-lg hover:bg-slate-100 dark:hover:bg-[#1D212B] flex items-center justify-center text-slate-500"
-            >
-              <X className="w-5 h-5" />
-            </button>
+        <div
+          className={
+            fullScreen
+              ? 'pt-safe border-b border-[#E5E5E0] dark:border-[#262B36] bg-white dark:bg-[#13161D] shrink-0'
+              : 'px-4 py-3 lg:pt-safe border-b border-[#E5E5E0] dark:border-[#262B36] flex items-center justify-between gap-2'
+          }
+        >
+          <div
+            className={
+              fullScreen
+                ? 'max-w-4xl mx-auto w-full px-4 sm:px-6 py-3 flex items-center justify-between gap-3'
+                : 'contents'
+            }
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              {fullScreen && (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="ย้อนกลับ"
+                  className="w-9 h-9 rounded-xl border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-[#161920] hover:bg-slate-100 dark:hover:bg-[#1D212B] flex items-center justify-center shrink-0"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                </button>
+              )}
+              <div className="min-w-0">
+                <h2 className={fullScreen ? 'text-base sm:text-lg font-bold truncate' : 'text-sm font-bold truncate'}>
+                  ตัวช่วยคำนวณ &amp; คลังสูตรครบทุกวิชา
+                </h2>
+                <p className="text-[11px] text-slate-500 truncate">
+                  คณิต • ทดเลข • อังกฤษ • ไทย/สังคม • ฟิสิกส์ • เคมี 118 ธาตุ • ชีวะ
+                </p>
+              </div>
+            </div>
+            {!fullScreen && (
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setExpanded((e) => !e)}
+                  title={expanded ? 'ย่อขนาดแถบตัวช่วย' : 'ขยายเพื่อดูตารางธาตุและสูตรชัดเจน'}
+                  className="inline-flex h-9 px-2.5 rounded-lg border border-[#E5E5E0] dark:border-[#262B36] hover:bg-slate-100 dark:hover:bg-[#1D212B] items-center gap-1 text-xs font-semibold text-slate-600 dark:text-slate-300"
+                >
+                  {expanded ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+                  <span>{expanded ? 'ย่อ' : 'ขยาย'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="ปิดตัวช่วย"
+                  className="w-9 h-9 rounded-lg hover:bg-slate-100 dark:hover:bg-[#1D212B] flex items-center justify-center text-slate-500"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
         {/* 8-Subject Tab Strip */}
-        <div className="px-3 py-2 flex gap-1 overflow-x-auto no-scrollbar border-b border-[#E5E5E0] dark:border-[#262B36] bg-[#F8F8F7]/60 dark:bg-[#0F1115]/60">
+        <div
+          className={
+            fullScreen
+              ? 'border-b border-[#E5E5E0] dark:border-[#262B36] bg-[#F8F8F7] dark:bg-[#0F1115] shrink-0'
+              : ''
+          }
+        >
+        <div className={fullScreen ? 'max-w-4xl mx-auto w-full px-4 sm:px-6 py-2 flex gap-1.5 overflow-x-auto no-scrollbar' : 'px-3 py-2 flex gap-1 overflow-x-auto no-scrollbar border-b border-[#E5E5E0] dark:border-[#262B36] bg-[#F8F8F7]/60 dark:bg-[#0F1115]/60'}>
           {tabs
             .filter((t) => t.enabled)
             .map((t) => {
@@ -334,8 +386,11 @@ export function StudyHelpersDrawer({
             })}
         </div>
 
+        </div>
+
         {/* Body */}
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch] p-4 space-y-4 pb-safe">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch] pb-safe">
+          <div className={fullScreen ? 'max-w-4xl mx-auto w-full px-4 sm:px-6 py-4 space-y-4' : 'p-4 space-y-4'}>
           {/* ================= CHEMISTRY ================= */}
           {tab === 'chemistry' && flags.study_calculator_enabled && (
             <div className="space-y-4">
@@ -1467,6 +1522,7 @@ export function StudyHelpersDrawer({
               />
             </div>
           )}
+          </div>
         </div>
       </aside>
     </div>

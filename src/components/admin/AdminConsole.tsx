@@ -1318,6 +1318,7 @@ export function AdminConsole() {
 
       <StudyHelpersDrawer
         open={helpersOpen}
+        fullScreen
         onClose={() => setHelpersOpen(false)}
         flags={flags}
         totalQuestions={50}
