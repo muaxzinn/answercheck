@@ -3,6 +3,7 @@
 import { useMemo } from 'react';
 import {
   ArrowRight,
+  Lock,
   Atom,
   BookOpen,
   Calculator,
@@ -160,7 +161,7 @@ export function HomeView({
           </button>
 
           {/* 3 Quiet Ready-Made Presets: 30 / 50 / 100 */}
-          <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
+          <div data-tour="home-presets" className="grid grid-cols-3 gap-2 sm:gap-2.5">
             {universalTemplates.slice(0, 3).map((tpl) => (
               <button
                 key={tpl.id}
@@ -262,7 +263,14 @@ export function HomeView({
                   <div className="flex items-center gap-3 min-w-0">
                     <span className={`w-1 h-8 rounded-full shrink-0 ${spine}`} />
                     <div className="min-w-0">
-                      <div className="text-xs sm:text-sm font-semibold truncate">{book.title}</div>
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="text-xs sm:text-sm font-semibold truncate">{book.title}</span>
+                        {book.locked && (
+                          <span className="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-[9px] font-bold shrink-0">
+                            {(book.requiredTier || 'pro').toUpperCase()}
+                          </span>
+                        )}
+                      </div>
                       <div className="text-[11px] text-slate-400 truncate tabular-nums">
                         {book.chapters.length} ชุด • {totalQ} ข้อ
                       </div>
@@ -271,9 +279,20 @@ export function HomeView({
                   <button
                     type="button"
                     onClick={() => onSyncBook(book)}
-                    className="min-h-[42px] px-3 rounded-xl bg-black/[0.04] dark:bg-white/[0.06] hover:bg-[#2563EB] hover:text-white text-xs font-semibold shrink-0 transition-colors"
+                    className={`min-h-[42px] px-3 rounded-xl text-xs font-semibold shrink-0 inline-flex items-center gap-1 transition-colors ${
+                      book.locked
+                        ? 'bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/30 hover:bg-indigo-600 hover:text-white'
+                        : 'bg-black/[0.04] dark:bg-white/[0.06] hover:bg-[#2563EB] hover:text-white'
+                    }`}
                   >
-                    เพิ่ม
+                    {book.locked ? (
+                      <>
+                        <Lock className="w-3 h-3" />
+                        <span>ปลดล็อก</span>
+                      </>
+                    ) : (
+                      <span>เพิ่ม</span>
+                    )}
                   </button>
                 </div>
               );

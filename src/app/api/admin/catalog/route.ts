@@ -27,6 +27,7 @@ const BookSchema = z.object({
   sourceType: z.enum(["official_pdf", "official_portal", "official_blueprint", "official_online_test", "community_book"]).default("official_portal"),
   sourceLabel: z.string().max(180).optional(),
   published: z.boolean().default(true),
+  requiredTier: z.enum(['free', 'standard', 'pro', 'beta', 'admin']).default('free'),
   chapters: z.array(ChapterSchema).min(1, 'ต้องมีอย่างน้อย 1 บท/ชุดข้อสอบ'),
 });
 

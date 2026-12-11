@@ -31,6 +31,7 @@ function keyFromDigits(digits: string): Record<number, string> {
 export const STARTER_CATALOG_BOOKS: UpsertCatalogBookInput[] = [
   {
     title: 'TGAT 2 เล่มสีขาว',
+    requiredTier: 'pro',
     subjectCategory: 'TGAT 2 การคิดอย่างมีเหตุผล',
     publisher: 'คลังเฉลย AnswerCheck',
     edition: 'ครบ 7 ชุด • เฉลยพร้อมตรวจ',

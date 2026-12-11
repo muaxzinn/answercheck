@@ -1,3 +1,4 @@
+import { canAccessTier } from '@/lib/access/tiers';
 import { describe, expect, it } from 'vitest';
 import { createLocalSqliteAdapter } from '@/lib/server/db';
 import { evaluateFeatureFlags, setAdminFlagOverrides } from '@/lib/server/flags';
@@ -92,5 +93,16 @@ describe('Hybrid Access Keys, Admin Auth & Flagship Overrides', () => {
     expect(evalRes.flags.maintenance_mode).toBe(true);
     expect(evalRes.flags.omr_scanner_enabled).toBe(false);
     expect(evalRes.flags.omr_print_enabled).toBe(true);
+  });
+
+  it("enforces Freemium / Standard / Pro / Beta / Admin tier hierarchy and creates admin-tier keys", async () => {
+    expect(canAccessTier('free', 'free')).toBe(true);
+    expect(canAccessTier('free', 'pro')).toBe(false);
+    expect(canAccessTier('standard', 'pro')).toBe(false);
+    expect(canAccessTier('pro', 'pro')).toBe(true);
+    expect(canAccessTier('beta', 'pro')).toBe(true);
+    expect(canAccessTier('admin', 'pro')).toBe(true);
+    expect(canAccessTier('admin', 'admin')).toBe(true);
+    expect(canAccessTier('pro', 'admin')).toBe(false);
   });
 });

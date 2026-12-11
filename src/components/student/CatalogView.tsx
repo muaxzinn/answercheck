@@ -8,6 +8,7 @@ import {
   ExternalLink,
   RefreshCw,
   Search,
+  Lock,
   ShieldCheck,
   X,
 } from 'lucide-react';
@@ -203,7 +204,16 @@ export function CatalogView({
                     </a>
                   )}
 
-                  {!local ? (
+                  {book.locked ? (
+                    <button
+                      type="button"
+                      onClick={() => onSyncBook(book)}
+                      className="flex-1 min-h-[40px] px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+                    >
+                      <Lock className="w-3.5 h-3.5" />
+                      <span>ปลดล็อก {(book.requiredTier || 'pro').toUpperCase()}</span>
+                    </button>
+                  ) : !local ? (
                     <button
                       type="button"
                       onClick={() => onSyncBook(book)}
@@ -368,7 +378,9 @@ export function CatalogView({
                   }}
                   className={`w-full min-h-[46px] rounded-lg text-sm font-semibold ${theme.btn}`}
                 >
-                  {!local
+                  {previewBook.locked
+                    ? `กรอกรหัสปลดล็อก ${(previewBook.requiredTier || 'pro').toUpperCase()} เพื่อเพิ่มเล่มนี้เข้าคลัง`
+                    : !local
                     ? 'เพิ่มชุดข้อสอบและคลังเฉลยนี้เข้าเครื่อง'
                     : hasUpdate
                       ? `อัปเดตเป็น v${previewBook.version} (เก็บคำตอบ & ไฟล์แนบเดิมไว้ครบ)`

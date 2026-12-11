@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS access_keys (
   label TEXT NOT NULL DEFAULT '',
   mode TEXT NOT NULL CHECK (mode IN ('single', 'multi', 'unlimited')),
   max_devices INTEGER NOT NULL DEFAULT 1,
-  tier TEXT NOT NULL DEFAULT 'standard' CHECK (tier IN ('standard', 'pro', 'beta')),
+  tier TEXT NOT NULL DEFAULT 'standard' CHECK (tier IN ('standard', 'pro', 'beta', 'admin')),
   expiry_mode TEXT NOT NULL CHECK (expiry_mode IN ('lifetime', 'fixed_date', 'from_activation')),
   duration_days INTEGER,
   expires_at TEXT,
@@ -101,6 +101,7 @@ CREATE TABLE IF NOT EXISTS catalog_books (
   source_label TEXT NOT NULL DEFAULT '',
   version INTEGER NOT NULL DEFAULT 1,
   published INTEGER NOT NULL DEFAULT 1,
+  required_tier TEXT NOT NULL DEFAULT 'free',
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );

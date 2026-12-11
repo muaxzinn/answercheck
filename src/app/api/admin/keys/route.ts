@@ -9,7 +9,7 @@ const CreateKeySchema = z.object({
   label: z.string().max(80).optional(),
   mode: z.enum(['single', 'multi', 'unlimited']),
   maxDevices: z.number().int().min(1).max(100).optional(),
-  tier: z.enum(['standard', 'pro', 'beta']).default('standard'),
+  tier: z.enum(['standard', 'pro', 'beta', 'admin']).default('standard'),
   expiryMode: z.enum(['lifetime', 'fixed_date', 'from_activation']),
   durationDays: z.number().int().min(1).max(3650).nullable().optional(),
   expiresAt: z.string().nullable().optional(),

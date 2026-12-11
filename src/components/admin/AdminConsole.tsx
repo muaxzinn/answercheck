@@ -600,10 +600,35 @@ export function AdminConsole() {
                 onSubmit={handleCreateKeys}
                 className="bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] rounded-xl p-4 sm:p-5 space-y-4"
               >
-                <h2 className="text-sm font-bold flex items-center gap-2">
-                  <Plus className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                  <span>สร้าง Access Key ใหม่</span>
-                </h2>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-sm font-bold flex items-center gap-2">
+                    <Plus className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                    <span>สร้าง Access Key ใหม่</span>
+                  </h2>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(
+                      [
+                        { t: 'standard' as const, p: 'STD', lbl: 'คีย์ทั่วไป', cls: 'bg-sky-50 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-500/30' },
+                        { t: 'pro' as const, p: 'PRO', lbl: 'คีย์ Pro', cls: 'bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-500/30' },
+                        { t: 'beta' as const, p: 'BETA', lbl: 'คีย์ Beta', cls: 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30' },
+                        { t: 'admin' as const, p: 'ADM', lbl: 'คีย์ Admin', cls: 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30' },
+                      ]
+                    ).map((q) => (
+                      <button
+                        key={q.t}
+                        type="button"
+                        onClick={() => {
+                          setTier(q.t);
+                          setPrefix(q.p);
+                          setLabel(q.lbl);
+                        }}
+                        className={`min-h-[34px] px-2.5 rounded-lg border text-xs font-semibold ${q.cls}`}
+                      >
+                        {q.lbl}
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                   <div>
@@ -710,9 +735,10 @@ export function AdminConsole() {
                       onChange={(e) => setTier(e.target.value as AccessKeyTier)}
                       className="w-full min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm font-medium"
                     >
-                      <option value="standard">Standard</option>
-                      <option value="pro">Pro</option>
-                      <option value="beta">Beta</option>
+                      <option value="standard">ทั่วไป (Standard)</option>
+                      <option value="pro">โปร (Pro — คลังพิเศษ + ฟีเจอร์ครบ)</option>
+                      <option value="beta">เบต้า (Beta — ทดลองฟีเจอร์ใหม่)</option>
+                      <option value="admin">แอดมิน (Admin — สิทธิ์สูงสุดทุกคลัง)</option>
                     </select>
                   </div>
 

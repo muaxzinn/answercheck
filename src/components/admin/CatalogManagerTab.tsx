@@ -6,7 +6,7 @@ import { OFFICIAL_SOURCE_OPTIONS, getOfficialSourceMeta } from '@/lib/catalog/so
 import { ACCENT_THEMES } from '@/components/theme';
 import { formatAnswerKeyAsText, parseBulkAnswerKey } from '@/lib/storage/catalog-sync';
 import { CHOICE_PRESETS } from '@/lib/storage/db';
-import type { AccentThemeKey, CatalogBook, OfficialSourceType } from '@/types/domain';
+import type { AccentThemeKey, CatalogBook, CatalogRequiredTier, OfficialSourceType } from '@/types/domain';
 
 interface EditableChapter {
   id?: string;
@@ -67,6 +67,7 @@ export function CatalogManagerTab({ books, onRefresh, showToast }: CatalogManage
   const [sourceType, setSourceType] = useState<OfficialSourceType>('official_pdf');
   const [sourceLabel, setSourceLabel] = useState('');
   const [published, setPublished] = useState(true);
+  const [requiredTier, setRequiredTier] = useState<CatalogRequiredTier>('free');
   const [chapters, setChapters] = useState<EditableChapter[]>([emptyChapter(1)]);
 
   const openCreate = () => {
@@ -81,6 +82,7 @@ export function CatalogManagerTab({ books, onRefresh, showToast }: CatalogManage
     setSourceType('official_pdf');
     setSourceLabel('');
     setPublished(true);
+    setRequiredTier('free');
     setChapters([emptyChapter(1)]);
   };
 
@@ -96,6 +98,7 @@ export function CatalogManagerTab({ books, onRefresh, showToast }: CatalogManage
     setSourceType(book.sourceType || 'official_portal');
     setSourceLabel(book.sourceLabel || '');
     setPublished(book.published);
+    setRequiredTier(book.requiredTier || 'free');
     setChapters(
       book.chapters.length
         ? book.chapters.map((c) => ({
@@ -128,6 +131,7 @@ export function CatalogManagerTab({ books, onRefresh, showToast }: CatalogManage
         sourceType,
         sourceLabel: sourceLabel.trim(),
         published,
+        requiredTier,
         chapters: chapters.map((c) => {
           const parsedKey = parseBulkAnswerKey(c.answerKeyText, c.choices, c.numQuestions);
           return {
@@ -234,6 +238,21 @@ export function CatalogManagerTab({ books, onRefresh, showToast }: CatalogManage
               placeholder="เช่น อ.อำพล, สนพ.พ.ศ.พัฒนา"
               className="w-full min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm"
             />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold mb-1">ระดับสิทธิ์ที่เข้าถึงได้</label>
+            <select
+              value={requiredTier}
+              onChange={(e) => setRequiredTier(e.target.value as CatalogRequiredTier)}
+              className="w-full min-h-[44px] px-3 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm font-medium"
+            >
+              <option value="free">ฟรีทุกคน (Free — ไม่ต้องใช้คีย์)</option>
+              <option value="standard">ทั่วไป (Standard ขึ้นไป)</option>
+              <option value="pro">เฉพาะ Pro ขึ้นไป (ล็อกคลังพิเศษ)</option>
+              <option value="beta">เฉพาะ Beta / Admin</option>
+              <option value="admin">เฉพาะ Admin เท่านั้น</option>
+            </select>
           </div>
 
           <div>

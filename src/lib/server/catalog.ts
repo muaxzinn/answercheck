@@ -2,6 +2,7 @@ import type {
   AccentThemeKey,
   CatalogBook,
   CatalogChapter,
+  CatalogRequiredTier,
   OfficialSourceType,
 } from '@/types/domain';
 import { randomId } from './crypto';
@@ -20,6 +21,7 @@ interface BookRow {
   source_label: string;
   version: number;
   published: number;
+  required_tier?: CatalogRequiredTier;
   created_at: string;
   updated_at: string;
 }
@@ -60,6 +62,7 @@ export interface UpsertCatalogBookInput {
   sourceType?: OfficialSourceType;
   sourceLabel?: string;
   published?: boolean;
+  requiredTier?: CatalogRequiredTier;
   chapters: UpsertCatalogChapterInput[];
 }
 
@@ -150,6 +153,7 @@ export async function listCatalogBooks(
     sourceLabel: b.source_label || '',
     version: Number(b.version),
     published: Number(b.published) === 1,
+    requiredTier: (b.required_tier || 'free') as CatalogRequiredTier,
     createdAt: b.created_at,
     updatedAt: b.updated_at,
     chapters: byBook.get(b.id) ?? [],
@@ -179,6 +183,7 @@ export async function getCatalogBookById(
     sourceLabel: b.source_label || '',
     version: Number(b.version),
     published: Number(b.published) === 1,
+    requiredTier: (b.required_tier || 'free') as CatalogRequiredTier,
     createdAt: b.created_at,
     updatedAt: b.updated_at,
     chapters: chRows.map(parseChapterRow),
@@ -210,8 +215,8 @@ export async function createCatalogBook(
 
   await db.run(
     `INSERT INTO catalog_books
-      (id, title, subject_category, publisher, edition, description, cover_accent, source_url, source_type, source_label, version, published, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
+      (id, title, subject_category, publisher, edition, description, cover_accent, source_url, source_type, source_label, version, published, required_tier, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`,
     [
       id,
       input.title.trim(),
@@ -224,6 +229,7 @@ export async function createCatalogBook(
       input.sourceType || 'official_portal',
       (input.sourceLabel || '').trim(),
       input.published === false ? 0 : 1,
+      input.requiredTier || 'free',
       now,
       now,
     ]

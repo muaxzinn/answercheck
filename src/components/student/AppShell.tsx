@@ -113,7 +113,7 @@ export function AppShell({
                 type="button"
                 onClick={() => onSelectTab(item.id)}
                 title={item.label}
-                data-tour={item.id === 'catalog' ? 'nav-catalog' : undefined}
+                data-tour={`nav-${item.id}`}
                 aria-label={item.label}
                 aria-current={active ? 'page' : undefined}
                 className={`relative w-full min-h-[54px] lg:min-h-[44px] px-1.5 lg:px-3.5 py-1.5 lg:py-0 rounded-xl flex flex-col lg:flex-row items-center justify-center lg:justify-between gap-1 lg:gap-2.5 text-sm font-semibold transition-colors ${

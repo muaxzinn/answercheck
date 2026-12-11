@@ -152,6 +152,9 @@ export interface CatalogBook {
   sourceLabel?: string;
   version: number;
   published: boolean;
+  requiredTier?: CatalogRequiredTier;
+  /** True when returned by /api/catalog for a user whose tier is below requiredTier */
+  locked?: boolean;
   createdAt: string;
   updatedAt: string;
   chapters: CatalogChapter[];
@@ -162,7 +165,8 @@ export interface CatalogBook {
 // ============================================================================
 
 export type AccessKeyMode = 'single' | 'multi' | 'unlimited';
-export type AccessKeyTier = 'standard' | 'pro' | 'beta';
+export type AccessKeyTier = 'standard' | 'pro' | 'beta' | 'admin';
+export type CatalogRequiredTier = 'free' | AccessKeyTier;
 export type AccessKeyExpiryMode = 'lifetime' | 'fixed_date' | 'from_activation';
 export type AccessKeyStatus = 'active' | 'revoked';
 

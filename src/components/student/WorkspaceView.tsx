@@ -548,6 +548,7 @@ export function WorkspaceView({
 
             <button
               type="button"
+              data-tour="ws-jumpmap"
               onClick={() => setJumpMapOpen((o) => !o)}
               aria-label="แผนที่ข้อสอบ"
               className={`min-h-[40px] px-2.5 sm:px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 ${
@@ -869,6 +870,7 @@ export function WorkspaceView({
                 </span>
                 <button
                   type="button"
+                  data-tour="ws-eliminate"
                   onClick={() => setEliminateMode(!eliminateMode)}
                   className={`min-h-[38px] inline-flex items-center gap-1.5 px-3 rounded-xl text-xs font-semibold border transition-colors ${
                     eliminateMode
