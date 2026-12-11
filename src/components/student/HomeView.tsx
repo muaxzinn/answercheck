@@ -91,6 +91,28 @@ export function HomeView({
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
+      {/* Progressive Disclosure Onboarding (only shown to brand-new users with 0 answers, disappears automatically) */}
+      {stats.totalAnswered === 0 && (
+        <div className="lg:col-span-12 bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="font-bold text-slate-800 dark:text-slate-100">
+            เริ่มต้นใช้งานใน 3 ขั้นตอน:
+          </span>
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-600 dark:text-slate-300">
+            <span className="px-2.5 py-1 rounded-lg bg-[#F5F5F3] dark:bg-[#1A1E28] font-semibold">
+              1. เลือกชุดข้อสอบหรือกด +
+            </span>
+            <span className="text-slate-400">→</span>
+            <span className="px-2.5 py-1 rounded-lg bg-[#F5F5F3] dark:bg-[#1A1E28] font-semibold">
+              2. แตะฝนคำตอบ / สแกน OMR
+            </span>
+            <span className="text-slate-400">→</span>
+            <span className="px-2.5 py-1 rounded-lg bg-[#F5F5F3] dark:bg-[#1A1E28] font-semibold">
+              3. กดตรวจดูจุดอ่อนทันที
+            </span>
+          </div>
+        </div>
+      )}
+
       <div className="lg:col-span-7 space-y-5">
       {/* 1. TOP OF HOME — Featured Custom Universal OMR Studio + 3 Quiet Ready-Made Sheets (30 / 50 / 100) */}
       {universalTemplates.length > 0 && onPrintUniversalTemplate && (

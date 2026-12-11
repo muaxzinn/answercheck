@@ -85,6 +85,33 @@ const BOOKLET_COPIES = [
   { count: 10, label: 'เล่ม 10 แผ่น' },
 ];
 
+const OMR_PREFS_STORAGE_KEY = 'answercheck_omr_prefs_v1';
+
+interface SavedOmrPrefs {
+  preset?: OmrPaperPreset;
+  orientation?: OmrOrientation;
+  showSubjectField?: boolean;
+  subjectBlankLine?: boolean;
+  showChapterField?: boolean;
+  chapterBlankLine?: boolean;
+  showStudentName?: boolean;
+  showDateField?: boolean;
+  showScoreBox?: boolean;
+  showMarkingGuide?: boolean;
+  customBubbleDiameterMm?: number;
+  coverStyle?: BookletCoverStyle;
+  backStyle?: BookletBackCoverStyle;
+}
+
+function loadSavedOmrPrefs(): SavedOmrPrefs | null {
+  try {
+    const raw = localStorage.getItem(OMR_PREFS_STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as SavedOmrPrefs) : null;
+  } catch {
+    return null;
+  }
+}
+
 const COVER_STYLES: Array<{ id: BookletCoverStyle; label: string; desc: string }> = [
   { id: 'blank', label: 'ว่างเปล่า', desc: 'หน้าขาวโล่ง ไม่มีข้อความ' },
   { id: 'minimal', label: 'เรียบ', desc: 'เฉพาะหัวข้อและจำนวนข้อ' },
@@ -144,24 +171,29 @@ export function OmrPrintModal({
       setCustomChapterText(
         customizable ? '' : stripCentralLabel(config.chapterName, '')
       );
+      const saved = loadSavedOmrPrefs();
       setOptions({
         ...DEFAULT_OMR_PRINT_OPTIONS,
-        showSubjectField: true,
-        subjectBlankLine: customizable,
-        showChapterField: !customizable,
-        chapterBlankLine: false,
-        showStudentName: false,
-        showDateField: false,
-        showScoreBox: true,
-        showMarkingGuide: true,
+        preset: saved?.preset ?? DEFAULT_OMR_PRINT_OPTIONS.preset,
+        orientation: saved?.orientation ?? DEFAULT_OMR_PRINT_OPTIONS.orientation,
+        showSubjectField: saved?.showSubjectField ?? true,
+        subjectBlankLine: saved?.subjectBlankLine ?? customizable,
+        showChapterField: saved?.showChapterField ?? !customizable,
+        chapterBlankLine: saved?.chapterBlankLine ?? false,
+        showStudentName: saved?.showStudentName ?? false,
+        showDateField: saved?.showDateField ?? false,
+        showScoreBox: saved?.showScoreBox ?? true,
+        showMarkingGuide: saved?.showMarkingGuide ?? true,
+        customBubbleDiameterMm: saved?.customBubbleDiameterMm,
         customHeaderTitle: '',
       });
       setCoverOpts({
         ...DEFAULT_BOOKLET_COVER_OPTIONS,
-        style: 'none',
+        style: saved?.coverStyle ?? 'none',
+        backStyle: saved?.backStyle ?? 'notes',
         title: '',
       });
-      setCustomBubbleEnabled(false);
+      setCustomBubbleEnabled(typeof saved?.customBubbleDiameterMm === 'number');
       setCopies(1);
       setPreviewSpreadIdx(0);
     }
@@ -241,6 +273,30 @@ export function OmrPrintModal({
     }
     return sheetSvg;
   }, [isSaddleBooklet, currentSpread, effectiveConfig, effectiveOptions, totalBookletPages, coverOpts, activeTab, singleCoverSvg, sheetSvg]);
+
+  useEffect(() => {
+    if (!open) return;
+    try {
+      const toSave: SavedOmrPrefs = {
+        preset: options.preset,
+        orientation: options.orientation,
+        showSubjectField: options.showSubjectField,
+        subjectBlankLine: options.subjectBlankLine,
+        showChapterField: options.showChapterField,
+        chapterBlankLine: options.chapterBlankLine,
+        showStudentName: options.showStudentName,
+        showDateField: options.showDateField,
+        showScoreBox: options.showScoreBox,
+        showMarkingGuide: options.showMarkingGuide,
+        customBubbleDiameterMm: options.customBubbleDiameterMm,
+        coverStyle: coverOpts.style,
+        backStyle: coverOpts.backStyle,
+      };
+      localStorage.setItem(OMR_PREFS_STORAGE_KEY, JSON.stringify(toSave));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [open, options, coverOpts.style, coverOpts.backStyle]);
 
   if (!open) return null;
 

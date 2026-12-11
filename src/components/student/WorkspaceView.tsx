@@ -272,6 +272,9 @@ export function WorkspaceView({
         showToast('ข้อนี้ตอบถูกแล้ว ถูกล็อกไว้ในโหมดซ่อมข้อผิด');
         return;
       }
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        try { navigator.vibrate(8); } catch {}
+      }
       const now = Date.now();
       const prevTap = lastChoiceTapRef.current;
 
@@ -487,6 +490,11 @@ export function WorkspaceView({
   };
 
   const pct = stats.total > 0 ? Math.round((stats.answered / stats.total) * 100) : 0;
+  const firstUnanswered = useMemo(
+    () => chapter.questions.find((q) => !q.answer && !(retakeOnlyWrong && q.grade === 'correct')) ?? null,
+    [chapter.questions, retakeOnlyWrong]
+  );
+  const isAllAnswered = stats.total > 0 && stats.answered >= stats.total;
 
   return (
     <div
@@ -877,9 +885,22 @@ export function WorkspaceView({
               const renderQuestionCard = (q: (typeof visibleQuestions)[number]) => {
                 const isFocused = focusedQuestion === q.num;
                 const isLockedCorrect = retakeOnlyWrong && q.grade === 'correct';
+                const showChunkHeader =
+                  answerFilter === 'all' &&
+                  chapter.questions.length >= 15 &&
+                  (q.num - 1) % 5 === 0;
+                const chunkEnd = Math.min(q.num + 4, chapter.questions.length);
                 return (
+                  <div key={q.num} className={showChunkHeader && q.num > 1 ? 'pt-2' : ''}>
+                    {showChunkHeader && (
+                      <div className="flex items-center gap-2 px-1 pb-1.5">
+                        <span className="text-[10px] font-bold font-mono tabular-nums text-slate-400 dark:text-slate-500 uppercase tracking-wide">
+                          ข้อ {q.num}–{chunkEnd}
+                        </span>
+                        <span className="flex-1 h-px bg-black/[0.05] dark:bg-white/[0.06]" />
+                      </div>
+                    )}
                   <div
-                    key={q.num}
                     id={`q-row-${q.num}`}
                     onClick={() => setFocusedQuestion(q.num)}
                     className={`flex items-center justify-between gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-2xl border transition-colors ${
@@ -957,6 +978,7 @@ export function WorkspaceView({
                         );
                       })}
                     </div>
+                  </div>
                   </div>
                 );
               };
@@ -1403,6 +1425,15 @@ export function WorkspaceView({
 
       {/* Tablet & Desktop Floating Right-Edge Thumb-Zone Action Pill (Two-Handed iPad Ergonomics) */}
       <div className="no-print hidden md:flex fixed bottom-5 right-5 z-30 items-center gap-2">
+        {wsTab === 'answer' && firstUnanswered && stats.answered > 0 && (
+          <button
+            type="button"
+            onClick={() => scrollToQuestion(firstUnanswered.num)}
+            className="min-h-[46px] px-4 rounded-full shadow-md bg-white dark:bg-[#161920] border border-black/[0.1] dark:border-white/[0.12] hover:border-indigo-400 text-xs font-bold tabular-nums inline-flex items-center gap-1.5"
+          >
+            <span>ข้อว่าง #{firstUnanswered.num}</span>
+          </button>
+        )}
         {wsTab === 'answer' ? (
           <button
             type="button"
@@ -1410,10 +1441,16 @@ export function WorkspaceView({
               setWsTab('grade');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className={`min-h-[46px] px-5 rounded-full shadow-lg inline-flex items-center gap-2 text-xs font-bold tabular-nums transition-transform hover:scale-[1.02] active:scale-[0.98] ${theme.btn}`}
+            className={`min-h-[46px] px-5 rounded-full shadow-lg inline-flex items-center gap-2 text-xs font-bold tabular-nums transition-transform hover:scale-[1.02] active:scale-[0.98] ${
+              isAllAnswered ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : theme.btn
+            }`}
           >
             <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span>ตรวจคำตอบ ({stats.answered}/{stats.total})</span>
+            <span>
+              {isAllAnswered
+                ? `ครบแล้ว! ตรวจเลย (${stats.total})`
+                : `ตรวจคำตอบ (${stats.answered}/${stats.total})`}
+            </span>
           </button>
         ) : (
           <button
@@ -1432,14 +1469,30 @@ export function WorkspaceView({
       {/* Mobile Ergonomic Thumb-Zone Action Dock (Fitts's Law: primary CTA in natural thumb reach) */}
       <div className="no-print md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#13161D]/95 backdrop-blur-md border-t border-black/[0.08] dark:border-white/[0.08] px-3 pt-2 pb-safe">
         <div className="flex items-center gap-2">
+          {wsTab === 'answer' && firstUnanswered && stats.answered > 0 && (
+            <button
+              type="button"
+              onClick={() => scrollToQuestion(firstUnanswered.num)}
+              aria-label={`ไปข้อว่างข้อ ${firstUnanswered.num}`}
+              className="min-h-[46px] px-2.5 rounded-xl border border-amber-300 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-200 text-[11px] font-bold tabular-nums shrink-0"
+            >
+              #{firstUnanswered.num}
+            </button>
+          )}
           {wsTab === 'answer' ? (
             <button
               type="button"
               onClick={() => { setWsTab('grade'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
-              className={`flex-1 min-h-[46px] px-3 rounded-xl inline-flex items-center justify-center gap-1.5 text-xs font-bold tabular-nums ${theme.btn}`}
+              className={`flex-1 min-h-[46px] px-3 rounded-xl inline-flex items-center justify-center gap-1.5 text-xs font-bold tabular-nums ${
+                isAllAnswered ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : theme.btn
+              }`}
             >
               <CheckCircle2 className="w-4 h-4 shrink-0" />
-              <span>ตรวจคำตอบ ({stats.answered}/{stats.total})</span>
+              <span>
+                {isAllAnswered
+                  ? 'ครบแล้ว! ตรวจเลย'
+                  : `ตรวจ (${stats.answered}/${stats.total})`}
+              </span>
             </button>
           ) : (
             <button

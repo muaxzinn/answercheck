@@ -1,6 +1,7 @@
 'use client';
 
 import { CheckCircle2, Clock, Flag, RotateCcw, Target, XCircle } from 'lucide-react';
+import { computeSectionBreakdown } from '@/lib/storage/section-breakdown';
 import type { Chapter } from '@/types/domain';
 
 interface GradeMiniDashboardProps {
@@ -33,6 +34,7 @@ export function GradeMiniDashboard({
   const ungraded = Math.max(0, stats.total - stats.graded);
   const avgSec = stats.answered > 0 && elapsedSec > 0 ? Math.round(elapsedSec / stats.answered) : 0;
   const wrongNums = chapter.questions.filter((q) => q.grade === 'wrong').map((q) => q.num);
+  const sectionBlocks = computeSectionBreakdown(chapter.questions);
 
   // SVG Ring math — always reflects true score out of TOTAL questions (correct / total)
   const r = 34;
@@ -156,6 +158,59 @@ export function GradeMiniDashboard({
           </div>
         </div>
       </div>
+
+      {/* Peak-End Section Breakdown (auto 20Q / 10Q / 5Q blocks — pinpoints weakest part immediately) */}
+      {stats.graded > 0 && sectionBlocks.length >= 2 && (
+        <div className="space-y-2 pt-3 border-t border-black/[0.06] dark:border-white/[0.07]">
+          <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
+            <span className="font-semibold">คะแนนแยกตามช่วงข้อ (แตะเพื่อข้ามไปทบทวนช่วงนั้น)</span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {sectionBlocks.map((blk) => (
+              <button
+                key={blk.label}
+                type="button"
+                onClick={() => onJumpToQuestion(blk.start)}
+                className={`p-2.5 rounded-xl border text-left transition-colors space-y-1.5 ${
+                  blk.isWeakest
+                    ? 'bg-amber-50/80 dark:bg-amber-500/10 border-amber-300 dark:border-amber-500/35'
+                    : 'bg-[#F8F8F7] dark:bg-[#0F1115] border-black/[0.05] dark:border-white/[0.07] hover:border-indigo-400'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200 tabular-nums">
+                    {blk.label}
+                  </span>
+                  {blk.isWeakest ? (
+                    <span className="px-1.5 py-0.5 rounded bg-amber-500 text-white text-[9px] font-bold shrink-0">
+                      ควรเน้น
+                    </span>
+                  ) : (
+                    <span className="text-[11px] font-mono font-bold tabular-nums text-slate-500">
+                      {blk.pct}%
+                    </span>
+                  )}
+                </div>
+                <div className="h-1.5 rounded-full bg-black/[0.06] dark:bg-white/[0.08] overflow-hidden">
+                  <div
+                    className={`h-full rounded-full ${
+                      blk.pct >= 80
+                        ? 'bg-emerald-500'
+                        : blk.pct >= 60
+                          ? 'bg-indigo-500'
+                          : 'bg-amber-500'
+                    }`}
+                    style={{ width: `${blk.pct}%` }}
+                  />
+                </div>
+                <div className="text-[10px] font-mono text-slate-500 tabular-nums">
+                  ถูก {blk.correct}/{blk.total}{blk.wrong > 0 ? ` • ผิด ${blk.wrong}` : ''}
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Interactive Question Status Heatmap Strip */}
       <div className="space-y-1.5 pt-3 border-t border-black/[0.06] dark:border-white/[0.07]">

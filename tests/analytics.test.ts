@@ -1,3 +1,4 @@
+import { computeSectionBreakdown } from '@/lib/storage/section-breakdown';
 import { describe, expect, it } from 'vitest';
 import { computeStudyAnalytics } from '@/lib/storage/analytics';
 import { createEmptyDB } from '@/lib/storage/db';
@@ -82,5 +83,26 @@ describe('Study Analytics & Global Mistake Bank', () => {
     // Weakest subject comes first in mastery list
     expect(summary.subjectMastery[0].subjectName).toBe('คณิตศาสตร์');
     expect(summary.recentAttempts[0].id).toBe('a2');
+  });
+
+  it("computes 20-question section breakdowns for 80Q TGAT 2 and flags weakest block", () => {
+    const questions = Array.from({ length: 80 }, (_, i) => ({
+      num: i + 1,
+      answer: '1',
+      grade: (i >= 20 && i < 30 ? 'wrong' : 'correct') as 'correct' | 'wrong',
+      flagged: false,
+      note: '',
+      eliminated: [],
+    }));
+    const blocks = computeSectionBreakdown(questions);
+    expect(blocks).toHaveLength(4);
+    expect(blocks[0].label).toBe('ข้อ 1–20');
+    expect(blocks[0].pct).toBe(100);
+    expect(blocks[1].label).toBe('ข้อ 21–40');
+    expect(blocks[1].correct).toBe(10);
+    expect(blocks[1].wrong).toBe(10);
+    expect(blocks[1].pct).toBe(50);
+    expect(blocks[1].isWeakest).toBe(true);
+    expect(blocks[2].isWeakest).toBe(false);
   });
 });
