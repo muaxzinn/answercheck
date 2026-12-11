@@ -233,7 +233,7 @@ export function HomeView({
                     <div className="min-w-0">
                       <div className="text-xs sm:text-sm font-semibold truncate">{book.title}</div>
                       <div className="text-[11px] text-slate-400 truncate tabular-nums">
-                        {book.chapters.length} บท • {totalQ} ข้อ
+                        {book.chapters.length} ชุด • {totalQ} ข้อ
                       </div>
                     </div>
                   </div>

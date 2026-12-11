@@ -737,7 +737,7 @@ export function AnswerCheckApp() {
         className={`min-h-[38px] px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 ${theme.btn}`}
       >
         <Plus className="w-4 h-4" />
-        <span>เพิ่มบท</span>
+        <span>เพิ่มชุด</span>
       </button>
     ) : (
       <div className="flex items-center gap-1.5 shrink-0">
@@ -827,7 +827,7 @@ export function AnswerCheckApp() {
             {remoteUpdateForCurrentSubject && (
               <div className="bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/30 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="text-xs sm:text-sm font-semibold text-indigo-800 dark:text-indigo-200">
-                  คลังหนังสือกลางมีอัปเดตใหม่ (v{remoteUpdateForCurrentSubject.version}) — อัปเดตบทและเฉลยโดยไม่ลบคำตอบเดิมของคุณ
+                  คลังหนังสือกลางมีอัปเดตใหม่ (v{remoteUpdateForCurrentSubject.version}) — อัปเดตชุดและเฉลยโดยไม่ลบคำตอบเดิมของคุณ
                 </div>
                 <button
                   type="button"
@@ -896,7 +896,7 @@ export function AnswerCheckApp() {
                             title: ch.name,
                           })
                         }
-                        aria-label={`ลบบท ${ch.name}`}
+                        aria-label={`ลบชุด ${ch.name}`}
                         className="w-10 h-10 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 flex items-center justify-center shrink-0"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -1079,7 +1079,7 @@ export function AnswerCheckApp() {
           <div className="bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] rounded-2xl w-full max-w-sm p-5 space-y-4 shadow-2xl">
             <div className="space-y-1.5">
               <h3 className="text-base font-bold">
-                {confirmDelete.kind === 'subject' ? 'ยืนยันการลบวิชานี้?' : 'ยืนยันการลบบทนี้?'}
+                {confirmDelete.kind === 'subject' ? 'ยืนยันการลบวิชานี้?' : 'ยืนยันการลบชุดนี้?'}
               </h3>
               <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                 คุณแน่ใจหรือไม่ที่จะลบ <strong>&ldquo;{confirmDelete.title}&rdquo;</strong>{' '}
@@ -1115,7 +1115,7 @@ export function AnswerCheckApp() {
                           : s
                       ),
                     }));
-                    showToast(`ลบบท "${confirmDelete.title}" แล้ว`);
+                    showToast(`ลบชุด "${confirmDelete.title}" แล้ว`);
                   }
                   setConfirmDelete(null);
                 }}

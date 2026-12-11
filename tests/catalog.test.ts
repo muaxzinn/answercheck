@@ -203,11 +203,11 @@ describe('Central Book Catalog CRUD, Bulk Key Parser & Non-Destructive Sync', ()
 
     const first = await seedStarterCatalogBooks(db);
     expect(first.removedLegacyCount).toBe(1);
-    expect(first.addedCount).toBe(6);
+    expect(first.addedCount).toBe(7);
     expect(first.skippedCount).toBe(0);
 
     const books = await listCatalogBooks(db, { publishedOnly: true });
-    expect(books).toHaveLength(6);
+    expect(books).toHaveLength(7);
     const sciBook = books.find((b) => b.title.includes('สายวิทย์-คณิต'));
     expect(sciBook?.sourceUrl).toBe('https://www.mytcas.com/answers-t69/');
     expect(sciBook?.sourceType).toBe('official_pdf');
@@ -216,6 +216,6 @@ describe('Central Book Catalog CRUD, Bulk Key Parser & Non-Destructive Sync', ()
 
     const second = await seedStarterCatalogBooks(db);
     expect(second.addedCount).toBe(0);
-    expect(second.skippedCount).toBe(6);
+    expect(second.skippedCount).toBe(7);
   });
 });

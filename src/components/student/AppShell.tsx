@@ -77,7 +77,7 @@ export function AppShell({
         <div className="pt-safe pb-3 min-h-[68px] px-3 lg:px-5 flex items-center justify-center lg:justify-start gap-3 border-b border-black/[0.06] dark:border-white/[0.07]">
           <BrandLogo size={38} />
           <div className="hidden lg:block min-w-0">
-            <div className="font-bold text-[15px] tracking-tight truncate">{appName === "AnswerCheck" ? (<><span className="text-[#2563EB] dark:text-blue-400">Answer</span><span className="text-[#10B981] dark:text-emerald-400">Check</span></>) : appName}</div>
+            <div className="font-bold text-[15px] tracking-tight truncate">{appName}</div>
             <div className="text-[11px] text-slate-500 dark:text-slate-400">Hybrid Answer Sheet</div>
           </div>
         </div>

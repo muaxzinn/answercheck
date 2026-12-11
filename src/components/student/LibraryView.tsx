@@ -180,7 +180,7 @@ export function LibraryView({
                       </div>
                       <p className="text-xs text-slate-500 tabular-nums mt-0.5 truncate">
                         {sub.catalogCategory ? `${sub.catalogCategory} • ` : ''}
-                        {st.chapters} บท • {st.total} ข้อ
+                        {st.chapters} ชุด • {st.total} ข้อ
                       </p>
                     </div>
                   </div>

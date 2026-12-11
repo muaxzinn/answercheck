@@ -19,7 +19,73 @@ function makeKey(pairs: Array<[number, string]>): Record<number, string> {
   return out;
 }
 
+function keyFromDigits(digits: string): Record<number, string> {
+  const clean = digits.replace(/[^1-5]/g, '');
+  const out: Record<number, string> = {};
+  for (let i = 0; i < clean.length; i++) {
+    out[i + 1] = clean[i];
+  }
+  return out;
+}
+
 export const STARTER_CATALOG_BOOKS: UpsertCatalogBookInput[] = [
+  {
+    title: 'TGAT 2 เล่มสีขาว',
+    subjectCategory: 'TGAT 2 การคิดอย่างมีเหตุผล',
+    publisher: 'คลังเฉลย AnswerCheck',
+    edition: 'ครบ 7 ชุด • เฉลยพร้อมตรวจ',
+    description:
+      'ชุดเฉลยกระดาษคำตอบ TGAT 2 เล่มสีขาว ครบทั้ง 7 ชุด (ชุดที่ 1 – ชุดที่ 7) ตัวเลือก 1–5 พร้อมตรวจคะแนนอัตโนมัติทันที',
+    coverAccent: 'indigo',
+    sourceUrl: '',
+    sourceType: 'official_portal',
+    sourceLabel: 'คลังเฉลยมาตรฐาน TGAT 2 เล่มสีขาว',
+    published: true,
+    chapters: [
+      {
+        title: 'ชุดที่ 1',
+        numQuestions: 80,
+        choices: ['1', '2', '3', '4', '5'],
+        answerKey: keyFromDigits('54314353352343224412315141145221533541121152423551222154151245455514155133551244'),
+      },
+      {
+        title: 'ชุดที่ 2',
+        numQuestions: 80,
+        choices: ['1', '2', '3', '4', '5'],
+        answerKey: keyFromDigits('45244135125124422313312524123534415524253151445514243523543142431232552532325511'),
+      },
+      {
+        title: 'ชุดที่ 3',
+        numQuestions: 80,
+        choices: ['1', '2', '3', '4', '5'],
+        answerKey: keyFromDigits('11355235452154423125513455423252513515523143215421321523541143323414121442542355'),
+      },
+      {
+        title: 'ชุดที่ 4',
+        numQuestions: 79,
+        choices: ['1', '2', '3', '4', '5'],
+        answerKey: keyFromDigits('5343423453134252525524353421145533453142114522345141345341125231113133545521254'),
+      },
+      {
+        title: 'ชุดที่ 5',
+        numQuestions: 80,
+        choices: ['1', '2', '3', '4', '5'],
+        answerKey: keyFromDigits('55345425334134333513551434122124213445122253144322554544153112354543352544134525'),
+      },
+      {
+        title: 'ชุดที่ 6',
+        numQuestions: 79,
+        choices: ['1', '2', '3', '4', '5'],
+        answerKey: keyFromDigits('2444231455444445321514542342515554531543231542122522512452522312445243312241542'),
+      },
+      {
+        title: 'ชุดที่ 7',
+        numQuestions: 80,
+        choices: ['1', '2', '3', '4', '5'],
+        answerKey: keyFromDigits('14223134353512323345533512352241535412551325432144534513513255344131522423532124'),
+      },
+    ],
+  },
   {
     title: 'ข้อสอบจริง A-Level TCAS69 — สายวิทย์-คณิต (พร้อมคลังเฉลยทางการ ทปอ.)',
     subjectCategory: 'A-Level (ทปอ.)',
