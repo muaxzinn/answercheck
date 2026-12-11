@@ -35,6 +35,7 @@ interface HomeViewProps {
   onStartRetakeChapter: (subjectId: string, chapterId: string) => void;
   onOpenQuickAction: () => void;
   onOpenGuide: () => void;
+  onStartTour?: () => void;
   onLoadSampleChapter: () => void;
   onGoToLibrary: () => void;
   onGoToCatalog: () => void;
@@ -54,6 +55,7 @@ export function HomeView({
   onStartRetakeChapter,
   onOpenQuickAction,
   onOpenGuide,
+  onStartTour,
   onLoadSampleChapter,
   onGoToLibrary,
   onGoToCatalog,
@@ -109,6 +111,16 @@ export function HomeView({
             <span className="px-2.5 py-1 rounded-lg bg-[#F5F5F3] dark:bg-[#1A1E28] font-semibold">
               3. กดตรวจดูจุดอ่อนทันที
             </span>
+            {onStartTour && (
+              <button
+                type="button"
+                onClick={onStartTour}
+                className="min-h-[38px] px-3 rounded-xl bg-[#4f46e5] hover:bg-indigo-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 ml-auto"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>เริ่มทัวร์คลิกจริง</span>
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -120,6 +132,7 @@ export function HomeView({
           {/* Featured Theme-Colored Customizer Card */}
           <button
             type="button"
+            data-tour="home-omr-studio"
             onClick={() =>
               onOpenCustomUniversalPrint
                 ? onOpenCustomUniversalPrint()
@@ -192,7 +205,7 @@ export function HomeView({
               เปิดทั้งหมด
             </button>
           </div>
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+          <div data-tour="home-helpers" className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
             {(
               [
                 { tab: 'math' as const, label: 'คณิต', icon: Calculator, color: 'text-indigo-600 dark:text-indigo-400' },
@@ -226,7 +239,7 @@ export function HomeView({
       <div className="lg:col-span-5 space-y-5">
       {/* 2. Recommended Official Exam Books */}
       {showCatalog && featuredBooks.length > 0 && (
-        <section className="space-y-2.5">
+        <section data-tour="home-books" className="space-y-2.5">
           <div className="flex items-center justify-between px-0.5">
             <h3 className="text-sm font-bold text-slate-900 dark:text-white">คลังข้อสอบแนะนำ</h3>
             <button
@@ -336,6 +349,16 @@ export function HomeView({
               <Plus className="w-3.5 h-3.5" />
               <span>สร้าง / สแกน</span>
             </button>
+            {onStartTour && (
+              <button
+                type="button"
+                onClick={onStartTour}
+                className="min-h-[38px] px-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-xs font-semibold inline-flex items-center gap-1"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>สอนใช้งาน</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={onOpenGuide}

@@ -616,6 +616,7 @@ export function WorkspaceView({
             {flags.study_helpers_enabled && (
               <button
                 type="button"
+                data-tour="ws-helpers-desktop"
                 onClick={onOpenHelpers}
                 className={`hidden md:inline-flex min-h-[40px] items-center gap-1.5 px-3 rounded-xl border text-xs font-semibold ${
                   helpersOpen
@@ -902,6 +903,7 @@ export function WorkspaceView({
                     )}
                   <div
                     id={`q-row-${q.num}`}
+                    data-tour={q.num === 1 ? 'ws-q1' : undefined}
                     onClick={() => setFocusedQuestion(q.num)}
                     className={`flex items-center justify-between gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-2xl border transition-colors ${
                       isLockedCorrect
@@ -1437,6 +1439,7 @@ export function WorkspaceView({
         {wsTab === 'answer' ? (
           <button
             type="button"
+            data-tour="ws-grade-desktop"
             onClick={() => {
               setWsTab('grade');
               window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1482,6 +1485,7 @@ export function WorkspaceView({
           {wsTab === 'answer' ? (
             <button
               type="button"
+              data-tour="ws-grade-mobile"
               onClick={() => { setWsTab('grade'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
               className={`flex-1 min-h-[46px] px-3 rounded-xl inline-flex items-center justify-center gap-1.5 text-xs font-bold tabular-nums ${
                 isAllAnswered ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : theme.btn
@@ -1517,6 +1521,7 @@ export function WorkspaceView({
           {flags.study_helpers_enabled && (
             <button
               type="button"
+              data-tour="ws-helpers-mobile"
               onClick={onOpenHelpers}
               aria-label="ตัวช่วยทำโจทย์"
               className={`min-h-[46px] px-3.5 rounded-xl border inline-flex items-center justify-center gap-1.5 text-xs font-semibold shrink-0 ${

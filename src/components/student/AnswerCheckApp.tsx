@@ -51,6 +51,7 @@ import {
 } from '@/types/domain';
 import { AppShell, type ShellTab } from './AppShell';
 import { GuideModal } from './GuideModal';
+import { HOME_TOUR_STEPS, InteractiveTour, WORKSPACE_TOUR_STEPS } from './InteractiveTour';
 import { HomeView } from './HomeView';
 import { computeStudyAnalytics } from '@/lib/storage/analytics';
 import { CatalogView } from './CatalogView';
@@ -117,6 +118,7 @@ export function AnswerCheckApp() {
   const [scanOpen, setScanOpen] = useState(false);
   const [helpersOpen, setHelpersOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [activeTour, setActiveTour] = useState<'home' | 'workspace' | null>(null);
   const [globalHelpersOpen, setGlobalHelpersOpen] = useState(false);
   const [globalHelpersTab, setGlobalHelpersTab] = useState<HelperTab>('math');
   const [globalScratchpad, setGlobalScratchpad] = useState('');
@@ -613,6 +615,17 @@ export function AnswerCheckApp() {
           showToast={showToast}
         />
 
+        <InteractiveTour
+          open={activeTour === 'workspace'}
+          steps={WORKSPACE_TOUR_STEPS}
+          onClose={() => setActiveTour(null)}
+          onComplete={() => {
+            setActiveTour(null);
+            try { localStorage.setItem('answercheck_tour_ws_v1', '1'); } catch {}
+            showToast('จบทัวร์ฝึกทำข้อสอบแล้ว พร้อมลุยเลย!');
+          }}
+        />
+
         <OmrPrintModal
           open={printOpen}
           onClose={() => setPrintOpen(false)}
@@ -941,6 +954,7 @@ export function AnswerCheckApp() {
               setCreateModalOpen(true);
             }}
             onOpenGuide={() => setGuideOpen(true)}
+            onStartTour={() => setActiveTour('home')}
             onLoadSampleChapter={handleLoadSampleChapter}
             onGoToLibrary={() => setShellTab('library')}
             onGoToCatalog={() => setShellTab('catalog')}
@@ -1031,6 +1045,17 @@ export function AnswerCheckApp() {
         timerRunning={false}
         onToggleTimer={() => {}}
         onResetTimer={() => {}}
+      />
+
+      <InteractiveTour
+        open={activeTour === 'home'}
+        steps={HOME_TOUR_STEPS}
+        onClose={() => setActiveTour(null)}
+        onComplete={() => {
+          setActiveTour(null);
+          try { localStorage.setItem('answercheck_tour_home_v1', '1'); } catch {}
+          showToast('จบทัวร์แนะนำแล้ว ลองเริ่มทำชุดข้อสอบได้เลย!');
+        }}
       />
 
       <GuideModal
