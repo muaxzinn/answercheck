@@ -74,9 +74,9 @@ export const STARTER_CATALOG_BOOKS: UpsertCatalogBookInput[] = [
       },
       {
         title: 'ชุดที่ 6',
-        numQuestions: 79,
+        numQuestions: 80,
         choices: ['1', '2', '3', '4', '5'],
-        answerKey: keyFromDigits('2444231455444445321514542342515554531543231542122522512452522312445243312241542'),
+        answerKey: keyFromDigits('24442314554444453215145423425155545315443231542122522512452522312445243312241542'),
       },
       {
         title: 'ชุดที่ 7',
