@@ -146,7 +146,7 @@ export function StudyHelpersDrawer({
   const [statsInput, setStatsInput] = useState('10, 20, 30, 40');
 
   // Physics state
-  const [physSub, setPhysSub] = useState<'calc' | 'constants' | 'formulas'>('calc');
+  const [physSub, setPhysSub] = useState<'constants' | 'calc' | 'formulas'>('constants');
   const [unitCat, setUnitCat] = useState<UnitCategory>('length');
   const [unitVal, setUnitVal] = useState('1');
   const [unitFrom, setUnitFrom] = useState('m');
@@ -634,8 +634,8 @@ export function StudyHelpersDrawer({
               <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36]">
                 {(
                   [
-                    ['calc', 'แปลงหน่วย & โอห์ม'],
-                    ['constants', 'ค่าคงตัว & คำอุปสรรค'],
+                    ['constants', 'หน่วย SI & ค่าคงตัว'],
+                    ['calc', 'แปลงหน่วย SI & คำนวณ'],
                     ['formulas', 'คลังสูตร 9 บท'],
                   ] as const
                 ).map(([id, label]) => (
@@ -656,10 +656,8 @@ export function StudyHelpersDrawer({
 
               {physSub === 'calc' && (
                 <div className="space-y-5">
-                  <SuvatSolverCard />
-                  <LensMirrorSolverCard />
                   <div className="space-y-2.5">
-                    <span className="block text-xs font-bold text-slate-500">แปลงหน่วย SI ฟิสิกส์</span>
+                    <span className="block text-xs font-bold text-indigo-600 dark:text-indigo-400">แปลงหน่วย SI ฟิสิกส์</span>
                     <select
                       value={unitCat}
                       onChange={(e) => setUnitCat(e.target.value as UnitCategory)}
@@ -754,12 +752,60 @@ export function StudyHelpersDrawer({
                       </div>
                     )}
                   </div>
+                  <SuvatSolverCard />
+                  <LensMirrorSolverCard />
                 </div>
               )}
 
               {physSub === 'constants' && (
                 <div className="space-y-4">
-                  <div className="space-y-1.5">
+                  <div className="space-y-2">
+                    <span className="block text-xs font-bold text-indigo-600 dark:text-indigo-400">
+                      หน่วยฐาน SI (7 SI Base Units)
+                    </span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
+                      {[
+                        { qty: 'ความยาว (Length)', unit: 'เมตร (m)' },
+                        { qty: 'มวล (Mass)', unit: 'กิโลกรัม (kg)' },
+                        { qty: 'เวลา (Time)', unit: 'วินาที (s)' },
+                        { qty: 'กระแสไฟฟ้า (Current)', unit: 'แอมแปร์ (A)' },
+                        { qty: 'อุณหภูมิ (Temp)', unit: 'เคลวิน (K)' },
+                        { qty: 'ปริมาณสาร (Amount)', unit: 'โมล (mol)' },
+                        { qty: 'ความเข้มส่องสว่าง', unit: 'แคนเดลา (cd)' },
+                      ].map((u) => (
+                        <div
+                          key={u.qty}
+                          className="px-3 py-2 rounded-lg bg-indigo-50/60 dark:bg-indigo-500/10 border border-indigo-200/70 dark:border-indigo-500/25 flex items-center justify-between gap-2"
+                        >
+                          <span className="text-slate-700 dark:text-slate-200 font-medium">{u.qty}</span>
+                          <span className="font-mono font-bold text-indigo-700 dark:text-indigo-300 shrink-0">
+                            {u.unit}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="pt-3 border-t border-[#E5E5E0] dark:border-[#262B36] space-y-2">
+                    <span className="block text-xs font-bold text-indigo-600 dark:text-indigo-400">
+                      คำอุปสรรค SI (Prefixes)
+                    </span>
+                    <div className="grid grid-cols-3 gap-1.5 text-xs">
+                      {SI_PREFIXES.map((p) => (
+                        <div
+                          key={p.sym}
+                          className="p-2 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] flex items-center justify-between"
+                        >
+                          <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400">
+                            {p.sym}
+                          </span>
+                          <span className="font-mono text-[11px] tabular-nums">{p.factor}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="pt-3 border-t border-[#E5E5E0] dark:border-[#262B36] space-y-1.5">
                     <span className="block text-xs font-bold text-slate-500">
                       ค่าคงตัวฟิสิกส์ (แตะเพื่อส่งเข้าเครื่องคิดเลข)
                     </span>
@@ -781,25 +827,6 @@ export function StudyHelpersDrawer({
                         </span>
                       </button>
                     ))}
-                  </div>
-
-                  <div className="pt-3 border-t border-[#E5E5E0] dark:border-[#262B36] space-y-2">
-                    <span className="block text-xs font-bold text-slate-500">
-                      คำอุปสรรค SI (Prefixes)
-                    </span>
-                    <div className="grid grid-cols-3 gap-1.5 text-xs">
-                      {SI_PREFIXES.map((p) => (
-                        <div
-                          key={p.sym}
-                          className="p-2 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] flex items-center justify-between"
-                        >
-                          <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400">
-                            {p.sym}
-                          </span>
-                          <span className="font-mono text-[11px] tabular-nums">{p.factor}</span>
-                        </div>
-                      ))}
-                    </div>
                   </div>
                 </div>
               )}

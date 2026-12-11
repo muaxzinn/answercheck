@@ -720,83 +720,118 @@ export function AnswerCheckApp() {
     );
   }
 
-  const getSandboxStep = (): { step: TourStep; progress: string; onNext?: () => void } | null => {
+  const getSandboxStep = (): {
+    step: TourStep;
+    progress: string;
+    stepNum: number;
+    totalSteps: number;
+    onNext?: () => void;
+  } | null => {
     switch (sandboxPhase) {
       case 'q1':
         return {
-          progress: 'ภารกิจทดลอง • ขั้น 1/7 (บังคับลองจริง)',
+          stepNum: 1,
+          totalSteps: 8,
+          progress: 'ภารกิจทดลอง • ขั้น 1/8 (บังคับลองจริง)',
           step: {
             id: 'sb-q1',
             selector: '[data-tour="ws-q1"]',
             title: 'ลองฝนคำตอบข้อที่ 1 ด้วยตัวเอง',
-            description:
-              'นี่คือชุดข้อสอบทดลอง 5 ข้อ (มีเฉลยพร้อมตรวจ) ลองแตะเลือกตัวเลข 1–5 ในข้อที่ 1 จริงๆ ได้เลย (หากแตะ 2 ครั้งเร็วๆ จะเป็นการขีดฆ่าตัดช้อยส์)',
-            actionHint: 'แตะเลือกคำตอบข้อ 1 เพื่อไปขั้นถัดไปอัตโนมัติ',
+            description: 'ชุดข้อสอบทดลอง 5 ข้อ พร้อมเฉลยในตัว:',
+            bullets: [
+              'แตะ 1 ครั้งบนตัวเลข 1–5 เพื่อฝนเลือกคำตอบ',
+              'แตะ 2 ครั้งเร็วๆ บนตัวเลข = ขีดฆ่าตัดช้อยส์',
+            ],
+            actionHint: 'แตะเลือกคำตอบข้อที่ 1 จริงๆ เพื่อไปขั้นถัดไป',
             requireAction: true,
           },
         };
       case 'q2':
         return {
-          progress: 'ภารกิจทดลอง • ขั้น 2/7 (บังคับลองจริง)',
+          stepNum: 2,
+          totalSteps: 8,
+          progress: 'ภารกิจทดลอง • ขั้น 2/8 (บังคับลองจริง)',
           step: {
             id: 'sb-q2',
             selector: '[data-tour="ws-q2"]',
-            title: 'เยี่ยม! ลองฝนข้อที่ 2 อีกข้อเดียว',
-            description:
-              'เมื่อคุณแตะฝนข้อที่ 2 เสร็จ ระบบจะสาธิต "ออโตเมชั่น" ฝนข้อที่ 3 → 4 → 5 พร้อมอนิเมชั่นให้ดูอัตโนมัติทันที!',
-            actionHint: 'แตะเลือกคำตอบข้อ 2 เพื่อเริ่มอนิเมชั่นออโตเมชั่น',
+            title: 'เยี่ยม! ลองฝนข้อที่ 2 อีก 1 ข้อ',
+            description: 'หลังฝนข้อ 2 เสร็จ ระบบจะสาธิตออโตเมชั่นทันที:',
+            bullets: [
+              'ระบบจะแสดงอนิเมชั่นฝนข้อ 3 → 4 → 5 ให้ดูแบบเรียลไทม์',
+              'พร้อมจำลองตอบผิด 1 ข้อเพื่อให้เห็นระบบซ่อมเฉพาะข้อที่ผิด',
+            ],
+            actionHint: 'แตะเลือกคำตอบข้อที่ 2 เพื่อเริ่มอนิเมชั่นออโตเมชั่น',
             requireAction: true,
           },
         };
       case 'autopilot':
         return {
-          progress: 'ภารกิจทดลอง • ขั้น 3/7 (ออโตเมชั่น)',
+          stepNum: 3,
+          totalSteps: 8,
+          progress: 'ภารกิจทดลอง • ขั้น 3/8 (ออโตเมชั่น)',
           step: {
             id: 'sb-auto',
             selector: '[data-tour="ws-q3"]',
             title: 'กำลังจำลองการฝนข้อ 3–5 อัตโนมัติ',
             description: 'ดูอนิเมชั่นนิ้วจำลองกำลังฝนข้อที่เหลือให้ครบ 5 ข้อ...',
-            actionHint: 'ระบบกำลังทำงานอัตโนมัติ',
+            actionHint: 'ระบบกำลังทำงานอัตโนมัติ โปรดรอสักครู่',
             requireAction: true,
           },
         };
       case 'grade_btn':
         return {
-          progress: 'ภารกิจทดลอง • ขั้น 4/7 (บังคับลองจริง)',
+          stepNum: 4,
+          totalSteps: 8,
+          progress: 'ภารกิจทดลอง • ขั้น 4/8 (บังคับลองจริง)',
           step: {
             id: 'sb-grade-btn',
             selector: '[data-tour="ws-grade-mobile"]',
             fallbackSelector: '[data-tour="ws-grade-desktop"]',
             title: 'ครบ 5 ข้อแล้ว! กดปุ่มตรวจคำตอบเลย',
-            description:
-              'ปุ่มตรวจคำตอบถูกวางไว้ในระยะนิ้วโป้ง (Thumb Zone) เพื่อให้กดได้สะดวกมือเดียว แตะที่ปุ่มสีเขียวเพื่อตรวจคะแนนทันที',
+            description: 'ปุ่มตรวจวางไว้ตรงระยะนิ้วโป้ง (Thumb Zone):',
+            bullets: [
+              'กดได้สะดวกด้วยมือเดียวทั้งบนมือถือและแท็บเล็ต',
+              'ตรวจคะแนนกับคลังเฉลยอัตโนมัติในคลิกเดียว',
+            ],
             actionHint: 'แตะปุ่ม "ครบแล้ว! ตรวจเลย" เพื่อดูผลคะแนน',
             requireAction: true,
           },
         };
       case 'grade_explain':
         return {
-          progress: 'ภารกิจทดลอง • ขั้น 5/7 (ผลตรวจ & ซ่อมข้อผิด)',
+          stepNum: 5,
+          totalSteps: 8,
+          progress: 'ภารกิจทดลอง • ขั้น 5/8 (ผลตรวจ & ซ่อมข้อผิด)',
           step: {
             id: 'sb-grade-explain',
             selector: '[data-tour="ws-mini-dashboard"]',
-            title: 'Mini Dashboard สรุปผล & ระบบซ่อมเฉพาะข้อที่ผิด',
-            description:
-              'ระบบตรวจให้อัตโนมัติ พร้อมแสดงคะแนน เปอร์เซ็นต์ความแม่นยำ ช่วงข้อที่ผิดบ่อย และคุณสามารถกด "ซ่อมเฉพาะข้อที่ผิด" (ล็อกข้อที่ถูกไว้ไม่ให้เผลอแก้) หรือกด "ล็อกเฉลย" ได้จากหน้านี้',
+            title: 'Mini Dashboard & ระบบซ่อมเฉพาะข้อที่ผิด',
+            description: 'สรุปผลการทำข้อสอบครบในหน้าเดียว:',
+            bullets: [
+              'แสดงคะแนน เปอร์เซ็นต์ความแม่นยำ และช่วงข้อที่ผิดบ่อยที่สุด',
+              'กด "ซ่อมเฉพาะข้อที่ผิด" ได้ (ระบบจะล็อกข้อที่ถูกไว้ไม่ให้เผลอแก้)',
+              'กด "ล็อกเฉลย" เพื่อป้องกันมือไปโดนแก้ไขเฉลยโดยไม่ได้ตั้งใจ',
+            ],
             actionHint: 'กด "ขั้นถัดไป" เพื่อดูตัวช่วยและระบบ OMR',
           },
           onNext: () => setSandboxPhase('features_explain'),
         };
       case 'features_explain':
         return {
-          progress: 'ภารกิจทดลอง • ขั้น 6/7 (PDF / ตัวช่วย / OMR)',
+          stepNum: 6,
+          totalSteps: 8,
+          progress: 'ภารกิจทดลอง • ขั้น 6/8 (PDF / ตัวช่วย / OMR)',
           step: {
             id: 'sb-features',
             selector: '[data-tour="ws-split"]',
             fallbackSelector: '[data-tour="ws-helpers-desktop"]',
             title: 'เปิด PDF คู่กระดาษ • ตัวช่วย 6 วิชา • ปริ้น & สแกน OMR',
-            description:
-              '• เปิดโจทย์คู่ (Split-Screen): อัปโหลด PDF หรือวางลิงก์ Google Drive อ่านข้างกระดาษได้\n• ตัวช่วยทำโจทย์: ครบคณิต ฟิสิกส์ เคมี 118 ธาตุ ชีวะ อังกฤษ ไทย/สังคม\n• สแกนกล้อง OMR: ต้องปริ้นกระดาษ OMR ก่อนจึงจะสแกนได้ (ตอนนี้ยังไม่ต้องปริ้น/ถ่ายจริง)',
+            description: 'เครื่องมือเสริมทั้งหมดในหน้าทำข้อสอบ:',
+            bullets: [
+              'เปิดโจทย์คู่ (Split-Screen): อัปโหลด PDF หรือวางลิงก์ Google Drive',
+              'ตัวช่วย 6 วิชา: คณิต ฟิสิกส์ (หน่วย SI มาก่อน) เคมี 118 ธาตุ ชีวะ อังกฤษ ไทย',
+              'สแกนกล้อง OMR: ต้องปริ้นกระดาษ OMR ก่อนจึงจะสแกนได้ (ไม่ต้องถ่ายตอนนี้)',
+            ],
             actionHint: 'กด "ขั้นถัดไป" เพื่อไปขั้นตอนสุดท้าย: ลบข้อมูลทดลองออก',
           },
           onNext: () => {
@@ -807,26 +842,36 @@ export function AnswerCheckApp() {
         };
       case 'delete_card':
         return {
-          progress: 'ขั้นตอนสุดท้าย • 7/7 (บังคับลบข้อมูลทดลอง)',
+          stepNum: 7,
+          totalSteps: 8,
+          progress: 'ขั้นตอนสุดท้าย • 7/8 (บังคับลบข้อมูลทดลอง)',
           step: {
             id: 'sb-delete-card',
             selector: '[data-tour="demo-delete-btn"]',
             title: 'ลบข้อมูลทดลองออกจากคลังของคุณ',
-            description:
-              'ชุดข้อสอบ "[ทดลอง] ชุดฝึกใช้งาน AnswerCheck" เป็นเพียงข้อมูลทดลองระบบ ลองกดปุ่มไอคอนถังขยะมุมขวาบนของการ์ดเพื่อลบออกให้คลังของคุณสะอาดพร้อมใช้งานจริง',
+            description: 'ชุดนี้เป็นข้อมูลทดลองระบบเท่านั้น:',
+            bullets: [
+              'แตะไอคอนถังขยะมุมขวาบนของการ์ดทดลองเพื่อลบออก',
+              'คลังของคุณจะสะอาดพร้อมรับข้อสอบจริงทันที',
+            ],
             actionHint: 'แตะไอคอนถังขยะบนการ์ดทดลองเพื่อเปิดหน้าต่างยืนยันลบ',
             requireAction: true,
           },
         };
       case 'delete_confirm':
         return {
-          progress: 'ขั้นตอนสุดท้าย • ยืนยันลบข้อมูลทดลอง',
+          stepNum: 8,
+          totalSteps: 8,
+          progress: 'ขั้นตอนสุดท้าย • 8/8 (ยืนยันลบข้อมูลทดลอง)',
           step: {
             id: 'sb-delete-confirm',
             selector: '[data-tour="confirm-delete-btn"]',
             title: 'แตะ "ยืนยันลบ" เพื่อจบภารกิจ!',
-            description:
-              'ทุกครั้งที่ลบวิชาหรือชุดข้อสอบ ระบบจะถามยืนยันก่อนเสมอเพื่อป้องกันมือไปโดน แตะปุ่มสีแดงเพื่อลบชุดทดลองและเสร็จสิ้นการฝึกใช้งาน',
+            description: 'ระบบจะถามยืนยันก่อนลบทุกครั้งเพื่อความปลอดภัย:',
+            bullets: [
+              'แตะปุ่ม "ยืนยันลบ" สีแดงเพื่อลบข้อมูลทดลองออกถาวร',
+              'เสร็จสิ้นการฝึกใช้งาน AnswerCheck ครบทุกฟังก์ชัน!',
+            ],
             actionHint: 'แตะปุ่ม "ยืนยันลบ" เพื่อจบภารกิจทดลองใช้งาน',
             requireAction: true,
           },
@@ -844,8 +889,11 @@ export function AnswerCheckApp() {
           open
           controlledStep={sb.step}
           controlledProgress={sb.progress}
+          controlledStepNum={sb.stepNum}
+          controlledTotalSteps={sb.totalSteps}
           onControlledNext={sb.onNext}
           autoPilot={autoPilotVisual}
+          mandatory={!isTourSeen('sandbox_mission')}
           closeLabel="ออกและลบชุดทดลอง"
           onClose={cancelSandboxMission}
           onComplete={cancelSandboxMission}
@@ -858,6 +906,7 @@ export function AnswerCheckApp() {
         <InteractiveTour
           open
           steps={steps}
+          mandatory
           secondaryAction={
             activeContextTour === 'home'
               ? {
@@ -874,8 +923,12 @@ export function AnswerCheckApp() {
             setActiveContextTour(null);
           }}
           onComplete={() => {
-            markTourSeen(activeContextTour);
+            const finished = activeContextTour;
+            markTourSeen(finished);
             setActiveContextTour(null);
+            if (finished === 'home' && !isTourSeen('sandbox_mission')) {
+              startSandboxMission();
+            }
           }}
         />
       );

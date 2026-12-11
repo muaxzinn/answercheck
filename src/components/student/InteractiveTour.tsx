@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   Bot,
@@ -11,6 +11,11 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import {
+  clampSpotlightRect,
+  computeCoachCardLayout,
+  type RectBox,
+} from '@/lib/onboarding/positioning';
 import { CONTEXT_TOURS, type TourStep } from '@/lib/onboarding/tours';
 
 export type { TourStep };
@@ -29,21 +34,18 @@ interface InteractiveTourProps {
   /** Controlled single-step mode (used by the full Sandbox Mission state machine) */
   controlledStep?: TourStep | null;
   controlledProgress?: string;
+  controlledStepNum?: number;
+  controlledTotalSteps?: number;
   onControlledNext?: () => void;
   /** Animated virtual pointer during automated demo filling */
   autoPilot?: AutoPilotVisual | null;
+  /** If true, hides Skip/Close and blocks Escape so first-time users complete every step */
+  mandatory?: boolean;
   /** Optional prominent CTA (e.g. launch Sandbox Mission from Home Tour) */
   secondaryAction?: { label: string; onClick: () => void } | null;
   closeLabel?: string;
   onClose: () => void;
   onComplete: () => void;
-}
-
-interface SpotlightRect {
-  top: number;
-  left: number;
-  width: number;
-  height: number;
 }
 
 function findVisibleElement(selector?: string, fallbackSelector?: string): HTMLElement | null {
@@ -62,16 +64,22 @@ export function InteractiveTour({
   steps = [],
   controlledStep,
   controlledProgress,
+  controlledStepNum,
+  controlledTotalSteps,
   onControlledNext,
   autoPilot,
+  mandatory = false,
   secondaryAction,
   closeLabel = 'ข้ามทัวร์',
   onClose,
   onComplete,
 }: InteractiveTourProps) {
   const [stepIndex, setStepIndex] = useState(0);
-  const [rect, setRect] = useState<SpotlightRect | null>(null);
+  const [rect, setRect] = useState<RectBox | null>(null);
   const [pointerPos, setPointerPos] = useState<{ x: number; y: number } | null>(null);
+  const [viewport, setViewport] = useState<{ w: number; h: number }>({ w: 390, h: 844 });
+  const [cardHeight, setCardHeight] = useState<number>(280);
+  const cardRef = useRef<HTMLDivElement | null>(null);
 
   const isControlled = Boolean(controlledStep);
   const currentStep = isControlled ? controlledStep! : steps[stepIndex];
@@ -94,44 +102,82 @@ export function InteractiveTour({
     }
   }, [open, steps, isControlled]);
 
-  // Measure target element & update spotlight smoothly (also retries briefly for modal mount transitions)
+  // Measure real Coach Card height dynamically via ResizeObserver so it NEVER clips or overlaps
+  useEffect(() => {
+    if (!open) return;
+    const node = cardRef.current;
+    if (!node) return;
+    const measure = () => {
+      const h = node.getBoundingClientRect().height;
+      if (h > 40) setCardHeight(Math.ceil(h));
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(node);
+    return () => ro.disconnect();
+  }, [open, currentStep, autoPilot, secondaryAction]);
+
+  // Continuously track target element rect during smooth scroll, resize, and DOM updates
   useEffect(() => {
     if (!open || !currentStep) return;
 
     const targetSelector = autoPilot?.targetSelector || currentStep.selector;
     const fallbackSelector = autoPilot ? undefined : currentStep.fallbackSelector;
 
-    const updateRect = () => {
+    const updateMeasurements = () => {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      setViewport((prev) => (prev.w === vw && prev.h === vh ? prev : { w: vw, h: vh }));
+
       const el = findVisibleElement(targetSelector, fallbackSelector);
       if (!el) {
         setRect(null);
         return;
       }
       const r = el.getBoundingClientRect();
-      const pad = autoPilot ? 4 : 6;
-      setRect({
-        top: Math.max(4, r.top - pad),
-        left: Math.max(4, r.left - pad),
-        width: Math.min(window.innerWidth - 8, r.width + pad * 2),
-        height: r.height + pad * 2,
-      });
+      const clamped = clampSpotlightRect(
+        { top: r.top, left: r.left, width: r.width, height: r.height },
+        vw,
+        vh,
+        autoPilot ? 4 : 6
+      );
+      setRect(clamped);
       if (autoPilot) {
         setPointerPos({
-          x: r.left + r.width / 2,
-          y: r.top + r.height / 2,
+          x: Math.max(20, Math.min(vw - 20, r.left + r.width / 2)),
+          y: Math.max(20, Math.min(vh - 20, r.top + r.height / 2)),
         });
       }
     };
 
     const el = findVisibleElement(targetSelector, fallbackSelector);
     if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const r = el.getBoundingClientRect();
+      const needsScroll = r.top < 72 || r.bottom > window.innerHeight - 96;
+      if (needsScroll) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+      }
     }
 
-    const rafId = window.requestAnimationFrame(updateRect);
-    const t1 = window.setTimeout(updateRect, 140);
-    const t2 = window.setTimeout(updateRect, 360);
-    const interval = window.setInterval(updateRect, 500);
+    // Track smoothly with rAF for 700ms while scrollIntoView settles
+    let rafId = 0;
+    const startTs = performance.now();
+    const tick = (now: number) => {
+      updateMeasurements();
+      if (now - startTs < 700) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+    rafId = window.requestAnimationFrame(tick);
+
+    // Also keep synced on resize, scroll, or DOM layout shifts
+    const interval = window.setInterval(updateMeasurements, 450);
+    let ro: ResizeObserver | null = null;
+    if (el && typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(updateMeasurements);
+      ro.observe(el);
+    }
 
     const onTargetClick = () => {
       if (!isControlled && currentStep.advanceOnTargetClick) {
@@ -148,19 +194,18 @@ export function InteractiveTour({
     if (el && !isControlled) {
       el.addEventListener('click', onTargetClick, { capture: false });
     }
-    window.addEventListener('resize', updateRect);
-    window.addEventListener('scroll', updateRect, true);
+    window.addEventListener('resize', updateMeasurements);
+    window.addEventListener('scroll', updateMeasurements, true);
 
     return () => {
       window.cancelAnimationFrame(rafId);
-      window.clearTimeout(t1);
-      window.clearTimeout(t2);
       window.clearInterval(interval);
+      ro?.disconnect();
       if (el && !isControlled) {
         el.removeEventListener('click', onTargetClick);
       }
-      window.removeEventListener('resize', updateRect);
-      window.removeEventListener('scroll', updateRect, true);
+      window.removeEventListener('resize', updateMeasurements);
+      window.removeEventListener('scroll', updateMeasurements, true);
     };
   }, [open, currentStep, autoPilot, isControlled, stepIndex, steps.length, onComplete]);
 
@@ -169,32 +214,36 @@ export function InteractiveTour({
   }, [autoPilot]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || mandatory) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  }, [open, mandatory, onClose]);
 
   if (!open || !currentStep) return null;
 
-  const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
-  const estCardHeight = secondaryAction ? 265 : 225;
-  const placeAbove = rect
-    ? rect.top + rect.height + estCardHeight + 16 > vh && rect.top > estCardHeight + 16
-    : false;
-  const cardTop = rect
-    ? placeAbove
-      ? Math.max(12, rect.top - estCardHeight - 12)
-      : Math.min(vh - estCardHeight - 12, rect.top + rect.height + 14)
-    : Math.max(60, vh / 2 - estCardHeight / 2);
+  const layout = computeCoachCardLayout({
+    spotlight: rect,
+    viewportWidth: viewport.w,
+    viewportHeight: viewport.h,
+    cardHeight,
+    maxCardWidth: 480,
+    gap: 14,
+    safeTop: 14,
+    safeBottom: 16,
+    sideMargin: 12,
+  });
 
+  const totalSteps = isControlled ? (controlledTotalSteps ?? 7) : steps.length;
+  const activeStepNum = isControlled ? (controlledStepNum ?? 1) : stepIndex + 1;
+  const progressPct = Math.min(100, Math.max(8, Math.round((activeStepNum / Math.max(1, totalSteps)) * 100)));
   const isLastStep = !isControlled && stepIndex + 1 >= steps.length;
   const progressText =
     controlledProgress ||
     currentStep.badgeText ||
-    `สอนใช้งานจริง • ขั้นตอน ${stepIndex + 1}/${steps.length}`;
+    `สอนใช้งานจริง • ขั้นตอน ${activeStepNum}/${totalSteps}`;
 
   return (
     <div
@@ -208,7 +257,8 @@ export function InteractiveTour({
         <>
           <div
             aria-hidden="true"
-            className={`fixed rounded-2xl transition-all duration-300 ease-out pointer-events-none ring-2 ${
+            data-testid="tour-spotlight"
+            className={`fixed rounded-2xl transition-[top,left,width,height] duration-200 ease-out pointer-events-none ring-[3px] ${
               autoPilot
                 ? 'ring-emerald-400'
                 : currentStep.requireAction
@@ -220,45 +270,45 @@ export function InteractiveTour({
               left: rect.left,
               width: rect.width,
               height: rect.height,
-              boxShadow: '0 0 0 9999px rgba(15, 23, 42, 0.58)',
+              boxShadow: '0 0 0 9999px rgba(15, 23, 42, 0.62)',
             }}
           />
 
-          {/* Animated Virtual Finger/Pointer during Auto-Pilot OR Pulsing Touch Beacon */}
+          {/* Animated Virtual Hand during Auto-Pilot OR Pulsing Beacon */}
           {autoPilot && pointerPos ? (
             <div
               aria-hidden="true"
               className="fixed pointer-events-none transition-all duration-500 ease-out z-[92]"
               style={{
-                top: pointerPos.y - 22,
-                left: pointerPos.x - 22,
-                width: 44,
-                height: 44,
+                top: pointerPos.y - 24,
+                left: pointerPos.x - 24,
+                width: 48,
+                height: 48,
               }}
             >
-              <span className="absolute inset-0 rounded-full bg-emerald-400/50 animate-ping" />
-              <span className="relative w-11 h-11 rounded-full bg-emerald-500 text-white shadow-xl border-2 border-white flex items-center justify-center">
-                <Hand className="w-5 h-5" />
+              <span className="absolute inset-0 rounded-full bg-emerald-400/55 animate-ping" />
+              <span className="relative w-12 h-12 rounded-full bg-emerald-500 text-white shadow-xl border-2 border-white flex items-center justify-center">
+                <Hand className="w-6 h-6" />
               </span>
             </div>
           ) : (
             <div
               aria-hidden="true"
-              className="fixed pointer-events-none transition-all duration-300 ease-out flex items-center justify-center"
+              className="fixed pointer-events-none transition-all duration-200 ease-out flex items-center justify-center"
               style={{
-                top: rect.top + rect.height / 2 - 18,
-                left: rect.left + rect.width / 2 - 18,
-                width: 36,
-                height: 36,
+                top: rect.top + rect.height / 2 - 20,
+                left: rect.left + rect.width / 2 - 20,
+                width: 40,
+                height: 40,
               }}
             >
               <span
                 className={`absolute inset-0 rounded-full animate-ping ${
-                  currentStep.requireAction ? 'bg-amber-400/50' : 'bg-indigo-500/45'
+                  currentStep.requireAction ? 'bg-amber-400/55' : 'bg-indigo-500/45'
                 }`}
               />
               <span
-                className={`relative w-3.5 h-3.5 rounded-full border-2 border-white shadow-md ${
+                className={`relative w-4 h-4 rounded-full border-2 border-white shadow-md ${
                   currentStep.requireAction ? 'bg-amber-500' : 'bg-[#4f46e5]'
                 }`}
               />
@@ -268,58 +318,98 @@ export function InteractiveTour({
       ) : (
         <div
           aria-hidden="true"
-          className="fixed inset-0 bg-slate-900/55 pointer-events-none"
+          className="fixed inset-0 bg-slate-900/60 pointer-events-none"
         />
       )}
 
-      {/* Floating Interactive Coach Card */}
+      {/* Large, High-Readability Interactive Coach Card */}
       <div
-        className="fixed left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-md bg-white dark:bg-[#161920] border border-indigo-200 dark:border-indigo-500/40 rounded-2xl p-4 shadow-2xl pointer-events-auto transition-all duration-300 ease-out space-y-2.5"
-        style={{ top: Math.max(12, cardTop) }}
+        ref={cardRef}
+        data-testid="tour-coach-card"
+        data-placement={layout.placement}
+        className="fixed bg-white dark:bg-[#161920] border-2 border-indigo-200 dark:border-indigo-500/45 rounded-2xl p-5 shadow-2xl pointer-events-auto transition-[top,left] duration-200 ease-out space-y-3.5 max-h-[calc(100dvh-28px)] overflow-y-auto"
+        style={{
+          top: layout.top,
+          left: layout.left,
+          width: layout.width,
+        }}
       >
-        <div className="flex items-start justify-between gap-2">
-          <div className="space-y-1 min-w-0">
+        {/* Top Progress Bar */}
+        <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-[#232836] overflow-hidden">
+          <div
+            className={`h-full rounded-full transition-all duration-300 ${
+              autoPilot
+                ? 'bg-emerald-500'
+                : currentStep.requireAction
+                  ? 'bg-amber-500'
+                  : 'bg-[#4f46e5]'
+            }`}
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
+
+        <div className="flex items-start justify-between gap-2.5">
+          <div className="space-y-1.5 min-w-0">
             <div
-              className={`inline-flex items-center gap-1.5 text-[11px] font-bold tabular-nums px-2 py-0.5 rounded-full ${
+              className={`inline-flex items-center gap-1.5 text-xs font-bold tabular-nums px-2.5 py-1 rounded-full ${
                 autoPilot
                   ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                   : currentStep.requireAction
-                    ? 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                    : 'bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400'
+                    ? 'bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                    : 'bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
               }`}
             >
               {autoPilot ? (
-                <Bot className="w-3.5 h-3.5 shrink-0 animate-pulse" />
+                <Bot className="w-4 h-4 shrink-0 animate-pulse" />
               ) : (
-                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                <Sparkles className="w-4 h-4 shrink-0" />
               )}
               <span>{progressText}</span>
             </div>
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white leading-snug">
+            <h3 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white leading-snug">
               {currentStep.title}
             </h3>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="ปิดทัวร์สอนใช้งาน"
-            className="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-[#1D212B] flex items-center justify-center text-slate-400 shrink-0"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          {!mandatory && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="ปิดทัวร์สอนใช้งาน"
+              className="w-9 h-9 rounded-xl hover:bg-slate-100 dark:hover:bg-[#1D212B] flex items-center justify-center text-slate-400 shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
         </div>
 
-        <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line">
-          {autoPilot ? autoPilot.message : currentStep.description}
-        </p>
+        {/* Summary Description + Scannable Bullets */}
+        <div className="space-y-2">
+          <p className="text-sm font-medium text-slate-700 dark:text-slate-200 leading-relaxed">
+            {autoPilot ? autoPilot.message : currentStep.description}
+          </p>
+          {!autoPilot && currentStep.bullets && currentStep.bullets.length > 0 && (
+            <ul className="space-y-1.5 pl-0.5">
+              {currentStep.bullets.map((b, i) => (
+                <li
+                  key={i}
+                  className="flex items-start gap-2 text-[13px] sm:text-sm text-slate-600 dark:text-slate-300 leading-snug"
+                >
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#4f46e5] dark:bg-indigo-400 mt-1.5 shrink-0" />
+                  <span>{b}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
 
+        {/* Action Hint Banner */}
         <div
-          className={`text-[11px] font-semibold rounded-xl px-3 py-1.5 border ${
+          className={`text-xs sm:text-[13px] font-semibold rounded-xl px-3.5 py-2 border ${
             autoPilot
-              ? 'text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200/70 dark:border-emerald-500/25'
+              ? 'text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30'
               : currentStep.requireAction
-                ? 'text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/30'
-                : 'text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200/70 dark:border-emerald-500/25'
+                ? 'text-amber-900 dark:text-amber-200 bg-amber-50 dark:bg-amber-500/15 border-amber-300 dark:border-amber-500/35'
+                : 'text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/25'
           }`}
         >
           {autoPilot
@@ -331,47 +421,53 @@ export function InteractiveTour({
           <button
             type="button"
             onClick={secondaryAction.onClick}
-            className="w-full min-h-[42px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-sm"
+            className="w-full min-h-[46px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold inline-flex items-center justify-center gap-2 shadow-sm"
           >
-            <Play className="w-3.5 h-3.5 fill-current" />
+            <Play className="w-4 h-4 fill-current" />
             <span>{secondaryAction.label}</span>
           </button>
         )}
 
-        <div className="flex items-center justify-between gap-2 pt-0.5">
-          <button
-            type="button"
-            onClick={onClose}
-            className="min-h-[38px] px-3 rounded-xl text-xs font-semibold text-slate-500 hover:bg-slate-100 dark:hover:bg-[#1D212B]"
-          >
-            {closeLabel}
-          </button>
+        <div className="flex items-center justify-between gap-2 pt-1">
+          {!mandatory ? (
+            <button
+              type="button"
+              onClick={onClose}
+              className="min-h-[42px] px-3.5 rounded-xl text-xs font-semibold text-slate-500 hover:bg-slate-100 dark:hover:bg-[#1D212B]"
+            >
+              {closeLabel}
+            </button>
+          ) : (
+            <span className="text-[11px] font-semibold text-slate-400 tabular-nums">
+              ขั้นตอนที่ {activeStepNum} / {totalSteps}
+            </span>
+          )}
 
           {autoPilot ? (
-            <span className="min-h-[38px] px-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-bold inline-flex items-center gap-1.5">
-              <Bot className="w-3.5 h-3.5 animate-spin" />
+            <span className="min-h-[44px] px-4 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-sm font-bold inline-flex items-center gap-2">
+              <Bot className="w-4 h-4 animate-spin" />
               <span>กำลังจำลอง...</span>
             </span>
           ) : currentStep.requireAction ? (
-            <span className="min-h-[38px] px-3.5 rounded-xl bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-200 text-xs font-bold inline-flex items-center gap-1.5">
-              <Lock className="w-3.5 h-3.5" />
+            <span className="min-h-[44px] px-4 rounded-xl bg-amber-100 dark:bg-amber-500/20 text-amber-900 dark:text-amber-200 text-sm font-bold inline-flex items-center gap-2">
+              <Lock className="w-4 h-4" />
               <span>แตะจุดไฮไลต์เพื่อไปต่อ</span>
             </span>
           ) : (
             <button
               type="button"
               onClick={handleNext}
-              className="min-h-[40px] px-4 rounded-xl bg-[#4f46e5] hover:bg-indigo-700 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+              className="min-h-[46px] px-5 rounded-xl bg-[#4f46e5] hover:bg-indigo-700 text-white text-sm font-bold inline-flex items-center gap-2 shadow-sm"
             >
               {isLastStep ? (
                 <>
-                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <CheckCircle2 className="w-4 h-4" />
                   <span>เข้าใจแล้ว</span>
                 </>
               ) : (
                 <>
                   <span>ขั้นถัดไป</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
+                  <ArrowRight className="w-4 h-4" />
                 </>
               )}
             </button>
