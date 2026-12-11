@@ -51,7 +51,19 @@ import {
 } from '@/types/domain';
 import { AppShell, type ShellTab } from './AppShell';
 import { GuideModal } from './GuideModal';
-import { HOME_TOUR_STEPS, InteractiveTour, WORKSPACE_TOUR_STEPS } from './InteractiveTour';
+import { InteractiveTour, type AutoPilotVisual } from './InteractiveTour';
+import {
+  CONTEXT_TOURS,
+  createSandboxDemoSubject,
+  DEMO_AUTOPILOT_SEQUENCE,
+  DEMO_SANDBOX_CHAPTER_ID,
+  DEMO_SANDBOX_SUBJECT_ID,
+  isTourSeen,
+  markTourSeen,
+  resetAllTours,
+  type TourContextId,
+  type TourStep,
+} from '@/lib/onboarding/tours';
 import { HomeView } from './HomeView';
 import { TIER_META } from '@/lib/access/tiers';
 import { computeStudyAnalytics } from '@/lib/storage/analytics';
@@ -120,20 +132,20 @@ export function AnswerCheckApp() {
   const [scanOpen, setScanOpen] = useState(false);
   const [helpersOpen, setHelpersOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
-  const [activeTour, setActiveTour] = useState<'home' | 'workspace' | null>(null);
+  type SandboxPhase =
+    | null
+    | 'q1'
+    | 'q2'
+    | 'autopilot'
+    | 'grade_btn'
+    | 'grade_explain'
+    | 'features_explain'
+    | 'delete_card'
+    | 'delete_confirm';
 
-  useEffect(() => {
-    if (loadingSession || !dbLoaded) return;
-    if (route.kind !== 'shell' || shellTab !== 'home') return;
-    try {
-      if (!localStorage.getItem('answercheck_tour_home_v2')) {
-        const t = window.setTimeout(() => setActiveTour('home'), 600);
-        return () => window.clearTimeout(t);
-      }
-    } catch {
-      // ignore storage errors
-    }
-  }, [loadingSession, dbLoaded, route.kind, shellTab]);
+  const [activeContextTour, setActiveContextTour] = useState<Exclude<TourContextId, 'sandbox_mission'> | null>(null);
+  const [sandboxPhase, setSandboxPhase] = useState<SandboxPhase>(null);
+  const [autoPilotVisual, setAutoPilotVisual] = useState<AutoPilotVisual | null>(null);
   const [globalHelpersOpen, setGlobalHelpersOpen] = useState(false);
   const [globalHelpersTab, setGlobalHelpersTab] = useState<HelperTab>('math');
   const [globalScratchpad, setGlobalScratchpad] = useState('');
@@ -149,8 +161,211 @@ export function AnswerCheckApp() {
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 2600);
+    setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 2800);
   }, []);
+
+  const startSandboxMission = useCallback(() => {
+    setActiveContextTour(null);
+    setGuideOpen(false);
+    setCreateModalOpen(false);
+    setPrintOpen(false);
+    setUniversalPrintState(null);
+    setScanOpen(false);
+    setHelpersOpen(false);
+    setGlobalHelpersOpen(false);
+    const demo = createSandboxDemoSubject();
+    setDb((prev) => ({
+      ...prev,
+      subjects: [demo, ...prev.subjects.filter((s) => s.id !== DEMO_SANDBOX_SUBJECT_ID)],
+    }));
+    setWsTab('answer');
+    setElapsedSec(0);
+    setTimerRunning(false);
+    setRoute({
+      kind: 'workspace',
+      subjectId: DEMO_SANDBOX_SUBJECT_ID,
+      chapterId: DEMO_SANDBOX_CHAPTER_ID,
+      retakeOnlyWrong: false,
+    });
+    setSandboxPhase('q1');
+    showToast('เริ่มภารกิจทดลองใช้งานจริง! ลองฝนข้อ 1–2 แล้วดูออโตเมชั่นทำงานได้เลย');
+  }, [showToast]);
+
+  const cancelSandboxMission = useCallback(() => {
+    setSandboxPhase(null);
+    setAutoPilotVisual(null);
+    setConfirmDelete((cur) => (cur?.subjectId === DEMO_SANDBOX_SUBJECT_ID ? null : cur));
+    setDb((prev) => ({
+      ...prev,
+      subjects: prev.subjects.filter((s) => s.id !== DEMO_SANDBOX_SUBJECT_ID),
+    }));
+    setRoute((cur) =>
+      cur.kind === 'workspace' && cur.subjectId === DEMO_SANDBOX_SUBJECT_ID
+        ? { kind: 'shell' }
+        : cur
+    );
+    showToast('ออกจากโหมดทดลองและลบข้อมูลทดลองเรียบร้อยแล้ว');
+  }, [showToast]);
+
+  // First-time contextual onboarding trigger for EVERY page & feature
+  useEffect(() => {
+    if (loadingSession || !dbLoaded) return;
+    if (sandboxPhase !== null || activeContextTour !== null || unlockModalOpen || guideOpen) return;
+
+    let targetCtx: Exclude<TourContextId, 'sandbox_mission'> | null = null;
+    if (printOpen || Boolean(universalPrintState)) {
+      targetCtx = 'print_studio';
+    } else if (scanOpen) {
+      targetCtx = 'omr_scanner';
+    } else if (helpersOpen || globalHelpersOpen) {
+      targetCtx = 'study_helpers';
+    } else if (createModalOpen) {
+      targetCtx = 'create_sheet';
+    } else if (route.kind === 'shell') {
+      if (shellTab === 'home') targetCtx = 'home';
+      else if (shellTab === 'library') targetCtx = 'library';
+      else if (shellTab === 'catalog') targetCtx = 'catalog';
+      else if (shellTab === 'settings') targetCtx = 'settings';
+    }
+
+    if (!targetCtx || isTourSeen(targetCtx)) return;
+    const ctxToOpen = targetCtx;
+    const t = window.setTimeout(() => {
+      setActiveContextTour(ctxToOpen);
+    }, 450);
+    return () => window.clearTimeout(t);
+  }, [
+    loadingSession,
+    dbLoaded,
+    sandboxPhase,
+    activeContextTour,
+    unlockModalOpen,
+    guideOpen,
+    printOpen,
+    universalPrintState,
+    scanOpen,
+    helpersOpen,
+    globalHelpersOpen,
+    createModalOpen,
+    route.kind,
+    shellTab,
+  ]);
+
+  // Sandbox Mission reactive transitions (Q1 -> Q2 -> AutoPilot Q3-Q5 -> Grade -> Delete -> Confirm)
+  const demoSubject = useMemo(
+    () => db.subjects.find((s) => s.id === DEMO_SANDBOX_SUBJECT_ID) || null,
+    [db.subjects]
+  );
+  const demoChapter = demoSubject?.chapters[0] || null;
+  const demoQ1Ans = demoChapter?.questions.find((q) => q.num === 1)?.answer ?? null;
+  const demoQ2Ans = demoChapter?.questions.find((q) => q.num === 2)?.answer ?? null;
+
+  useEffect(() => {
+    if (sandboxPhase === 'q1' && demoQ1Ans !== null) {
+      const t = window.setTimeout(() => setSandboxPhase('q2'), 280);
+      return () => window.clearTimeout(t);
+    }
+    if (sandboxPhase === 'q2' && demoQ2Ans !== null) {
+      const t = window.setTimeout(() => setSandboxPhase('autopilot'), 320);
+      return () => window.clearTimeout(t);
+    }
+  }, [sandboxPhase, demoQ1Ans, demoQ2Ans]);
+
+  // Animated Auto-Pilot filling Q3 -> Q4 -> Q5 with visible virtual pointer!
+  useEffect(() => {
+    if (sandboxPhase !== 'autopilot') return;
+    let cancelled = false;
+    const timers: number[] = [];
+
+    const runStep = (idx: number) => {
+      if (cancelled) return;
+      const item = DEMO_AUTOPILOT_SEQUENCE[idx];
+      if (!item) {
+        setAutoPilotVisual(null);
+        setSandboxPhase('grade_btn');
+        return;
+      }
+      setAutoPilotVisual({
+        targetSelector: `[data-tour="ws-q${item.qNum}-c-${item.choice}"]`,
+        message: item.label,
+        stepNum: idx + 1,
+        totalAutoSteps: DEMO_AUTOPILOT_SEQUENCE.length,
+      });
+
+      const fillTimer = window.setTimeout(() => {
+        if (cancelled) return;
+        setDb((prev) => ({
+          ...prev,
+          subjects: prev.subjects.map((s) =>
+            s.id !== DEMO_SANDBOX_SUBJECT_ID
+              ? s
+              : {
+                  ...s,
+                  chapters: s.chapters.map((c) =>
+                    c.id !== DEMO_SANDBOX_CHAPTER_ID
+                      ? c
+                      : {
+                          ...c,
+                          questions: c.questions.map((q) =>
+                            q.num === item.qNum ? { ...q, answer: item.choice } : q
+                          ),
+                          updatedAt: Date.now(),
+                        }
+                  ),
+                }
+          ),
+        }));
+      }, 500);
+      timers.push(fillTimer);
+
+      const nextTimer = window.setTimeout(() => {
+        runStep(idx + 1);
+      }, 1250);
+      timers.push(nextTimer);
+    };
+
+    const startTimer = window.setTimeout(() => runStep(0), 350);
+    timers.push(startTimer);
+
+    return () => {
+      cancelled = true;
+      timers.forEach((id) => window.clearTimeout(id));
+    };
+  }, [sandboxPhase]);
+
+  useEffect(() => {
+    if (sandboxPhase === 'grade_btn' && wsTab === 'grade') {
+      setDb((prev) => ({
+        ...prev,
+        subjects: prev.subjects.map((s) =>
+          s.id !== DEMO_SANDBOX_SUBJECT_ID
+            ? s
+            : {
+                ...s,
+                chapters: s.chapters.map((c) =>
+                  c.id !== DEMO_SANDBOX_CHAPTER_ID
+                    ? c
+                    : { ...c, questions: applyAnswerKeyGrading(c.questions, c.answerKey) }
+                ),
+              }
+        ),
+      }));
+      const t = window.setTimeout(() => setSandboxPhase('grade_explain'), 280);
+      return () => window.clearTimeout(t);
+    }
+  }, [sandboxPhase, wsTab]);
+
+  useEffect(() => {
+    if (sandboxPhase === 'delete_card' && confirmDelete?.subjectId === DEMO_SANDBOX_SUBJECT_ID) {
+      const t = window.setTimeout(() => setSandboxPhase('delete_confirm'), 220);
+      return () => window.clearTimeout(t);
+    }
+    if (sandboxPhase === 'delete_confirm' && !demoSubject) {
+      markTourSeen('sandbox_mission');
+      setSandboxPhase(null);
+      showToast('ยินดีด้วย! ผ่านภารกิจทดลองใช้งานครบทุกขั้นตอนและลบข้อมูลทดลองเรียบร้อยแล้ว');
+    }
+  }, [sandboxPhase, confirmDelete, demoSubject, showToast]);
 
   const fetchCatalog = useCallback(async () => {
     setCatalogLoading(true);
@@ -187,9 +402,7 @@ export function AnswerCheckApp() {
         flags: { ...DEFAULT_FEATURE_FLAGS, ...(data.flags || {}) },
         siteSettings: { ...DEFAULT_SITE_SETTINGS, ...(data.siteSettings || {}) },
       });
-      if (authenticated) {
-        fetchCatalog();
-      }
+      fetchCatalog();
     } catch {
       // Keep defaults
     } finally {
@@ -507,6 +720,169 @@ export function AnswerCheckApp() {
     );
   }
 
+  const getSandboxStep = (): { step: TourStep; progress: string; onNext?: () => void } | null => {
+    switch (sandboxPhase) {
+      case 'q1':
+        return {
+          progress: 'ภารกิจทดลอง • ขั้น 1/7 (บังคับลองจริง)',
+          step: {
+            id: 'sb-q1',
+            selector: '[data-tour="ws-q1"]',
+            title: 'ลองฝนคำตอบข้อที่ 1 ด้วยตัวเอง',
+            description:
+              'นี่คือชุดข้อสอบทดลอง 5 ข้อ (มีเฉลยพร้อมตรวจ) ลองแตะเลือกตัวเลข 1–5 ในข้อที่ 1 จริงๆ ได้เลย (หากแตะ 2 ครั้งเร็วๆ จะเป็นการขีดฆ่าตัดช้อยส์)',
+            actionHint: 'แตะเลือกคำตอบข้อ 1 เพื่อไปขั้นถัดไปอัตโนมัติ',
+            requireAction: true,
+          },
+        };
+      case 'q2':
+        return {
+          progress: 'ภารกิจทดลอง • ขั้น 2/7 (บังคับลองจริง)',
+          step: {
+            id: 'sb-q2',
+            selector: '[data-tour="ws-q2"]',
+            title: 'เยี่ยม! ลองฝนข้อที่ 2 อีกข้อเดียว',
+            description:
+              'เมื่อคุณแตะฝนข้อที่ 2 เสร็จ ระบบจะสาธิต "ออโตเมชั่น" ฝนข้อที่ 3 → 4 → 5 พร้อมอนิเมชั่นให้ดูอัตโนมัติทันที!',
+            actionHint: 'แตะเลือกคำตอบข้อ 2 เพื่อเริ่มอนิเมชั่นออโตเมชั่น',
+            requireAction: true,
+          },
+        };
+      case 'autopilot':
+        return {
+          progress: 'ภารกิจทดลอง • ขั้น 3/7 (ออโตเมชั่น)',
+          step: {
+            id: 'sb-auto',
+            selector: '[data-tour="ws-q3"]',
+            title: 'กำลังจำลองการฝนข้อ 3–5 อัตโนมัติ',
+            description: 'ดูอนิเมชั่นนิ้วจำลองกำลังฝนข้อที่เหลือให้ครบ 5 ข้อ...',
+            actionHint: 'ระบบกำลังทำงานอัตโนมัติ',
+            requireAction: true,
+          },
+        };
+      case 'grade_btn':
+        return {
+          progress: 'ภารกิจทดลอง • ขั้น 4/7 (บังคับลองจริง)',
+          step: {
+            id: 'sb-grade-btn',
+            selector: '[data-tour="ws-grade-mobile"]',
+            fallbackSelector: '[data-tour="ws-grade-desktop"]',
+            title: 'ครบ 5 ข้อแล้ว! กดปุ่มตรวจคำตอบเลย',
+            description:
+              'ปุ่มตรวจคำตอบถูกวางไว้ในระยะนิ้วโป้ง (Thumb Zone) เพื่อให้กดได้สะดวกมือเดียว แตะที่ปุ่มสีเขียวเพื่อตรวจคะแนนทันที',
+            actionHint: 'แตะปุ่ม "ครบแล้ว! ตรวจเลย" เพื่อดูผลคะแนน',
+            requireAction: true,
+          },
+        };
+      case 'grade_explain':
+        return {
+          progress: 'ภารกิจทดลอง • ขั้น 5/7 (ผลตรวจ & ซ่อมข้อผิด)',
+          step: {
+            id: 'sb-grade-explain',
+            selector: '[data-tour="ws-mini-dashboard"]',
+            title: 'Mini Dashboard สรุปผล & ระบบซ่อมเฉพาะข้อที่ผิด',
+            description:
+              'ระบบตรวจให้อัตโนมัติ พร้อมแสดงคะแนน เปอร์เซ็นต์ความแม่นยำ ช่วงข้อที่ผิดบ่อย และคุณสามารถกด "ซ่อมเฉพาะข้อที่ผิด" (ล็อกข้อที่ถูกไว้ไม่ให้เผลอแก้) หรือกด "ล็อกเฉลย" ได้จากหน้านี้',
+            actionHint: 'กด "ขั้นถัดไป" เพื่อดูตัวช่วยและระบบ OMR',
+          },
+          onNext: () => setSandboxPhase('features_explain'),
+        };
+      case 'features_explain':
+        return {
+          progress: 'ภารกิจทดลอง • ขั้น 6/7 (PDF / ตัวช่วย / OMR)',
+          step: {
+            id: 'sb-features',
+            selector: '[data-tour="ws-split"]',
+            fallbackSelector: '[data-tour="ws-helpers-desktop"]',
+            title: 'เปิด PDF คู่กระดาษ • ตัวช่วย 6 วิชา • ปริ้น & สแกน OMR',
+            description:
+              '• เปิดโจทย์คู่ (Split-Screen): อัปโหลด PDF หรือวางลิงก์ Google Drive อ่านข้างกระดาษได้\n• ตัวช่วยทำโจทย์: ครบคณิต ฟิสิกส์ เคมี 118 ธาตุ ชีวะ อังกฤษ ไทย/สังคม\n• สแกนกล้อง OMR: ต้องปริ้นกระดาษ OMR ก่อนจึงจะสแกนได้ (ตอนนี้ยังไม่ต้องปริ้น/ถ่ายจริง)',
+            actionHint: 'กด "ขั้นถัดไป" เพื่อไปขั้นตอนสุดท้าย: ลบข้อมูลทดลองออก',
+          },
+          onNext: () => {
+            setRoute({ kind: 'shell' });
+            setShellTab('library');
+            setSandboxPhase('delete_card');
+          },
+        };
+      case 'delete_card':
+        return {
+          progress: 'ขั้นตอนสุดท้าย • 7/7 (บังคับลบข้อมูลทดลอง)',
+          step: {
+            id: 'sb-delete-card',
+            selector: '[data-tour="demo-delete-btn"]',
+            title: 'ลบข้อมูลทดลองออกจากคลังของคุณ',
+            description:
+              'ชุดข้อสอบ "[ทดลอง] ชุดฝึกใช้งาน AnswerCheck" เป็นเพียงข้อมูลทดลองระบบ ลองกดปุ่มไอคอนถังขยะมุมขวาบนของการ์ดเพื่อลบออกให้คลังของคุณสะอาดพร้อมใช้งานจริง',
+            actionHint: 'แตะไอคอนถังขยะบนการ์ดทดลองเพื่อเปิดหน้าต่างยืนยันลบ',
+            requireAction: true,
+          },
+        };
+      case 'delete_confirm':
+        return {
+          progress: 'ขั้นตอนสุดท้าย • ยืนยันลบข้อมูลทดลอง',
+          step: {
+            id: 'sb-delete-confirm',
+            selector: '[data-tour="confirm-delete-btn"]',
+            title: 'แตะ "ยืนยันลบ" เพื่อจบภารกิจ!',
+            description:
+              'ทุกครั้งที่ลบวิชาหรือชุดข้อสอบ ระบบจะถามยืนยันก่อนเสมอเพื่อป้องกันมือไปโดน แตะปุ่มสีแดงเพื่อลบชุดทดลองและเสร็จสิ้นการฝึกใช้งาน',
+            actionHint: 'แตะปุ่ม "ยืนยันลบ" เพื่อจบภารกิจทดลองใช้งาน',
+            requireAction: true,
+          },
+        };
+      default:
+        return null;
+    }
+  };
+
+  const renderTourOverlay = () => {
+    const sb = getSandboxStep();
+    if (sb) {
+      return (
+        <InteractiveTour
+          open
+          controlledStep={sb.step}
+          controlledProgress={sb.progress}
+          onControlledNext={sb.onNext}
+          autoPilot={autoPilotVisual}
+          closeLabel="ออกและลบชุดทดลอง"
+          onClose={cancelSandboxMission}
+          onComplete={cancelSandboxMission}
+        />
+      );
+    }
+    if (activeContextTour) {
+      const steps = CONTEXT_TOURS[activeContextTour];
+      return (
+        <InteractiveTour
+          open
+          steps={steps}
+          secondaryAction={
+            activeContextTour === 'home'
+              ? {
+                  label: 'เริ่มภารกิจทดลองใช้งานจริง (5 ข้อ + ออโตเมชั่น)',
+                  onClick: () => {
+                    markTourSeen('home');
+                    startSandboxMission();
+                  },
+                }
+              : null
+          }
+          onClose={() => {
+            markTourSeen(activeContextTour);
+            setActiveContextTour(null);
+          }}
+          onComplete={() => {
+            markTourSeen(activeContextTour);
+            setActiveContextTour(null);
+          }}
+        />
+      );
+    }
+    return null;
+  };
+
   // ============================================================================
   // Focused Exam Workspace (Full-Screen Distraction-Free Mode)
   // ============================================================================
@@ -555,17 +931,6 @@ export function AnswerCheckApp() {
             })
           }
           showToast={showToast}
-        />
-
-        <InteractiveTour
-          open={activeTour === 'workspace'}
-          steps={WORKSPACE_TOUR_STEPS}
-          onClose={() => setActiveTour(null)}
-          onComplete={() => {
-            setActiveTour(null);
-            try { localStorage.setItem('answercheck_tour_ws_v2', '1'); } catch {}
-            showToast('จบทัวร์ฝึกทำข้อสอบแล้ว พร้อมลุยเลย!');
-          }}
         />
 
         <OmrPrintModal
@@ -617,26 +982,7 @@ export function AnswerCheckApp() {
           }}
         />
 
-        <button
-          type="button"
-          data-tour="header-tier-btn"
-          onClick={() => {
-            setUnlockError(null);
-            setUnlockModalOpen(true);
-          }}
-          className={`min-h-[38px] px-2.5 sm:px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 transition-colors ${
-            session.authenticated && session.key?.tier
-              ? TIER_META[session.key.tier as keyof typeof TIER_META]?.badgeClass || 'bg-indigo-50 text-indigo-700'
-              : 'bg-indigo-50 dark:bg-indigo-500/15 border-indigo-200 dark:border-indigo-500/30 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-600 hover:text-white'
-          }`}
-        >
-          <KeyRound className="w-3.5 h-3.5 shrink-0" />
-          <span>
-            {session.authenticated && session.key?.tier
-              ? (TIER_META[session.key.tier as keyof typeof TIER_META]?.shortLabel || session.key.tier.toUpperCase())
-              : 'ปลดล็อก Pro'}
-          </span>
-        </button>
+
         {session.flags.study_helpers_enabled && (
           <StudyHelpersDrawer
             open={helpersOpen}
@@ -659,6 +1005,8 @@ export function AnswerCheckApp() {
             }}
           />
         )}
+
+        {renderTourOverlay()}
       </>
     );
   }
@@ -741,6 +1089,26 @@ export function AnswerCheckApp() {
             <span>ตัวช่วย</span>
           </button>
         )}
+        <button
+          type="button"
+          data-tour="header-tier-btn"
+          onClick={() => {
+            setUnlockError(null);
+            setUnlockModalOpen(true);
+          }}
+          className={`min-h-[38px] px-2.5 sm:px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 transition-colors ${
+            session.authenticated && session.key?.tier
+              ? TIER_META[session.key.tier as keyof typeof TIER_META]?.badgeClass || 'bg-indigo-50 text-indigo-700'
+              : 'bg-indigo-50 dark:bg-indigo-500/15 border-indigo-200 dark:border-indigo-500/30 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-600 hover:text-white'
+          }`}
+        >
+          <KeyRound className="w-3.5 h-3.5 shrink-0" />
+          <span>
+            {session.authenticated && session.key?.tier
+              ? (TIER_META[session.key.tier as keyof typeof TIER_META]?.shortLabel || session.key.tier.toUpperCase())
+              : 'ปลดล็อก Pro'}
+          </span>
+        </button>
       </div>
     );
 
@@ -916,7 +1284,7 @@ export function AnswerCheckApp() {
               setCreateModalOpen(true);
             }}
             onOpenGuide={() => setGuideOpen(true)}
-            onStartTour={() => setActiveTour('home')}
+            onStartTour={startSandboxMission}
             onLoadSampleChapter={handleLoadSampleChapter}
             onGoToLibrary={() => setShellTab('library')}
             onGoToCatalog={() => setShellTab('catalog')}
@@ -989,6 +1357,13 @@ export function AnswerCheckApp() {
             onExportBackup={handleExportBackup}
             onTriggerImport={() => importFileRef.current?.click()}
             onOpenGuide={() => setGuideOpen(true)}
+            onStartSandboxMission={startSandboxMission}
+            onResetAllTours={() => {
+              resetAllTours();
+              setShellTab('home');
+              setRoute({ kind: 'shell' });
+              showToast('รีเซ็ตคำแนะนำทุกหน้าแล้ว ระบบจะเริ่มสอนใหม่อีกครั้ง');
+            }}
             onLogout={handleLogout}
           />
         )}
@@ -1009,16 +1384,7 @@ export function AnswerCheckApp() {
         onResetTimer={() => {}}
       />
 
-      <InteractiveTour
-        open={activeTour === 'home'}
-        steps={HOME_TOUR_STEPS}
-        onClose={() => setActiveTour(null)}
-        onComplete={() => {
-          setActiveTour(null);
-          try { localStorage.setItem('answercheck_tour_home_v2', '1'); } catch {}
-          showToast('จบทัวร์แนะนำแล้ว ลองเริ่มทำชุดข้อสอบได้เลย!');
-        }}
-      />
+      {renderTourOverlay()}
 
       <GuideModal
         open={guideOpen}
@@ -1217,6 +1583,7 @@ export function AnswerCheckApp() {
                   }
                   setConfirmDelete(null);
                 }}
+                data-tour="confirm-delete-btn"
                 className="min-h-[40px] px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold"
               >
                 ยืนยันลบ

@@ -363,6 +363,7 @@ export function StudyHelpersDrawer({
 
         {/* 8-Subject Tab Strip */}
         <div
+          data-tour="helpers-tabs"
           className={
             fullScreen
               ? 'border-b border-[#E5E5E0] dark:border-[#262B36] bg-[#F8F8F7] dark:bg-[#0F1115] shrink-0'
@@ -395,7 +396,7 @@ export function StudyHelpersDrawer({
         </div>
 
         {/* Body */}
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch] pb-safe">
+        <div data-tour="helpers-body" className="flex-1 min-h-0 overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch] pb-safe">
           <div className={fullScreen ? 'max-w-4xl mx-auto w-full px-4 sm:px-6 py-4 space-y-4' : 'p-4 space-y-4'}>
           {/* ================= CHEMISTRY ================= */}
           {tab === 'chemistry' && flags.study_calculator_enabled && (

@@ -507,7 +507,7 @@ export function OmrPrintModal({
         </div>
 
         {/* 3-Tab Studio Switcher */}
-        <div className="px-4 sm:px-5 pt-2.5 pb-2 border-b border-[#E5E5E0] dark:border-[#262B36] bg-white dark:bg-[#161920] flex items-center gap-1.5 shrink-0">
+        <div data-tour="print-tabs" className="px-4 sm:px-5 pt-2.5 pb-2 border-b border-[#E5E5E0] dark:border-[#262B36] bg-white dark:bg-[#161920] flex items-center gap-1.5 shrink-0">
           {(
             [
               { id: 'paper', label: 'กระดาษ & ข้อสอบ', icon: FileText },
@@ -1148,7 +1148,7 @@ export function OmrPrintModal({
                   ? 'โหมด A4 แนวตั้ง รองรับกล้องสแกนอัตโนมัติ • ตั้งค่า Scale 100%'
                   : 'ตั้งค่า Scale 100% และปิด Margin ตอนสั่งปริ้นหรือบันทึก PDF'}
               </p>
-              <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0">
+              <div data-tour="print-actions" className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={handleDownloadSvg}

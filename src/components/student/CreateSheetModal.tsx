@@ -116,7 +116,7 @@ export function CreateSheetModal({
         </div>
 
         <div className="px-5 py-3.5 border-b border-black/[0.06] dark:border-white/[0.07] flex items-center justify-between">
-          <h2 className="text-base font-bold">
+          <h2 data-tour="create-tabs" className="text-base font-bold">
             {sheetMode === 'create' ? 'สร้างกระดาษคำตอบใหม่' : 'สแกนกระดาษคำตอบ OMR'}
           </h2>
           <button

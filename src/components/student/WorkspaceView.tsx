@@ -529,6 +529,7 @@ export function WorkspaceView({
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
+              data-tour="ws-split"
               onClick={() => setSplitOpen((o) => !o)}
               aria-label="เปิดโจทย์คู่กระดาษ (Split-Screen)"
               className={`min-h-[40px] px-2.5 sm:px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 ${
@@ -905,7 +906,7 @@ export function WorkspaceView({
                     )}
                   <div
                     id={`q-row-${q.num}`}
-                    data-tour={q.num === 1 ? 'ws-q1' : undefined}
+                    data-tour={q.num <= 5 ? `ws-q${q.num}` : undefined}
                     onClick={() => setFocusedQuestion(q.num)}
                     className={`flex items-center justify-between gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-2xl border transition-colors ${
                       isLockedCorrect
@@ -962,6 +963,7 @@ export function WorkspaceView({
                             key={c}
                             type="button"
                             disabled={isLockedCorrect}
+                            data-tour={q.num <= 5 ? `ws-q${q.num}-c-${c}` : undefined}
                             onClick={(e) => {
                               e.stopPropagation();
                               handleBubbleClick(q.num, c);
@@ -1020,7 +1022,7 @@ export function WorkspaceView({
         {/* TAB 2: SMART ANSWER KEY & GRADE */}
         {wsTab === 'grade' && (
           <div className="space-y-3">
-            <GradeMiniDashboard
+            <div data-tour="ws-mini-dashboard"><GradeMiniDashboard
               chapter={chapter}
               stats={stats}
               elapsedSec={elapsedSec}
@@ -1029,7 +1031,7 @@ export function WorkspaceView({
                 scrollToQuestion(n);
               }}
               onGoToMistakeRepair={() => setWsTab('history')}
-            />
+            /></div>
             <div className="bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] rounded-2xl p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2.5">
                 <div className="flex flex-wrap items-center gap-1.5 shrink-0">

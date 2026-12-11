@@ -40,6 +40,8 @@ interface SettingsViewProps {
   onExportBackup: () => void;
   onTriggerImport: () => void;
   onOpenGuide: () => void;
+  onStartSandboxMission?: () => void;
+  onResetAllTours?: () => void;
   onLogout: () => void;
 }
 
@@ -56,6 +58,8 @@ export function SettingsView({
   onExportBackup,
   onTriggerImport,
   onOpenGuide,
+  onStartSandboxMission,
+  onResetAllTours,
   onLogout,
 }: SettingsViewProps) {
   const [msgKind, setMsgKind] = useState<'feedback' | 'bug' | 'book_request' | 'key_errata'>('feedback');
@@ -100,27 +104,54 @@ export function SettingsView({
   return (
     <div className="space-y-5 max-w-2xl">
       {/* Help & Guide Banner */}
-      <section className="bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="space-y-0.5">
-          <h2 className="text-sm font-bold flex items-center gap-2">
-            <BookOpen className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-            <span>คู่มือการใช้งาน & เทคนิคสแกน OMR</span>
-          </h2>
-          <p className="text-xs text-slate-500">
-            ดูวิธีใช้งาน 4 ขั้นตอน เทคนิคการปริ้นกระดาษ A4 คีย์ลัด และคำถามพบบ่อยทั้งหมด
-          </p>
+      <section
+        data-tour="set-guide"
+        className="bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] rounded-2xl p-4 sm:p-5 space-y-3"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <h2 className="text-sm font-bold flex items-center gap-2">
+              <BookOpen className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+              <span>คู่มือการใช้งาน & ภารกิจทดลองใช้งานจริง</span>
+            </h2>
+            <p className="text-xs text-slate-500">
+              ฝึกฝนใช้งานจริงพร้อมระบบออโตเมชั่น หรือรีเซ็ตให้คำแนะนำทุกหน้าแสดงใหม่อีกครั้ง
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenGuide}
+            className="min-h-[42px] px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shrink-0"
+          >
+            เปิดคู่มือใช้งาน
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={onOpenGuide}
-          className="min-h-[42px] px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shrink-0"
-        >
-          เปิดคู่มือใช้งาน
-        </button>
+        {(onStartSandboxMission || onResetAllTours) && (
+          <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-black/[0.06] dark:border-white/[0.07]">
+            {onStartSandboxMission && (
+              <button
+                type="button"
+                onClick={onStartSandboxMission}
+                className="min-h-[40px] px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
+              >
+                เริ่มภารกิจทดลองใช้งานจริง (5 ข้อ + ออโตเมชั่น)
+              </button>
+            )}
+            {onResetAllTours && (
+              <button
+                type="button"
+                onClick={onResetAllTours}
+                className="min-h-[40px] px-3.5 rounded-xl border border-black/[0.08] dark:border-white/[0.1] hover:bg-slate-100 dark:hover:bg-[#1C202B] text-xs font-semibold"
+              >
+                รีเซ็ตคำแนะนำทุกหน้า
+              </button>
+            )}
+          </div>
+        )}
       </section>
 
       {/* Smart Automations Section */}
-      <section className="bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] rounded-2xl p-4 sm:p-5 space-y-4">
+      <section data-tour="set-appearance" className="bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] rounded-2xl p-4 sm:p-5 space-y-4">
         <div>
           <h2 className="text-sm font-bold flex items-center gap-2">
             <Zap className="w-4 h-4 text-amber-500" />
@@ -298,7 +329,7 @@ export function SettingsView({
       </section>
 
       {/* Local Browser Cache Backup */}
-      <section className="bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] rounded-2xl p-4 sm:p-5 space-y-3.5">
+      <section data-tour="set-backup" className="bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] rounded-2xl p-4 sm:p-5 space-y-3.5">
         <div>
           <h2 className="text-sm font-bold">ข้อมูลในแคชเบราว์เซอร์ & สำรองข้อมูล</h2>
           <p className="text-xs text-slate-500 mt-0.5 tabular-nums">

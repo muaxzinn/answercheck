@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { BarChart3, BookMarked, BookOpen, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { ACCENT_THEMES, type AccentPalette } from '@/components/theme';
 import { getSubjectStats } from '@/lib/storage/db';
+import { DEMO_SANDBOX_SUBJECT_ID } from '@/lib/onboarding/tours';
 import type { CatalogBook, StudentLocalDB, Subject } from '@/types/domain';
 import { AnalyticsView } from './AnalyticsView';
 
@@ -50,6 +51,7 @@ export function LibraryView({
       {/* Integrated Segmented Switch: Books/Subjects vs Stats inside Library + Direct Create Button */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div
+          data-tour="lib-tabs"
           role="tablist"
           aria-label="มุมมองในคลังของฉัน"
           className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#EAEAE6] dark:bg-[#13161D] border border-black/[0.05] dark:border-white/[0.07] sm:w-80"
@@ -86,6 +88,7 @@ export function LibraryView({
 
         <button
           type="button"
+          data-tour="lib-create-btn"
           onClick={onOpenCreate}
           className={`min-h-[42px] px-4 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 ${theme.btn}`}
         >
@@ -132,7 +135,7 @@ export function LibraryView({
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        <div data-tour="lib-grid" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
           {db.subjects.map((sub) => {
             const st = getSubjectStats(sub);
             const pct = st.total > 0 ? Math.round((st.answered / st.total) * 100) : 0;
@@ -150,6 +153,7 @@ export function LibraryView({
                     e.stopPropagation();
                     onDeleteSubject(sub.id);
                   }}
+                  data-tour={sub.id === DEMO_SANDBOX_SUBJECT_ID ? 'demo-delete-btn' : undefined}
                   aria-label={`ลบวิชา ${sub.name}`}
                   title="ลบออกจากคลัง"
                   className="absolute top-3 right-3 z-10 w-10 h-10 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/15 flex items-center justify-center transition-colors"

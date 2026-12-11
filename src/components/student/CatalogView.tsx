@@ -84,7 +84,7 @@ export function CatalogView({
   return (
     <div className="space-y-6">
       {/* Compact 1-Line Official Hub Caption */}
-      <div className="flex items-center gap-2 px-1 text-xs text-slate-500 dark:text-slate-400">
+      <div data-tour="cat-hub-caption" className="flex items-center gap-2 px-1 text-xs text-slate-500 dark:text-slate-400">
         <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
         <span className="truncate">
           ตัวกลางลิงก์ข้อสอบจริงทางการ พร้อมคลังเฉลยตรวจอัตโนมัติ
@@ -99,6 +99,7 @@ export function CatalogView({
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            data-tour="cat-search"
             placeholder="ค้นหาชื่อข้อสอบ หรือหน่วยงาน..."
             className="w-full min-h-[46px] pl-10 pr-4 rounded-lg bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] text-base sm:text-sm focus:outline-none focus:border-indigo-500"
           />
@@ -133,7 +134,7 @@ export function CatalogView({
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div data-tour="cat-grid" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {filtered.map((book) => {
             const local = localByCatalogId.get(book.id);
             const hasUpdate = Boolean(local && book.version > (local.catalogVersion ?? 0));

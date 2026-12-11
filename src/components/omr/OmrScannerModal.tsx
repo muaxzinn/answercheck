@@ -328,7 +328,7 @@ export function OmrScannerModal({
       className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center sm:p-4"
     >
       <div className="bg-white dark:bg-[#13161D] border-t sm:border border-black/[0.08] dark:border-white/[0.08] rounded-t-2xl sm:rounded-2xl w-full max-w-4xl h-[94dvh] sm:h-auto sm:max-h-[92dvh] flex flex-col overflow-hidden">
-        <div className="px-4 sm:px-5 py-3.5 border-b border-black/[0.06] dark:border-white/[0.07] flex items-center justify-between gap-3">
+        <div data-tour="scan-header" className="px-4 sm:px-5 py-3.5 border-b border-black/[0.06] dark:border-white/[0.07] flex items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-bold">สแกนกระดาษคำตอบ OMR อัตโนมัติ</h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -364,7 +364,7 @@ export function OmrScannerModal({
               </div>
             )}
 
-            <div className="relative rounded-2xl overflow-hidden bg-[#0B0D11] border border-white/10 aspect-[3/4] sm:aspect-[4/3] max-h-[50dvh] mx-auto flex items-center justify-center">
+            <div data-tour="scan-controls" className="relative rounded-2xl overflow-hidden bg-[#0B0D11] border border-white/10 aspect-[3/4] sm:aspect-[4/3] max-h-[50dvh] mx-auto flex items-center justify-center">
               <video
                 ref={videoRef}
                 playsInline
