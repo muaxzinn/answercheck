@@ -466,7 +466,7 @@ export function OmrPrintModal({
                 key={t.id}
                 type="button"
                 onClick={() => handleSwitchTab(t.id)}
-                className={`min-h-[34px] px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                className={`min-h-[42px] px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
                   active
                     ? 'bg-[#2563EB] text-white shadow-sm'
                     : 'bg-[#F8F8F7] dark:bg-[#0F1115] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1D212B]'
@@ -494,7 +494,7 @@ export function OmrPrintModal({
                         key={n}
                         type="button"
                         onClick={() => setNumQuestions(n)}
-                        className={`min-h-[30px] px-2.5 rounded-lg text-xs font-bold font-mono tabular-nums border ${
+                        className={`min-h-[40px] px-2.5 rounded-lg text-xs font-bold font-mono tabular-nums border ${
                           numQuestions === n
                             ? 'bg-[#2563EB] text-white border-[#2563EB]'
                             : 'bg-white dark:bg-[#161920] border-[#E5E5E0] dark:border-[#262B36]'
@@ -512,7 +512,7 @@ export function OmrPrintModal({
                       onChange={(e) =>
                         setNumQuestions(Math.max(1, Math.min(100, Number(e.target.value) || 1)))
                       }
-                      className="w-16 min-h-[30px] px-2 rounded-lg bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] text-xs font-mono font-bold text-center tabular-nums"
+                      className="w-16 min-h-[40px] px-2 rounded-lg bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] text-xs font-mono font-bold text-center tabular-nums"
                     />
                   </div>
 
@@ -531,7 +531,7 @@ export function OmrPrintModal({
                             setChoices(p.choices);
                             setCustomChoiceInput(p.choices.join(', '));
                           }}
-                          className={`min-h-[30px] px-2 rounded-lg text-xs font-semibold border ${
+                          className={`min-h-[40px] px-2 rounded-lg text-xs font-semibold border ${
                             active
                               ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 border-transparent'
                               : 'bg-white dark:bg-[#161920] border-[#E5E5E0] dark:border-[#262B36]'
@@ -544,7 +544,7 @@ export function OmrPrintModal({
                     <button
                       type="button"
                       onClick={() => setCustomChoiceOpen((v) => !v)}
-                      className={`min-h-[30px] px-2 rounded-lg text-xs font-semibold border ${
+                      className={`min-h-[40px] px-2 rounded-lg text-xs font-semibold border ${
                         customChoiceOpen
                           ? 'bg-[#2563EB] text-white border-[#2563EB]'
                           : 'bg-white dark:bg-[#161920] border-[#E5E5E0] dark:border-[#262B36]'
@@ -570,7 +570,7 @@ export function OmrPrintModal({
                           }
                         }}
                         placeholder="เช่น 1, 2, 3, 4 หรือ ถูก, ผิด"
-                        className="w-40 min-h-[30px] px-2.5 rounded-lg bg-white dark:bg-[#161920] border border-[#2563EB] text-xs font-medium"
+                        className="w-40 min-h-[40px] px-2.5 rounded-lg bg-white dark:bg-[#161920] border border-[#2563EB] text-xs font-medium"
                       />
                     )}
                   </div>
@@ -626,7 +626,7 @@ export function OmrPrintModal({
                         key={orient}
                         type="button"
                         onClick={() => setOptions((prev) => ({ ...prev, orientation: orient }))}
-                        className={`min-h-[30px] px-2.5 rounded-lg text-xs font-semibold transition-colors ${
+                        className={`min-h-[40px] px-2.5 rounded-lg text-xs font-semibold transition-colors ${
                           options.orientation === orient
                             ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
                             : 'text-slate-600 dark:text-slate-300'
@@ -651,7 +651,7 @@ export function OmrPrintModal({
                           setCoverOpts((prev) => ({ ...prev, style: 'standard' }));
                         }
                       }}
-                      className={`min-h-[30px] px-2 rounded-lg text-[11px] font-semibold transition-colors ${
+                      className={`min-h-[40px] px-2 rounded-lg text-[11px] font-semibold transition-colors ${
                         copies === b.count
                           ? 'bg-emerald-600 text-white'
                           : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1D212B]'
@@ -675,7 +675,7 @@ export function OmrPrintModal({
                       setCustomBubbleEnabled(false);
                       setOptions((prev) => ({ ...prev, customBubbleDiameterMm: undefined }));
                     }}
-                    className={`min-h-[28px] px-2.5 rounded-lg text-[11px] font-semibold ${
+                    className={`min-h-[38px] px-2.5 rounded-lg text-[11px] font-semibold ${
                       !customBubbleEnabled
                         ? 'bg-[#2563EB] text-white'
                         : 'text-slate-600 dark:text-slate-300'
@@ -692,7 +692,7 @@ export function OmrPrintModal({
                         customBubbleDiameterMm: prev.customBubbleDiameterMm ?? bubbleSpec.diameterMm,
                       }));
                     }}
-                    className={`min-h-[28px] px-2.5 rounded-lg text-[11px] font-semibold ${
+                    className={`min-h-[38px] px-2.5 rounded-lg text-[11px] font-semibold ${
                       customBubbleEnabled
                         ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
                         : 'text-slate-600 dark:text-slate-300'
@@ -739,21 +739,21 @@ export function OmrPrintModal({
                   <button
                     type="button"
                     onClick={() => applyHeaderQuickPreset('subject_score')}
-                    className="min-h-[28px] px-2.5 rounded-lg text-xs font-semibold bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] hover:border-[#2563EB]"
+                    className="min-h-[38px] px-2.5 rounded-lg text-xs font-semibold bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] hover:border-[#2563EB]"
                   >
                     วิชา + คะแนน
                   </button>
                   <button
                     type="button"
                     onClick={() => applyHeaderQuickPreset('full')}
-                    className="min-h-[28px] px-2.5 rounded-lg text-xs font-semibold bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] hover:border-[#2563EB]"
+                    className="min-h-[38px] px-2.5 rounded-lg text-xs font-semibold bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] hover:border-[#2563EB]"
                   >
                     ครบทุกช่อง
                   </button>
                   <button
                     type="button"
                     onClick={() => applyHeaderQuickPreset('minimal')}
-                    className="min-h-[28px] px-2.5 rounded-lg text-xs font-semibold bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] hover:border-[#2563EB]"
+                    className="min-h-[38px] px-2.5 rounded-lg text-xs font-semibold bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] hover:border-[#2563EB]"
                   >
                     เฉพาะคะแนน
                   </button>
@@ -776,7 +776,7 @@ export function OmrPrintModal({
                   return (
                     <label
                       key={key}
-                      className={`inline-flex items-center gap-1.5 min-h-[32px] px-2.5 rounded-xl border text-xs font-semibold cursor-pointer select-none transition-colors ${
+                      className={`inline-flex items-center gap-1.5 min-h-[40px] px-2.5 rounded-xl border text-xs font-semibold cursor-pointer select-none transition-colors ${
                         checked
                           ? 'bg-blue-50 dark:bg-blue-500/15 border-[#2563EB] text-[#2563EB] dark:text-blue-300'
                           : 'bg-white dark:bg-[#161920] border-[#E5E5E0] dark:border-[#262B36] text-slate-600 dark:text-slate-400'
@@ -836,7 +836,7 @@ export function OmrPrintModal({
                         value={customSubjectText}
                         onChange={(e) => setCustomSubjectText(e.target.value)}
                         placeholder="เช่น ฟิสิกส์, คณิตศาสตร์ประยุกต์ 1"
-                        className="w-full min-h-[32px] px-2.5 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-xs"
+                        className="w-full min-h-[40px] px-2.5 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-xs"
                       />
                     )}
                   </div>
@@ -880,7 +880,7 @@ export function OmrPrintModal({
                         value={customChapterText}
                         onChange={(e) => setCustomChapterText(e.target.value)}
                         placeholder="เช่น ชุดที่ 1, บทที่ 3 กลศาสตร์"
-                        className="w-full min-h-[32px] px-2.5 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-xs"
+                        className="w-full min-h-[40px] px-2.5 rounded-lg bg-[#F8F8F7] dark:bg-[#0F1115] border border-[#E5E5E0] dark:border-[#262B36] text-xs"
                       />
                     )}
                   </div>
@@ -938,7 +938,7 @@ export function OmrPrintModal({
                             setCoverOpts((prev) => ({ ...prev, title: e.target.value }))
                           }
                           placeholder="พิมพ์ชื่อหน้าปกเอง เช่น สมุดฝึกทำข้อสอบฟิสิกส์"
-                          className="flex-1 min-w-[200px] min-h-[34px] px-3 rounded-xl bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] text-xs"
+                          className="flex-1 min-w-[200px] min-h-[42px] px-3 rounded-xl bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] text-xs"
                         />
                       )}
 
@@ -957,7 +957,7 @@ export function OmrPrintModal({
                               onClick={() =>
                                 setCoverOpts((prev) => ({ ...prev, backStyle: bk }))
                               }
-                              className={`min-h-[28px] px-2.5 rounded-lg text-[11px] font-semibold ${
+                              className={`min-h-[38px] px-2.5 rounded-lg text-[11px] font-semibold ${
                                 coverOpts.backStyle === bk
                                   ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
                                   : 'text-slate-600 dark:text-slate-300'
@@ -1018,7 +1018,7 @@ export function OmrPrintModal({
                   disabled={safeSpreadIdx <= 0}
                   onClick={() => setPreviewSpreadIdx((i) => Math.max(0, i - 1))}
                   aria-label="แผ่นก่อนหน้า"
-                  className="w-7 h-7 rounded flex items-center justify-center disabled:opacity-35 hover:bg-slate-100 dark:hover:bg-[#1D212B]"
+                  className="w-10 h-10 rounded flex items-center justify-center disabled:opacity-35 hover:bg-slate-100 dark:hover:bg-[#1D212B]"
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
@@ -1030,7 +1030,7 @@ export function OmrPrintModal({
                   disabled={safeSpreadIdx >= allSpreads.length - 1}
                   onClick={() => setPreviewSpreadIdx((i) => Math.min(allSpreads.length - 1, i + 1))}
                   aria-label="แผ่นถัดไป"
-                  className="w-7 h-7 rounded flex items-center justify-center disabled:opacity-35 hover:bg-slate-100 dark:hover:bg-[#1D212B]"
+                  className="w-10 h-10 rounded flex items-center justify-center disabled:opacity-35 hover:bg-slate-100 dark:hover:bg-[#1D212B]"
                 >
                   <ChevronRight className="w-4 h-4" />
                 </button>

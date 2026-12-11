@@ -120,3 +120,44 @@ button,
   line-height: 1.85;
   white-space: nowrap;
 }
+
+/* Native Touchscreen-First Ergonomics */
+button,
+[role="button"],
+[role="tab"],
+nav,
+label {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+@media (pointer: coarse) {
+  html,
+  body {
+    overscroll-behavior-y: contain;
+  }
+
+  /* Tactile native press feedback since touchscreens have no hover */
+  button:active:not(:disabled),
+  [role="button"]:active {
+    transform: scale(0.97);
+    transition: transform 80ms ease-out;
+  }
+
+  /* Prevent iOS/iPadOS Safari auto-zoom when tapping any text/number input */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  /* Generous 24px thumb handle for range sliders on touchscreens */
+  input[type="range"] {
+    min-height: 36px;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    width: 24px;
+    height: 24px;
+  }
+}

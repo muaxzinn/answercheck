@@ -190,7 +190,7 @@ export function GradeMiniDashboard({
                 type="button"
                 onClick={() => onJumpToQuestion(q.num)}
                 title={`ข้อ ${q.num}${q.answer ? ` • ตอบ ${q.answer}` : ''}${chapter.answerKey?.[q.num] ? ` • เฉลย ${chapter.answerKey[q.num]}` : ''}`}
-                className={`w-7 h-7 rounded-md border text-[11px] font-mono font-bold tabular-nums flex items-center justify-center relative ${tileCls} ${
+                className={`w-10 h-10 rounded-md border text-[11px] font-mono font-bold tabular-nums flex items-center justify-center relative ${tileCls} ${
                   q.flagged ? 'ring-2 ring-amber-400 ring-offset-1 dark:ring-offset-[#13161D]' : ''
                 }`}
               >

@@ -236,7 +236,7 @@ export function HomeView({
                   <button
                     type="button"
                     onClick={() => onSyncBook(book)}
-                    className="min-h-[34px] px-3 rounded-xl bg-black/[0.04] dark:bg-white/[0.06] hover:bg-[#2563EB] hover:text-white text-xs font-semibold shrink-0 transition-colors"
+                    className="min-h-[42px] px-3 rounded-xl bg-black/[0.04] dark:bg-white/[0.06] hover:bg-[#2563EB] hover:text-white text-xs font-semibold shrink-0 transition-colors"
                   >
                     เพิ่ม
                   </button>
@@ -309,7 +309,7 @@ export function HomeView({
             <button
               type="button"
               onClick={onOpenQuickAction}
-              className="min-h-[34px] px-3 rounded-xl bg-black/[0.04] dark:bg-white/[0.06] hover:bg-black/[0.08] text-xs font-semibold inline-flex items-center gap-1"
+              className="min-h-[42px] px-3 rounded-xl bg-black/[0.04] dark:bg-white/[0.06] hover:bg-black/[0.08] text-xs font-semibold inline-flex items-center gap-1"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>สร้าง / สแกน</span>
@@ -317,7 +317,7 @@ export function HomeView({
             <button
               type="button"
               onClick={onOpenGuide}
-              className="min-h-[34px] px-3 rounded-xl hover:bg-black/[0.04] dark:hover:bg-white/[0.06] text-xs font-semibold text-slate-500 inline-flex items-center gap-1"
+              className="min-h-[42px] px-3 rounded-xl hover:bg-black/[0.04] dark:hover:bg-white/[0.06] text-xs font-semibold text-slate-500 inline-flex items-center gap-1"
             >
               <HelpCircle className="w-3.5 h-3.5" />
               <span>คู่มือ</span>
@@ -354,7 +354,7 @@ export function HomeView({
                 <button
                   type="button"
                   onClick={() => onStartRetakeChapter(item.subjectId, item.chapterId)}
-                  className="min-h-[34px] px-3 rounded-xl bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 text-xs font-semibold inline-flex items-center gap-1 shrink-0"
+                  className="min-h-[42px] px-3 rounded-xl bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 text-xs font-semibold inline-flex items-center gap-1 shrink-0"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span>ซ่อมเลย</span>

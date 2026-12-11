@@ -165,7 +165,7 @@ export function StudySourcePane({
             <button
               type="button"
               onClick={onToggleMobileTall}
-              className="lg:hidden min-h-[32px] px-2 rounded-lg border border-[#E5E5E0] dark:border-[#262B36] bg-white dark:bg-[#161920] text-[11px] font-semibold"
+              className="lg:hidden min-h-[40px] px-2 rounded-lg border border-[#E5E5E0] dark:border-[#262B36] bg-white dark:bg-[#161920] text-[11px] font-semibold"
             >
               {mobileTall ? 'ย่อ 42%' : 'ขยาย 58%'}
             </button>
@@ -175,7 +175,7 @@ export function StudySourcePane({
               href={blobObjectUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="min-h-[32px] px-2.5 rounded-lg border border-[#E5E5E0] dark:border-[#262B36] bg-white dark:bg-[#161920] hover:bg-slate-100 dark:hover:bg-[#1D212B] text-[11px] font-semibold inline-flex items-center gap-1"
+              className="min-h-[40px] px-2.5 rounded-lg border border-[#E5E5E0] dark:border-[#262B36] bg-white dark:bg-[#161920] hover:bg-slate-100 dark:hover:bg-[#1D212B] text-[11px] font-semibold inline-flex items-center gap-1"
             >
               <ExternalLink className="w-3 h-3" />
               <span>เต็มจอ</span>
@@ -186,7 +186,7 @@ export function StudySourcePane({
               href={attachment.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="min-h-[32px] px-2.5 rounded-lg border border-[#E5E5E0] dark:border-[#262B36] bg-white dark:bg-[#161920] hover:bg-slate-100 dark:hover:bg-[#1D212B] text-[11px] font-semibold inline-flex items-center gap-1"
+              className="min-h-[40px] px-2.5 rounded-lg border border-[#E5E5E0] dark:border-[#262B36] bg-white dark:bg-[#161920] hover:bg-slate-100 dark:hover:bg-[#1D212B] text-[11px] font-semibold inline-flex items-center gap-1"
             >
               <ExternalLink className="w-3 h-3" />
               <span className="hidden sm:inline">แท็บใหม่</span>
@@ -197,7 +197,7 @@ export function StudySourcePane({
               type="button"
               onClick={handleRemove}
               title="เปลี่ยนหรือลบไฟล์โจทย์"
-              className="min-h-[32px] px-2 rounded-lg border border-[#E5E5E0] dark:border-[#262B36] bg-white dark:bg-[#161920] hover:bg-rose-50 dark:hover:bg-rose-500/10 text-rose-600 dark:text-rose-400 text-[11px] font-semibold inline-flex items-center gap-1"
+              className="min-h-[40px] px-2 rounded-lg border border-[#E5E5E0] dark:border-[#262B36] bg-white dark:bg-[#161920] hover:bg-rose-50 dark:hover:bg-rose-500/10 text-rose-600 dark:text-rose-400 text-[11px] font-semibold inline-flex items-center gap-1"
             >
               <Trash2 className="w-3 h-3" />
               <span className="hidden sm:inline">เปลี่ยนไฟล์</span>
@@ -207,7 +207,7 @@ export function StudySourcePane({
             type="button"
             onClick={onClose}
             aria-label="ปิดหน้าต่างโจทย์"
-            className="w-8 h-8 rounded-lg hover:bg-slate-200/70 dark:hover:bg-[#1D212B] flex items-center justify-center"
+            className="w-10 h-10 rounded-lg hover:bg-slate-200/70 dark:hover:bg-[#1D212B] flex items-center justify-center"
           >
             <X className="w-4 h-4" />
           </button>
@@ -229,7 +229,7 @@ export function StudySourcePane({
             href={officialUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="min-h-[30px] px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold inline-flex items-center gap-1 shrink-0"
+            className="min-h-[40px] px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold inline-flex items-center gap-1 shrink-0"
           >
             <span>เปิดเว็บทางการ</span>
             <ExternalLink className="w-3 h-3" />

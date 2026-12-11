@@ -278,7 +278,7 @@ export function CreateSheetModal({
                         setNumQuestions(tpl.count);
                         setChoicePreset(tpl.preset);
                       }}
-                      className="min-h-[34px] px-2.5 rounded-lg bg-[#F0F0EC] dark:bg-[#1C202B] hover:border-indigo-500 border border-transparent text-xs font-semibold transition-colors"
+                      className="min-h-[42px] px-2.5 rounded-lg bg-[#F0F0EC] dark:bg-[#1C202B] hover:border-indigo-500 border border-transparent text-xs font-semibold transition-colors"
                     >
                       {tpl.label}
                     </button>
@@ -308,7 +308,7 @@ export function CreateSheetModal({
                       key={sub.id}
                       type="button"
                       onClick={() => setSubjectName(sub.name)}
-                      className="min-h-[32px] px-2.5 rounded-lg bg-[#F0F0EC] dark:bg-[#1C202B] hover:border-indigo-400 text-xs font-medium"
+                      className="min-h-[40px] px-2.5 rounded-lg bg-[#F0F0EC] dark:bg-[#1C202B] hover:border-indigo-400 text-xs font-medium"
                     >
                       {sub.name}
                     </button>

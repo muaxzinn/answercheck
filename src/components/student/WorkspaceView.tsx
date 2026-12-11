@@ -694,7 +694,7 @@ export function WorkspaceView({
                     href={officialUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="min-h-[34px] px-2.5 rounded-lg border border-black/[0.08] dark:border-white/[0.1] hover:bg-slate-100 dark:hover:bg-[#1C202B] text-xs font-semibold inline-flex items-center gap-1"
+                    className="min-h-[42px] px-2.5 rounded-lg border border-black/[0.08] dark:border-white/[0.1] hover:bg-slate-100 dark:hover:bg-[#1C202B] text-xs font-semibold inline-flex items-center gap-1"
                   >
                     <span>เปิดเว็บทางการ</span>
                     <ExternalLink className="w-3.5 h-3.5" />
@@ -702,7 +702,7 @@ export function WorkspaceView({
                   <button
                     type="button"
                     onClick={() => setSplitOpen(true)}
-                    className={`min-h-[34px] px-2.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1 ${theme.btn}`}
+                    className={`min-h-[42px] px-2.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1 ${theme.btn}`}
                   >
                     <Columns2 className="w-3.5 h-3.5" />
                     <span>อัปโหลดโจทย์เปิด Split</span>
@@ -917,7 +917,7 @@ export function WorkspaceView({
                             }));
                           }}
                           aria-label={`ปักธงข้อ ${q.num}`}
-                          className={`w-7 h-7 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl flex items-center justify-center transition-colors ${
+                          className={`w-10 h-10 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl flex items-center justify-center transition-colors ${
                             q.flagged
                               ? 'text-amber-600 bg-amber-50 dark:bg-amber-500/15'
                               : 'text-slate-400 hover:text-amber-500'

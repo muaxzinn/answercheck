@@ -412,7 +412,7 @@ export function StudyHelpersDrawer({
                     key={id}
                     type="button"
                     onClick={() => setChemSub(id)}
-                    className={`min-h-[34px] rounded-lg text-xs font-semibold ${
+                    className={`min-h-[42px] rounded-lg text-xs font-semibold ${
                       chemSub === id
                         ? 'bg-white dark:bg-[#161920] shadow-sm text-slate-900 dark:text-white'
                         : 'text-slate-500'
@@ -642,7 +642,7 @@ export function StudyHelpersDrawer({
                     key={id}
                     type="button"
                     onClick={() => setPhysSub(id)}
-                    className={`min-h-[34px] rounded-lg text-xs font-semibold ${
+                    className={`min-h-[42px] rounded-lg text-xs font-semibold ${
                       physSub === id
                         ? 'bg-white dark:bg-[#161920] shadow-sm text-slate-900 dark:text-white'
                         : 'text-slate-500'
@@ -830,7 +830,7 @@ export function StudyHelpersDrawer({
                     key={id}
                     type="button"
                     onClick={() => setMathSub(id)}
-                    className={`min-h-[34px] rounded-lg text-xs font-semibold ${
+                    className={`min-h-[42px] rounded-lg text-xs font-semibold ${
                       mathSub === id
                         ? 'bg-white dark:bg-[#161920] shadow-sm text-slate-900 dark:text-white'
                         : 'text-slate-500'
@@ -1101,7 +1101,7 @@ export function StudyHelpersDrawer({
                     key={id}
                     type="button"
                     onClick={() => setBioSub(id)}
-                    className={`min-h-[34px] rounded-lg text-xs font-semibold ${
+                    className={`min-h-[42px] rounded-lg text-xs font-semibold ${
                       bioSub === id
                         ? 'bg-white dark:bg-[#161920] shadow-sm text-slate-900 dark:text-white'
                         : 'text-slate-500'
@@ -1281,7 +1281,7 @@ export function StudyHelpersDrawer({
                     key={id}
                     type="button"
                     onClick={() => setEngSub(id)}
-                    className={`min-h-[34px] rounded-lg text-xs font-semibold ${
+                    className={`min-h-[42px] rounded-lg text-xs font-semibold ${
                       engSub === id
                         ? 'bg-white dark:bg-[#161920] shadow-sm text-slate-900 dark:text-white'
                         : 'text-slate-500'
@@ -1386,7 +1386,7 @@ export function StudyHelpersDrawer({
                     key={cat}
                     type="button"
                     onClick={() => setTsFilter(cat)}
-                    className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold border ${
+                    className={`min-h-[42px] px-3 rounded-lg text-xs font-semibold border ${
                       tsFilter === cat
                         ? 'bg-indigo-600 text-white border-indigo-600'
                         : 'bg-[#F8F8F7] dark:bg-[#0F1115] border-[#E5E5E0] dark:border-[#262B36]'

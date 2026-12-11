@@ -106,7 +106,7 @@ export function SuvatSolverCard() {
               value={val}
               onChange={(e) => setter(e.target.value)}
               placeholder="?"
-              className="w-full min-h-[34px] px-2 rounded-lg bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] text-xs font-mono tabular-nums"
+              className="w-full min-h-[42px] px-2 rounded-lg bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] text-xs font-mono tabular-nums"
             />
           </label>
         ))}
@@ -163,7 +163,7 @@ export function LensMirrorSolverCard() {
               value={val}
               onChange={(e) => setter(e.target.value)}
               placeholder="?"
-              className="w-full min-h-[34px] px-2 rounded-lg bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] text-xs font-mono tabular-nums"
+              className="w-full min-h-[42px] px-2 rounded-lg bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] text-xs font-mono tabular-nums"
             />
           </label>
         ))}
@@ -224,7 +224,7 @@ export function IdealGasSolverCard() {
               value={val}
               onChange={(e) => setter(e.target.value)}
               placeholder="?"
-              className="w-full min-h-[34px] px-2 rounded-lg bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] text-xs font-mono tabular-nums"
+              className="w-full min-h-[42px] px-2 rounded-lg bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] text-xs font-mono tabular-nums"
             />
           </label>
         ))}
@@ -280,7 +280,7 @@ export function HardyWeinbergSolverCard() {
           step="any"
           value={val}
           onChange={(e) => setVal(e.target.value)}
-          className="w-32 min-h-[34px] px-2.5 rounded-lg bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] text-xs font-mono font-bold tabular-nums"
+          className="w-32 min-h-[42px] px-2.5 rounded-lg bg-white dark:bg-[#161920] border border-[#E5E5E0] dark:border-[#262B36] text-xs font-mono font-bold tabular-nums"
         />
         <span className="text-xs text-slate-500">
           {mode === 'q2_pct' ? '% ของประชากรที่เป็นลักษณะด้อย (aa)' : 'ความถี่อัลลีลด้อย q'}

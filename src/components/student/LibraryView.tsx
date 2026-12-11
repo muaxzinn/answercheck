@@ -152,7 +152,7 @@ export function LibraryView({
                   }}
                   aria-label={`ลบวิชา ${sub.name}`}
                   title="ลบออกจากคลัง"
-                  className="absolute top-3 right-3 z-10 w-8 h-8 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/15 flex items-center justify-center transition-colors"
+                  className="absolute top-3 right-3 z-10 w-10 h-10 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/15 flex items-center justify-center transition-colors"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
