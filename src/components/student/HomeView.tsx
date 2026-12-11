@@ -169,15 +169,15 @@ export function HomeView({
               เปิดทั้งหมด
             </button>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
             {(
               [
-                { tab: 'math' as const, label: 'คณิตศาสตร์', sub: 'สูตร KaTeX • เครื่องคิดเลข', icon: Calculator, color: 'text-indigo-600 dark:text-indigo-400' },
-                { tab: 'physics' as const, label: 'ฟิสิกส์', sub: 'สูตรสุวัตร–ไฟฟ้า • แปลงหน่วย', icon: Atom, color: 'text-[#2563EB] dark:text-blue-400' },
-                { tab: 'chemistry' as const, label: 'เคมี', sub: 'ตารางธาตุ 118 ธาตุ • มวลโมลาร์', icon: FlaskConical, color: 'text-amber-600 dark:text-amber-400' },
-                { tab: 'biology' as const, label: 'ชีววิทยา', sub: 'พันธุศาสตร์ • DNA • เอนไซม์', icon: Dna, color: 'text-emerald-600 dark:text-emerald-400' },
-                { tab: 'english' as const, label: 'อังกฤษ', sub: '12 Tenses • กริยา 3 ช่อง', icon: Globe2, color: 'text-sky-600 dark:text-sky-400' },
-                { tab: 'thaisoc' as const, label: 'ไทย & สังคม', sub: 'หลักภาษา • กฎหมาย • ก.พ.', icon: BookOpen, color: 'text-rose-600 dark:text-rose-400' },
+                { tab: 'math' as const, label: 'คณิต', icon: Calculator, color: 'text-indigo-600 dark:text-indigo-400' },
+                { tab: 'physics' as const, label: 'ฟิสิกส์', icon: Atom, color: 'text-[#2563EB] dark:text-blue-400' },
+                { tab: 'chemistry' as const, label: 'เคมี', icon: FlaskConical, color: 'text-amber-600 dark:text-amber-400' },
+                { tab: 'biology' as const, label: 'ชีวะ', icon: Dna, color: 'text-emerald-600 dark:text-emerald-400' },
+                { tab: 'english' as const, label: 'อังกฤษ', icon: Globe2, color: 'text-sky-600 dark:text-sky-400' },
+                { tab: 'thaisoc' as const, label: 'ไทย/สังคม', icon: BookOpen, color: 'text-rose-600 dark:text-rose-400' },
               ]
             ).map((item) => {
               const Icon = item.icon;
@@ -186,19 +186,10 @@ export function HomeView({
                   key={item.tab}
                   type="button"
                   onClick={() => onOpenHelpers(item.tab)}
-                  className="bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] hover:border-[#2563EB]/60 rounded-2xl p-3 text-left transition-colors flex items-start gap-2.5"
+                  className="min-h-[42px] px-3.5 rounded-xl bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.07] hover:border-indigo-400 inline-flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-100 shrink-0 transition-colors"
                 >
-                  <div className="w-8 h-8 rounded-xl bg-[#F5F5F3] dark:bg-[#1A1E28] flex items-center justify-center shrink-0">
-                    <Icon className={`w-4 h-4 ${item.color}`} />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                      {item.label}
-                    </div>
-                    <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                      {item.sub}
-                    </div>
-                  </div>
+                  <Icon className={`w-4 h-4 shrink-0 ${item.color}`} />
+                  <span>{item.label}</span>
                 </button>
               );
             })}

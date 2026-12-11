@@ -75,9 +75,8 @@ export function CreateSheetModal({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const s = subjectName.trim();
-    const c = chapterName.trim();
-    if (!s || !c) return;
+    const s = subjectName.trim() || 'วิชาทั่วไป';
+    const c = chapterName.trim() || `ชุดฝึกทำที่ ${existingSubjects.reduce((sum, sub) => sum + sub.chapters.length, 0) + 1}`;
 
     const choices =
       choicePreset === 'custom'
@@ -290,7 +289,6 @@ export function CreateSheetModal({
               <input
                 id="modal-subject"
                 type="text"
-                required
                 value={subjectName}
                 onChange={(e) => setSubjectName(e.target.value)}
                 placeholder="เช่น คณิตศาสตร์, ฟิสิกส์ขนมหวาน เล่ม 1"
@@ -322,7 +320,6 @@ export function CreateSheetModal({
               <input
                 id="modal-chapter"
                 type="text"
-                required
                 value={chapterName}
                 onChange={(e) => setChapterName(e.target.value)}
                 placeholder="เช่น บทที่ 1 เซต, ข้อสอบชุดที่ 1"

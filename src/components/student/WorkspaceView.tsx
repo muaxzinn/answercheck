@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   Calculator,
   Camera,
+  CheckCircle2,
   Check,
   ClipboardCheck,
   ClipboardPaste,
@@ -1400,37 +1401,55 @@ export function WorkspaceView({
         </div>
       </main>
 
-      {/* Mobile Slim Quick-Tool Dock */}
-      {(flags.omr_scanner_enabled || flags.study_helpers_enabled) && (
-        <div className="no-print md:hidden fixed bottom-0 inset-x-0 z-40 bg-white dark:bg-[#13161D] border-t border-black/[0.08] dark:border-white/[0.08] px-3 pt-2 pb-safe">
-          <div className="flex items-center gap-2">
-            {flags.omr_scanner_enabled && (
-              <button
-                type="button"
-                onClick={handleRequestScan}
-                className={`flex-1 min-h-[46px] rounded-xl inline-flex items-center justify-center gap-2 text-xs font-semibold ${theme.btn}`}
-              >
-                <Camera className="w-4 h-4" />
-                <span>สแกนกระดาษ OMR</span>
-              </button>
-            )}
-            {flags.study_helpers_enabled && (
-              <button
-                type="button"
-                onClick={onOpenHelpers}
-                className={`flex-1 min-h-[46px] rounded-xl border inline-flex items-center justify-center gap-2 text-xs font-semibold ${
-                  helpersOpen
-                    ? theme.badge
-                    : 'border-black/[0.08] dark:border-white/[0.1] bg-[#F5F5F3] dark:bg-[#0B0D11]'
-                }`}
-              >
-                <Calculator className="w-4 h-4" />
-                <span>ตัวช่วยทำโจทย์</span>
-              </button>
-            )}
-          </div>
+      {/* Mobile Ergonomic Thumb-Zone Action Dock (Fitts's Law: primary CTA in natural thumb reach) */}
+      <div className="no-print md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#13161D]/95 backdrop-blur-md border-t border-black/[0.08] dark:border-white/[0.08] px-3 pt-2 pb-safe">
+        <div className="flex items-center gap-2">
+          {wsTab === 'answer' ? (
+            <button
+              type="button"
+              onClick={() => { setWsTab('grade'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+              className={`flex-1 min-h-[46px] px-3 rounded-xl inline-flex items-center justify-center gap-1.5 text-xs font-bold tabular-nums ${theme.btn}`}
+            >
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>ตรวจคำตอบ ({stats.answered}/{stats.total})</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => { setWsTab('answer'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+              className={`flex-1 min-h-[46px] px-3 rounded-xl inline-flex items-center justify-center gap-1.5 text-xs font-bold ${theme.btn}`}
+            >
+              <span>กลับไปทำข้อสอบ</span>
+            </button>
+          )}
+          {flags.omr_scanner_enabled && (
+            <button
+              type="button"
+              onClick={handleRequestScan}
+              aria-label="สแกนกระดาษ OMR"
+              className="min-h-[46px] px-3.5 rounded-xl border border-black/[0.08] dark:border-white/[0.1] bg-[#F5F5F3] dark:bg-[#0B0D11] inline-flex items-center justify-center gap-1.5 text-xs font-semibold shrink-0"
+            >
+              <Camera className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+              <span>สแกน</span>
+            </button>
+          )}
+          {flags.study_helpers_enabled && (
+            <button
+              type="button"
+              onClick={onOpenHelpers}
+              aria-label="ตัวช่วยทำโจทย์"
+              className={`min-h-[46px] px-3.5 rounded-xl border inline-flex items-center justify-center gap-1.5 text-xs font-semibold shrink-0 ${
+                helpersOpen
+                  ? theme.badge
+                  : 'border-black/[0.08] dark:border-white/[0.1] bg-[#F5F5F3] dark:bg-[#0B0D11]'
+              }`}
+            >
+              <Calculator className="w-4 h-4" />
+              <span>ตัวช่วย</span>
+            </button>
+          )}
         </div>
-      )}
+      </div>
       {reportTarget && (
         <ReportKeyModal
           subjectTitle={subject.name}
