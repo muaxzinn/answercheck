@@ -1401,6 +1401,34 @@ export function WorkspaceView({
         </div>
       </main>
 
+      {/* Tablet & Desktop Floating Right-Edge Thumb-Zone Action Pill (Two-Handed iPad Ergonomics) */}
+      <div className="no-print hidden md:flex fixed bottom-5 right-5 z-30 items-center gap-2">
+        {wsTab === 'answer' ? (
+          <button
+            type="button"
+            onClick={() => {
+              setWsTab('grade');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            className={`min-h-[46px] px-5 rounded-full shadow-lg inline-flex items-center gap-2 text-xs font-bold tabular-nums transition-transform hover:scale-[1.02] active:scale-[0.98] ${theme.btn}`}
+          >
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>ตรวจคำตอบ ({stats.answered}/{stats.total})</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              setWsTab('answer');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            className={`min-h-[46px] px-5 rounded-full shadow-lg inline-flex items-center gap-2 text-xs font-bold transition-transform hover:scale-[1.02] active:scale-[0.98] ${theme.btn}`}
+          >
+            <span>กลับไปทำข้อสอบ</span>
+          </button>
+        )}
+      </div>
+
       {/* Mobile Ergonomic Thumb-Zone Action Dock (Fitts's Law: primary CTA in natural thumb reach) */}
       <div className="no-print md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#13161D]/95 backdrop-blur-md border-t border-black/[0.08] dark:border-white/[0.08] px-3 pt-2 pb-safe">
         <div className="flex items-center gap-2">

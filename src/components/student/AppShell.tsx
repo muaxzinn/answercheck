@@ -51,20 +51,22 @@ export function AppShell({
   const sidebarItems: Array<{
     id: ShellTab;
     label: string;
+    railLabel: string;
     icon: typeof Home;
     badge?: number;
   }> = [
-    { id: 'home', label: 'หน้าหลัก', icon: Home },
+    { id: 'home', label: 'หน้าหลัก', railLabel: 'หน้าหลัก', icon: Home },
     {
       id: 'library',
       label: 'คลัง & สถิติ',
+      railLabel: 'คลัง',
       icon: Library,
       badge: mistakesCount > 0 ? mistakesCount : updatesAvailableCount > 0 ? updatesAvailableCount : undefined,
     },
     ...(showCatalogTab
-      ? [{ id: 'catalog' as const, label: 'คลังหนังสือกลาง', icon: BookMarked }]
+      ? [{ id: 'catalog' as const, label: 'คลังหนังสือกลาง', railLabel: 'หนังสือ', icon: BookMarked }]
       : []),
-    { id: 'settings', label: 'ตั้งค่า & แคช', icon: Settings },
+    { id: 'settings', label: 'ตั้งค่า & แคช', railLabel: 'ตั้งค่า', icon: Settings },
   ];
 
   return (
@@ -72,7 +74,7 @@ export function AppShell({
       {/* Tablet & Desktop Fixed Left Sidebar */}
       <aside
         aria-label="แถบนำทางหลัก"
-        className="no-print hidden md:flex md:flex-col md:w-[76px] lg:w-64 shrink-0 sticky top-0 h-dvh bg-white dark:bg-[#13161D] border-r border-black/[0.06] dark:border-white/[0.07]"
+        className="no-print hidden md:flex md:flex-col md:w-[88px] lg:w-64 shrink-0 sticky top-0 h-dvh bg-white dark:bg-[#13161D] border-r border-black/[0.06] dark:border-white/[0.07]"
       >
         <div className="pt-safe pb-3 min-h-[68px] px-3 lg:px-5 flex items-center justify-center lg:justify-start gap-3 border-b border-black/[0.06] dark:border-white/[0.07]">
           <BrandLogo size={38} />
@@ -88,13 +90,14 @@ export function AppShell({
             type="button"
             onClick={onCenterAction}
             title="สร้างชุดใหม่ / สแกน OMR"
-            className={`w-full min-h-[44px] px-2.5 lg:px-3.5 rounded-xl flex items-center justify-center gap-2 text-xs lg:text-sm font-semibold transition-colors ${theme.btn}`}
+            className={`w-full min-h-[50px] lg:min-h-[44px] px-1.5 lg:px-3.5 py-1.5 lg:py-0 rounded-xl flex flex-col lg:flex-row items-center justify-center gap-1 lg:gap-2 text-xs lg:text-sm font-semibold transition-colors ${theme.btn}`}
           >
             <span className="inline-flex items-center gap-1">
               <Plus className="w-4 h-4" strokeWidth={2.5} />
               <span className="opacity-60 font-normal">/</span>
               <Camera className="w-4 h-4" />
             </span>
+            <span className="lg:hidden text-[10px] leading-none">สร้าง/สแกน</span>
             <span className="hidden lg:inline">สร้าง / สแกน</span>
           </button>
         </div>
@@ -111,20 +114,26 @@ export function AppShell({
                 title={item.label}
                 aria-label={item.label}
                 aria-current={active ? 'page' : undefined}
-                className={`w-full min-h-[44px] px-2.5 lg:px-3.5 rounded-xl flex items-center justify-center lg:justify-between gap-2.5 text-sm font-semibold transition-colors ${
+                className={`relative w-full min-h-[54px] lg:min-h-[44px] px-1.5 lg:px-3.5 py-1.5 lg:py-0 rounded-xl flex flex-col lg:flex-row items-center justify-center lg:justify-between gap-1 lg:gap-2.5 text-sm font-semibold transition-colors ${
                   active
                     ? 'bg-[#F0F0EC] dark:bg-[#1C202B] text-[#18181B] dark:text-white'
                     : 'text-slate-600 dark:text-slate-400 hover:bg-[#F5F5F3] dark:hover:bg-[#1A1E28] hover:text-[#18181B] dark:hover:text-white'
                 }`}
               >
-                <span className="flex items-center gap-3 min-w-0">
-                  <Icon className="w-[18px] h-[18px] shrink-0" />
+                <span className="flex flex-col lg:flex-row items-center gap-1 lg:gap-3 min-w-0">
+                  <Icon className="w-[19px] h-[19px] lg:w-[18px] lg:h-[18px] shrink-0" />
+                  <span className="lg:hidden text-[10px] leading-none font-semibold truncate max-w-full">
+                    {item.railLabel}
+                  </span>
                   <span className="hidden lg:inline truncate">{item.label}</span>
                 </span>
                 {item.badge !== undefined && (
-                  <span className="hidden lg:inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-md bg-rose-500/15 text-rose-600 dark:text-rose-300 text-[11px] font-bold tabular-nums">
-                    {item.badge}
-                  </span>
+                  <>
+                    <span className="lg:hidden absolute top-1.5 right-2.5 w-2 h-2 rounded-full bg-rose-500" />
+                    <span className="hidden lg:inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-md bg-rose-500/15 text-rose-600 dark:text-rose-300 text-[11px] font-bold tabular-nums">
+                      {item.badge}
+                    </span>
+                  </>
                 )}
               </button>
             );
@@ -154,7 +163,7 @@ export function AppShell({
 
         {/* Refined Calm Top Header */}
         <header className="no-print sticky top-0 z-20 pt-safe pb-2.5 bg-[#F5F5F3]/85 dark:bg-[#0B0D11]/85 backdrop-blur-xl border-b border-black/[0.04] dark:border-white/[0.05]">
-          <div className="max-w-4xl mx-auto px-4 sm:px-8 min-h-[56px] flex items-center justify-between gap-3">
+          <div className="max-w-5xl mx-auto px-4 sm:px-8 min-h-[56px] flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
               {headerLeading && <div className="shrink-0">{headerLeading}</div>}
               <div className="min-w-0">
@@ -170,7 +179,7 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="flex-1 max-w-4xl w-full mx-auto px-5 sm:px-8 pt-7 sm:pt-9 pb-6">{children}</main>
+        <main className="flex-1 max-w-5xl w-full mx-auto px-5 sm:px-8 pt-7 sm:pt-9 pb-6">{children}</main>
       </div>
 
       {/* Mobile 5-Slot Bottom Navigation Bar with Center '+ / Camera' Capsule */}

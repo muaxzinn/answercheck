@@ -64,12 +64,16 @@ export function CreateSheetModal({
   );
 
   useEffect(() => {
-    if (open) {
-      setSheetMode('create');
-      setSubjectName(defaultSubjectName);
-      setChapterName('');
-    }
-  }, [open, defaultSubjectName]);
+    if (!open) return;
+    setSheetMode('create');
+    setSubjectName(defaultSubjectName);
+    setChapterName('');
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, defaultSubjectName, onClose]);
 
   if (!open) return null;
 
@@ -101,6 +105,9 @@ export function CreateSheetModal({
       role="dialog"
       aria-modal="true"
       aria-label="สร้างกระดาษคำตอบหรือสแกนด่วน"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
       className="fixed inset-0 z-50 bg-black/55 flex items-end sm:items-center justify-center sm:p-4"
     >
       <div className="bg-white dark:bg-[#13161D] border-t sm:border border-black/[0.08] dark:border-white/[0.08] rounded-t-2xl sm:rounded-2xl w-full max-w-lg max-h-[92dvh] flex flex-col overflow-hidden">

@@ -90,7 +90,8 @@ export function HomeView({
   );
 
   return (
-    <div className="space-y-6">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
+      <div className="lg:col-span-7 space-y-5">
       {/* 1. TOP OF HOME — Featured Custom Universal OMR Studio + 3 Quiet Ready-Made Sheets (30 / 50 / 100) */}
       {universalTemplates.length > 0 && onPrintUniversalTemplate && (
         <section className="space-y-3">
@@ -197,6 +198,10 @@ export function HomeView({
         </section>
       )}
 
+      </div>
+
+      {/* Right Supporting Column on iPad Landscape & Desktop (Canonical 2-Column Layout) */}
+      <div className="lg:col-span-5 space-y-5">
       {/* 2. Recommended Official Exam Books */}
       {showCatalog && featuredBooks.length > 0 && (
         <section className="space-y-2.5">
@@ -359,6 +364,7 @@ export function HomeView({
           </div>
         </section>
       )}
+      </div>
     </div>
   );
 }
